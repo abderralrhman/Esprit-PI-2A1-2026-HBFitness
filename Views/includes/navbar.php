@@ -1,7 +1,7 @@
 <?php
 /**
  * Views/includes/navbar.php
- * Reusable Frontoffice Navigation Bar (User + Marketplace + Blog)
+ * Reusable Frontoffice Navigation Bar (User + Marketplace + Blog + Events)
  * Expects: $currentPage (string), $currentUser (?User|?array)
  */
 $currentPage = $currentPage ?? 'home';
@@ -67,6 +67,12 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                 <li class="nav-item">
                     <a class="nav-link <?= $isActive('sessions') ?>" href="index.php?action=sessions">
                         <i class="fa-solid fa-person-running me-1"></i> Sessions
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link <?= in_array($currentPage, ['events', 'event'], true) ? 'active' : '' ?>"
+                       href="index.php?action=events">
+                        <i class="fa-solid fa-calendar-days me-1"></i> Events
                     </a>
                 </li>
                 <?php if ($navUserRole === 'coach'): ?>
