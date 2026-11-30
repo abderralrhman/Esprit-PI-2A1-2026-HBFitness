@@ -145,9 +145,9 @@ ob_start();
             </div>
             <div class="col-md-4 reveal">
                 <div class="hb-card hb-card-hover h-100">
-                    <div class="fo-pillar-icon"><i class="fa-solid fa-recycle"></i></div>
-                    <h3 class="h4 text-uppercase">Used-Gear Market</h3>
-                    <p class="text-silver mb-0">Trusted community governance backed by admin moderation, active/suspended account controls, and CSRF protection.</p>
+                    <div class="fo-pillar-icon"><i class="fa-solid fa-newspaper"></i></div>
+                    <h3 class="h4 text-uppercase">Community Blog</h3>
+                    <p class="text-silver mb-0">Trusted community governance backed by admin moderation, coach articles, and CSRF-protected discussions.</p>
                 </div>
             </div>
         </div>
@@ -180,7 +180,7 @@ ob_start();
                 <div class="fo-step-card h-100">
                     <div class="fo-step-num">03</div>
                     <h4 class="h5 text-uppercase">Personalize</h4>
-                    <p class="small text-silver mb-0">Explore the Blog and Marketplace, and update your profile anytime.</p>
+                    <p class="small text-silver mb-0">Explore the Blog and update your profile anytime.</p>
                 </div>
             </div>
             <div class="col-sm-6 col-lg-3 reveal">

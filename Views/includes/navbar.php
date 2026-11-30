@@ -1,7 +1,7 @@
 <?php
 /**
  * Views/includes/navbar.php
- * Reusable Frontoffice Navigation Bar (User + Marketplace + Blog)
+ * Reusable Frontoffice Navigation Bar (User Management + Blog)
  * Expects: $currentPage (string), $currentUser (?User|?array)
  */
 $currentPage = $currentPage ?? 'home';
@@ -18,7 +18,8 @@ if (is_object($currentUser) && method_exists($currentUser, 'getRoleName')) {
 }
 
 $isActive     = static fn(string $page): string => $currentPage === $page ? 'active' : '';
-$isBlogActive = in_array($currentPage, ['blog', 'articles', 'my_comments', 'create_article'], true) ? 'active' : '';
+$isHomeActive = in_array($currentPage, ['home', 'blog', 'blog_home'], true) ? 'active' : '';
+$isBlogActive = in_array($currentPage, ['articles', 'my_comments', 'create_article'], true) ? 'active' : '';
 ?>
 <nav class="navbar navbar-expand-lg fo-navbar sticky-top">
     <div class="container">
@@ -37,17 +38,12 @@ $isBlogActive = in_array($currentPage, ['blog', 'articles', 'my_comments', 'crea
         <div class="collapse navbar-collapse" id="foNavMenu">
             <ul class="navbar-nav mx-auto gap-1">
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('home') ?>" href="index.php?action=home">
+                    <a class="nav-link <?= $isHomeActive ?>" href="index.php?action=home">
                         <i class="fa-solid fa-house me-1"></i> Home
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('store') ?>" href="index.php?action=store">
-                        <i class="fa-solid fa-shop me-1"></i> Marketplace
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=blog">
+                    <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=articles">
                         <i class="fa-solid fa-newspaper me-1"></i> Blog
                     </a>
                 </li>

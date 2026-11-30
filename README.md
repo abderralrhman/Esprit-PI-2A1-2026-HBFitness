@@ -1,122 +1,88 @@
-# HB FITNESS — Project Integration (User Management & Marketplace)
+# HB FITNESS — User Management & Blog Platform
 
 > **Train smart. Reuse more.**
 > Web Technologies 2A Integrated Project (ESPRIT School of Engineering, 2026–2027).
-> Integrated Modules: **User Management & Authentication** + **Sports Equipment Marketplace**.
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Integrated Modules](#integrated-modules)
-  - [1. User Management & Security Core](#1-user-management--security-core)
-  - [2. Sports Marketplace & Orders](#2-sports-marketplace--orders)
-- [Tech Stack & Architecture](#tech-stack--architecture)
-- [Setup & Installation with XAMPP](#setup--installation-with-xampp)
-- [Database Configuration](#database-configuration)
-- [Routing & Navigation](#routing--navigation)
-- [Contributors](#contributors)
-- [Academic Context](#academic-context)
+> Modules: **User Management & Authentication** + **Blog Management (Articles & Comments)**.
 
 ---
 
 ## Overview
 
-**HB FITNESS** is a sustainable fitness platform built following strict ESPRIT MVC guidelines.
-This repository brings together:
-* The **User Management System** (Authentication, User Roles, Backoffice Administration, Secure Sessions).
-* The **Atelier Market** (Sports equipment listings, category filters, interactive order tracking, public storefront).
+**HB FITNESS** is a fitness community platform built following strict ESPRIT MVC guidelines with PDO prepared statements, CSRF protection, and role-based access control (`admin`, `coach`, `user`).
 
 ---
 
-## Integrated Modules
+## Modules
 
 ### 1. User Management & Security Core
-* **Backoffice User Management**: Complete CRUD for accounts with roles (`admin`, `coach`, `user`) and account statuses (`active`, `suspended`).
-* **Frontoffice Experience**: Member registration, email/password login, athlete dashboard, and profile management.
-* **Security Workshop Standard**:
-  * 100% PDO prepared statements.
+* **Backoffice Administration (`?action=admin_dashboard`)**: Complete user CRUD, role & account status management (`admin`, `coach`, `user` / `active`, `suspended`), and KPI overview.
+* **Frontoffice Account Management**: Registration, email/password login, unified inline profile editor (`?action=profile`), and secure logout.
+* **Security Standard**:
+  * 100% PDO prepared statements (`ATTR_EMULATE_PREPARES => false`).
   * `password_hash()` and `password_verify()`.
-  * Cryptographic CSRF tokens on all POST requests.
-  * Hardened session cookies (`HttpOnly`, `SameSite=Lax`, strict mode).
+  * Cryptographic CSRF tokens on all POST mutations.
+  * Hardened session cookies (`HttpOnly`, `SameSite=Lax`, strict mode) and 30-minute inactivity timeout.
   * HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, CSP).
 
-### 2. Sports Marketplace & Orders
-* **Storefront (`?action=store` / `?page=store`)**: Public marketplace to browse fitness gear, filter by categories, search products, and submit reservations.
-* **Market Admin (`?action=market_admin` / `?page=admin`)**: Full dashboard managing listings, tracking order states (`To process` → `Shipped` → `Completed`), category management, and CSV export.
-* **REST API (`api.php`)**: JSON backend powering asynchronous CRUD operations and interactive widgets.
+### 2. Blog Management (Articles & Comments)
+* **Landing Page / Blog Home (`/` or `?action=home`)**: Displays live blog statistics and latest community articles.
+* **Articles (`?action=articles`, `?action=article_details&id=...`)**: Public browsing and search; Coaches and Admins can publish, edit, and delete articles (Coaches manage their own articles only; Admins manage all).
+* **Comments (`?action=create_comment`, `?action=my_comments`, `?action=admin_comments`)**: Authenticated users can comment and manage their own comments; Admins can moderate all comments.
+* **Blog Backoffice (`?action=admin_blog_dashboard`, `?action=admin_articles`, `?action=admin_comments`)**: Admin-only article and comment management console.
 
 ---
 
-## Tech Stack & Architecture
-
-* **Backend**: PHP 8+ (Strict typing, OOP, PDO, Singleton Database connection)
-* **Frontend**: Bootstrap 5.3, Font Awesome 6, Vanilla JS, CSS3
-* **Database**: MySQL / MariaDB (InnoDB, UTF8MB4)
-* **Design Identity**: Black `#030303`, Crimson `#910329`, Charcoal `#1A1A1D`, Coral Red `#E8405E`
-
-### MVC Project Directory Structure
+## MVC Project Structure
 
 ```text
-HBfitess/
+Blog-Model/
 ├── config/
-│   └── database.php            # Singleton Database connection (ESPRIT MVC)
+│   └── database.php            # Singleton PDO connection (hbfitess_db)
 ├── Controllers/
 │   ├── AuthController.php      # Authentication, CSRF, sessions, role guards
-│   ├── UserController.php      # User CRUD & SQL JOIN operations
-│   ├── RoleController.php      # Roles & status management
-│   ├── PageController.php      # Marketplace storefront and admin controller
-│   └── ApiController.php       # Marketplace REST API controller
+│   ├── UserController.php      # User CRUD & profile updates
+│   ├── RoleController.php      # Roles & account statuses
+│   └── Blog/
+│       ├── BlogAuthAdapter.php # Shared-session auth adapter for Blog
+│       ├── ArticleController.php
+│       └── CommentController.php
 ├── Models/
-│   ├── User.php                # User entity
-│   ├── Role.php                # Role entity
-│   ├── UserStatus.php          # Status entity
-│   └── MarketplaceRepository.php # Marketplace PDO data access
+│   ├── User.php
+│   ├── Role.php
+│   ├── UserStatus.php
+│   └── Blog/
+│       ├── Article.php
+│       └── Comment.php
 ├── Views/
-│   ├── Frontoffice/            # User frontoffice templates (home, login, register, profile)
-│   ├── Backoffice/             # User backoffice templates (dashboard, users, roles)
-│   ├── front/                  # Marketplace storefront view (store.php)
-│   ├── admin/                  # Marketplace admin dashboard (dashboard.php)
-│   ├── includes/               # Reusable partials (navbar, sidebar, header, footer)
-│   ├── layout.php              # Frontoffice master template
-│   └── layout_admin.php        # Backoffice master template
-├── api.php                     # Marketplace API entry point
-├── db.php                      # Legacy database helper bridge
+│   ├── Frontoffice/            # login, register, profile, blog/*
+│   ├── Backoffice/             # dashboard, users, roles, blog/*
+│   ├── includes/               # head, navbar, sidebar, header, footer, scripts
+│   ├── assets/                 # css/, js/, images/
+│   ├── layout.php              # Frontoffice master layout
+│   └── layout_admin.php        # Backoffice master layout
 ├── index.php                   # Unified Front Controller & Router
-├── hbfitess.sql                # User management schema & seed data
-└── marketplace_setup.sql       # Marketplace schema & seed data
+├── hbfitess.sql                # User Management schema (hbfitess_db)
+└── blog.sql                    # Non-destructive Blog schema (articles & comments)
 ```
 
 ---
 
 ## Setup & Installation with XAMPP
 
-1. Place the project inside your XAMPP web root:
+1. Place the project in your XAMPP web root:
    ```text
-   C:\xampp\htdocs\ali - Copy\
+   C:\xampp\htdocs\Blog-Model\
    ```
 2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. Open phpMyAdmin at `http://localhost/phpmyadmin/`.
-4. Import the database schemas:
-   * Import `hbfitess.sql` (Creates `hbfitess_db` with `users`, `roles`, `user_statuses`).
-   * Import `marketplace_setup.sql` (Creates `hb_fitness` with listings, categories, and orders).
-5. Open your browser:
-   * **Homepage & Authentication**: `http://localhost/ali%20-%20Copy/index.php?action=home`
-   * **Marketplace Storefront**: `http://localhost/ali%20-%20Copy/index.php?action=store` (or `?page=store`)
-   * **Marketplace Admin**: `http://localhost/ali%20-%20Copy/index.php?action=market_admin` (or `?page=admin`)
-   * **User Backoffice**: `http://localhost/ali%20-%20Copy/index.php?action=admin_dashboard`
-
----
-
-## Contributors
-
-* **Abdulrahman** (Team Leader)
-* **Ali** (Marketplace Module)
-* **Sofiane**
-* **Mouadh**
-* **Hanine**
-* **Meriem**
+3. Open phpMyAdmin at `http://localhost/phpmyadmin/` and import:
+   * `hbfitess.sql` — creates `hbfitess_db` (`roles`, `user_statuses`, `users`).
+   * `blog.sql` — creates `articles` and `comments` inside `hbfitess_db`.
+   *(Both files are also auto-bootstrapped on first launch if `hbfitess_db` does not exist yet.)*
+4. Open the application in your browser:
+   * **Landing Page (Blog Home):** `http://localhost/Blog-Model/`
+   * **All Articles:** `http://localhost/Blog-Model/index.php?action=articles`
+   * **Login:** `http://localhost/Blog-Model/index.php?action=login`
+   * **Admin Dashboard (Admin only):** `http://localhost/Blog-Model/index.php?action=admin_dashboard`
 
 ---
 

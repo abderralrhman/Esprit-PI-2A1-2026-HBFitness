@@ -1,7 +1,7 @@
 <?php
 /**
  * Views/includes/sidebar.php
- * Reusable Backoffice TailAdmin-Style Sidebar (User + Marketplace + Blog)
+ * Reusable Backoffice TailAdmin-Style Sidebar (User Management + Blog)
  * Expects: $currentPage (string), $currentUser (User|array)
  */
 $currentPage = $currentPage ?? 'admin_dashboard';
@@ -50,14 +50,6 @@ if (is_object($currentUser) && method_exists($currentUser, 'getFullName')) {
         </a>
         <a href="index.php?action=admin_roles" class="bo-nav-link <?= $boActive('admin_roles') ?>">
             <i class="fa-solid fa-user-shield"></i> Roles &amp; Statuses
-        </a>
-
-        <div class="bo-nav-label">Marketplace</div>
-        <a href="index.php?action=market_admin" class="bo-nav-link <?= $boActive('market_admin') ?>">
-            <i class="fa-solid fa-shop"></i> Market Admin
-        </a>
-        <a href="index.php?action=store" class="bo-nav-link">
-            <i class="fa-solid fa-bag-shopping"></i> View Storefront
         </a>
 
         <div class="bo-nav-label">Blog Management</div>

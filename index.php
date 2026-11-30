@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * index.php — Unified Front Controller & Router (HB FITNESS - User, Market & Blog Integration)
+ * index.php — Unified Front Controller & Router (HB FITNESS - User Management & Blog)
  * ESPRIT School of Engineering — Web Technologies 2A (2026-2027)
  */
 
@@ -48,11 +48,6 @@ require_once __DIR__ . '/Controllers/AuthController.php';
 require_once __DIR__ . '/Controllers/UserController.php';
 require_once __DIR__ . '/Controllers/RoleController.php';
 
-// Load Controllers & Repository (Marketplace)
-require_once __DIR__ . '/db.php';
-require_once __DIR__ . '/Models/MarketplaceRepository.php';
-require_once __DIR__ . '/Controllers/PageController.php';
-
 // Load Controllers & Shared Auth Adapter (Blog Management)
 require_once __DIR__ . '/Controllers/Blog/BlogAuthAdapter.php';
 require_once __DIR__ . '/Controllers/Blog/ArticleController.php';
@@ -65,52 +60,23 @@ $blogAuth          = new BlogAuthAdapter();
 $articleController = new ArticleController($blogAuth);
 $commentController = new CommentController($blogAuth);
 
-// Determine action: supports ?action=... (User module standard) and ?page=... (Market module standard)
+// Determine requested route (supports ?action=...; legacy ?page=... falls through to 404)
 $action = (string)($_GET['action'] ?? ($_GET['page'] ?? 'home'));
 [$flashMessage, $flashType] = AuthController::pullFlash();
 
 // 5. Route requests to Controllers & Views
 switch ($action) {
     // =========================================================================
-    // MARKETPLACE ROUTES (Atelier Market)
-    // =========================================================================
-    case 'store':
-    case 'market':
-        $_GET['page'] = 'store';
-        $currentUser  = $authController->getCurrentUser();
-        $currentPage  = 'store';
-        try {
-            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
-        } catch (Throwable $error) {
-            error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
-            http_response_code(500);
-            echo 'Unable to connect to the database. Check the MySQL configuration.';
-        }
-        break;
-
-    case 'market_admin':
-    case 'admin_market':
-        $currentUser  = $authController->requireRole('admin');
-        $_GET['page'] = 'admin';
-        $currentPage  = 'market_admin';
-        try {
-            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
-        } catch (Throwable $error) {
-            error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
-            http_response_code(500);
-            echo 'Unable to connect to the database. Check the MySQL configuration.';
-        }
-        break;
-
-    // =========================================================================
-    // FRONTOFFICE PUBLIC ROUTES (User Management)
+    // LANDING PAGE / BLOG HOME (Public Frontoffice)
     // =========================================================================
     case 'home':
-        $currentUser = $authController->getCurrentUser();
-        $stats       = $userController->getStats();
-        $needsSetup  = AuthController::isLocalhost() && !$authController->hasAnyAdmin();
-        $currentPage = 'home';
-        require __DIR__ . '/Views/Frontoffice/home.php';
+    case 'blog':
+    case 'blog_home':
+        $currentUser    = $blogAuth->getCurrentUser();
+        $stats          = $articleController->getStats();
+        $latestArticles = array_slice($articleController->getAllArticles(), 0, 6);
+        $currentPage    = $action === 'home' ? 'home' : 'blog';
+        require __DIR__ . '/Views/Frontoffice/blog/home.php';
         break;
 
     case 'setup':
@@ -267,25 +233,6 @@ switch ($action) {
     // =========================================================================
     // BACKOFFICE PROTECTED ROUTES (Admin ONLY)
     // =========================================================================
-    case 'admin':
-        // If ?page=admin was requested without specific user action, delegate to Marketplace admin (Admin ONLY)
-        if (($_GET['page'] ?? '') === 'admin') {
-            $currentUser  = $authController->requireRole('admin');
-            $_GET['page'] = 'admin';
-            $currentPage  = 'market_admin';
-            try {
-                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
-            } catch (Throwable $error) {
-                error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
-                http_response_code(500);
-                echo 'Unable to connect to the database. Check the MySQL configuration.';
-            }
-            break;
-        }
-        // Fallback to admin_dashboard
-        header('Location: index.php?action=admin_dashboard');
-        exit;
-
     case 'admin_dashboard':
         $currentUser = $authController->requireRole('admin');
         $stats       = $userController->getStats();
@@ -436,15 +383,6 @@ switch ($action) {
     // =========================================================================
     // BLOG FRONTOFFICE ROUTES (Public Reading + Shared-Auth Commenting)
     // =========================================================================
-    case 'blog':
-    case 'blog_home':
-        $currentUser    = $blogAuth->getCurrentUser();
-        $stats          = $articleController->getStats();
-        $latestArticles = array_slice($articleController->getAllArticles(), 0, 6);
-        $currentPage    = 'blog';
-        require __DIR__ . '/Views/Frontoffice/blog/home.php';
-        break;
-
     case 'articles':
         $currentUser = $blogAuth->getCurrentUser();
         $search      = trim((string)($_GET['search'] ?? ''));
@@ -685,19 +623,6 @@ switch ($action) {
         break;
 
     default:
-        // Support direct ?page=store or ?page=admin (admin requires Admin role)
-        if (isset($_GET['page']) && in_array($_GET['page'], ['admin', 'store'], true)) {
-            if ($_GET['page'] === 'admin') {
-                $currentUser = $authController->requireRole('admin');
-            }
-            try {
-                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
-                break;
-            } catch (Throwable $error) {
-                error_log(sprintf('[Atelier Market fallback] %s: %s', get_class($error), $error->getMessage()));
-            }
-        }
-
         http_response_code(404);
         $currentUser = $authController->getCurrentUser();
         $title       = '404 Not Found — HB FITNESS';
