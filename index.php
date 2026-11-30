@@ -80,7 +80,7 @@ switch ($action) {
         $currentUser  = $authController->getCurrentUser();
         $currentPage  = 'store';
         try {
-            (new PageController(new MarketplaceRepository(database())))->handle();
+            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
         } catch (Throwable $error) {
             error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
             http_response_code(500);
@@ -90,11 +90,11 @@ switch ($action) {
 
     case 'market_admin':
     case 'admin_market':
+        $currentUser  = $authController->requireRole('admin');
         $_GET['page'] = 'admin';
-        $currentUser  = $authController->getCurrentUser();
         $currentPage  = 'market_admin';
         try {
-            (new PageController(new MarketplaceRepository(database())))->handle();
+            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
         } catch (Throwable $error) {
             error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
             http_response_code(500);
@@ -122,7 +122,7 @@ switch ($action) {
         $errors = [];
         $old    = [
             'admin_name'  => 'HB Fitness Admin',
-            'admin_email' => 'admin@hbfitess.local',
+            'admin_email' => 'admin@hbfitness.local',
         ];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $old['admin_name']  = trim((string)($_POST['admin_name'] ?? ''));
@@ -144,7 +144,7 @@ switch ($action) {
         if (AuthController::isAuthenticated()) {
             $me = $authController->getCurrentUser();
             if ($me) {
-                header('Location: index.php?action=' . ($me->getRoleName() === 'admin' ? 'admin_dashboard' : 'dashboard'));
+                header('Location: index.php?action=' . ($me->getRoleName() === 'admin' ? 'admin_dashboard' : 'home'));
                 exit;
             }
         }
@@ -154,7 +154,7 @@ switch ($action) {
             $old['email'] = trim((string)($_POST['email'] ?? ''));
             $errors       = $authController->login($_POST);
             if (empty($errors)) {
-                $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'dashboard';
+                $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'home';
                 AuthController::flash('Welcome back, ' . ($_SESSION['full_name'] ?? 'Athlete') . '!');
                 header('Location: index.php?action=' . $target);
                 exit;
@@ -169,7 +169,9 @@ switch ($action) {
 
     case 'register':
         if (AuthController::isAuthenticated()) {
-            header('Location: index.php?action=dashboard');
+            $me = $authController->getCurrentUser();
+            $target = ($me && $me->getRoleName() === 'admin') ? 'admin_dashboard' : 'home';
+            header('Location: index.php?action=' . $target);
             exit;
         }
         $errors = [];
@@ -207,20 +209,14 @@ switch ($action) {
     // =========================================================================
     case 'dashboard':
         $currentUser = $authController->requireAuth();
-        $stats       = $userController->getStats();
-        $currentPage = 'dashboard';
-        require __DIR__ . '/Views/Frontoffice/dashboard.php';
-        break;
+        $target      = $currentUser->getRoleName() === 'admin' ? 'admin_dashboard' : 'home';
+        header('Location: index.php?action=' . $target);
+        exit;
 
     case 'profile':
         $currentUser = $authController->requireAuth();
-        $currentPage = 'profile';
-        require __DIR__ . '/Views/Frontoffice/profile.php';
-        break;
-
-    case 'edit_profile':
-        $currentUser = $authController->requireAuth();
         $errors      = [];
+        $isEditing   = !empty($_GET['edit']);
         $old         = [
             'full_name' => $currentUser->getFullName(),
             'email'     => $currentUser->getEmail(),
@@ -238,23 +234,47 @@ switch ($action) {
                 header('Location: index.php?action=profile');
                 exit;
             }
+            $isEditing = true;
         }
         $csrfToken   = $authController->getCsrfToken();
-        $currentPage = 'edit_profile';
-        require __DIR__ . '/Views/Frontoffice/editProfile.php';
+        $currentPage = 'profile';
+        require __DIR__ . '/Views/Frontoffice/profile.php';
         break;
+
+    case 'edit_profile':
+        $currentUser = $authController->requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $userController->updateOwnProfile($currentUser->getId(), $_POST);
+            if (empty($errors)) {
+                AuthController::flash('Your profile has been updated successfully.');
+                header('Location: index.php?action=profile');
+                exit;
+            }
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+            ];
+            $isEditing   = true;
+            $csrfToken   = $authController->getCsrfToken();
+            $currentPage = 'profile';
+            require __DIR__ . '/Views/Frontoffice/profile.php';
+            break;
+        }
+        header('Location: index.php?action=profile&edit=1');
+        exit;
 
     // =========================================================================
     // BACKOFFICE PROTECTED ROUTES (Admin ONLY)
     // =========================================================================
     case 'admin':
-        // If ?page=admin was requested without specific user action, delegate to Marketplace admin
+        // If ?page=admin was requested without specific user action, delegate to Marketplace admin (Admin ONLY)
         if (($_GET['page'] ?? '') === 'admin') {
+            $currentUser  = $authController->requireRole('admin');
             $_GET['page'] = 'admin';
-            $currentUser  = $authController->getCurrentUser();
             $currentPage  = 'market_admin';
             try {
-                (new PageController(new MarketplaceRepository(database())))->handle();
+                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
             } catch (Throwable $error) {
                 error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
                 http_response_code(500);
@@ -665,10 +685,13 @@ switch ($action) {
         break;
 
     default:
-        // Support direct ?page=store or ?page=admin
+        // Support direct ?page=store or ?page=admin (admin requires Admin role)
         if (isset($_GET['page']) && in_array($_GET['page'], ['admin', 'store'], true)) {
+            if ($_GET['page'] === 'admin') {
+                $currentUser = $authController->requireRole('admin');
+            }
             try {
-                (new PageController(new MarketplaceRepository(database())))->handle();
+                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
                 break;
             } catch (Throwable $error) {
                 error_log(sprintf('[Atelier Market fallback] %s: %s', get_class($error), $error->getMessage()));

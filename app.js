@@ -57,12 +57,16 @@ async function apiRequest(resource, options = {}) {
     const [key, value] = part.split("=");
     query.set(key, value);
   });
+  const csrfToken = document.querySelector(".market-admin-container")?.getAttribute("data-csrf-token") || "";
+  const headers = { "Accept": "application/json" };
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (csrfToken && options.method && options.method !== "GET") {
+    headers["X-CSRF-Token"] = csrfToken;
+  }
   const response = await fetch(`api.php?${query.toString()}`, {
     method: options.method || "GET",
     cache: "no-store",
-    headers: options.body
-      ? { "Content-Type": "application/json", "Accept": "application/json" }
-      : { "Accept": "application/json" },
+    headers,
     body: options.body ? JSON.stringify(options.body) : undefined
   });
   let data;

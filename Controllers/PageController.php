@@ -3,17 +3,32 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../Models/MarketplaceRepository.php';
+require_once __DIR__ . '/AuthController.php';
 
 final class PageController
 {
-    public function __construct(private MarketplaceRepository $marketplace)
+    private ?AuthController $auth;
+
+    public function __construct(
+        private MarketplaceRepository $marketplace,
+        ?AuthController $auth = null
+    ) {
+        $this->auth = $auth;
+    }
+
+    private function getAuth(): AuthController
     {
+        if ($this->auth === null) {
+            $this->auth = new AuthController();
+        }
+        return $this->auth;
     }
 
     public function handle(): void
     {
         $page = (string) ($_GET['page'] ?? 'admin');
         if ($page === 'admin') {
+            $currentUser = $this->getAuth()->requireRole('admin');
             require __DIR__ . '/../Views/admin/dashboard.php';
             return;
         }
@@ -37,17 +52,26 @@ final class PageController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'buy') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
-            $buyerName = trim((string) ($_POST['buyer_name'] ?? ''));
-            $buyerEmail = trim((string) ($_POST['buyer_email'] ?? ''));
             $token = (string) ($_POST['csrf_token'] ?? '');
+
+            $authenticatedUser = $this->getAuth()->getCurrentUser();
 
             if (!hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token)) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
-            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 100 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
-                $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
+            } elseif ($authenticatedUser === null) {
+                $flashMessage = ['type' => 'error', 'text' => 'Please sign in to your HB Fitness account to reserve an item.'];
+            } elseif ($listingId === false || $listingId < 1) {
+                $flashMessage = ['type' => 'error', 'text' => 'Invalid listing selected.'];
             } else {
                 try {
-                    $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail);
+                    // Use verified authenticated user identity rather than trusting submitted user data
+                    $authBuyerId = $this->marketplace->usesSharedUsersSchema() ? $authenticatedUser->getId() : null;
+                    $this->marketplace->createOrder(
+                        $listingId,
+                        $authenticatedUser->getFullName(),
+                        $authenticatedUser->getEmail(),
+                        $authBuyerId
+                    );
                     $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
                 } catch (DomainException $error) {
                     $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
@@ -81,6 +105,7 @@ final class PageController
                 http_response_code(404);
             }
         }
+        $currentUser = $this->getAuth()->getCurrentUser();
         $listings = $this->marketplace->listings(true, $activeCategory, $search);
         $csrfToken = $_SESSION['csrf_token'];
         require __DIR__ . '/../Views/front/store.php';

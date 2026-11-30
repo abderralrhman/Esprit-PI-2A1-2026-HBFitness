@@ -209,6 +209,13 @@ a:hover {
     letter-spacing: 0.04em;
 }
 
+/* Preserve exact stored capitalization for dynamic user names */
+.profile-user-name,
+.navbar-user-name,
+.sidebar-user-name {
+    text-transform: none;
+}
+
 .hb-badge-admin {
     background: rgba(145, 3, 41, 0.35);
     color: #FF8FA3;

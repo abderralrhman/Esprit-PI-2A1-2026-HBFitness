@@ -57,7 +57,7 @@ $needsSetup = $needsSetup ?? false;
                 <div class="mb-3">
                     <label for="admin_email" class="hb-label">Administrator Email</label>
                     <input type="email" id="admin_email" name="admin_email" class="form-control hb-input"
-                           value="<?= htmlspecialchars((string)($old['admin_email'] ?? 'admin@hbfitess.local'), ENT_QUOTES, 'UTF-8') ?>" required>
+                           value="<?= htmlspecialchars((string)($old['admin_email'] ?? 'admin@hbfitness.local'), ENT_QUOTES, 'UTF-8') ?>" required>
                 </div>
 
                 <div class="mb-3">
@@ -75,7 +75,7 @@ $needsSetup = $needsSetup ?? false;
                 <div class="form-check mb-4">
                     <input class="form-check-input" type="checkbox" id="seed_sample_users" name="seed_sample_users" value="1" checked>
                     <label class="form-check-label small text-silver" for="seed_sample_users">
-                        Also create sample <strong>Coach</strong> (<code>coach@hbfitess.local</code>) and <strong>User</strong> (<code>user@hbfitess.local</code>) accounts with the same password
+                        Also create sample <strong>Coach</strong> (<code>coach@hbfitness.local</code>) and <strong>User</strong> (<code>user@hbfitness.local</code>) accounts with the same password
                     </label>
                 </div>
 
@@ -91,7 +91,7 @@ $needsSetup = $needsSetup ?? false;
                 <div class="mb-3">
                     <label for="email" class="hb-label">Email Address</label>
                     <input type="email" id="email" name="email" class="form-control hb-input"
-                           placeholder="you@hbfitess.local" autocomplete="email"
+                           placeholder="you@hbfitness.local" autocomplete="email"
                            value="<?= htmlspecialchars((string)($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
                     <div class="field-error"></div>
                 </div>

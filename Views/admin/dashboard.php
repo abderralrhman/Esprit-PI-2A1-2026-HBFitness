@@ -6,11 +6,10 @@
  */
 declare(strict_types=1);
 
-if (!isset($currentUser) || $currentUser === null) {
-    require_once __DIR__ . '/../../Controllers/AuthController.php';
-    $auth = new AuthController();
-    $currentUser = $auth->getCurrentUser() ?? $auth->findById(1);
-}
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$auth = new AuthController();
+$currentUser = $auth->requireRole('admin');
+$marketCsrfToken = $auth->getCsrfToken();
 
 $currentPage = 'market_admin';
 $pageHeading = 'Marketplace Management';
@@ -20,7 +19,7 @@ ob_start();
 ?>
 <link rel="stylesheet" href="Views/assets/css/market_admin.css?v=2">
 
-<div class="market-admin-container">
+<div class="market-admin-container" data-csrf-token="<?= htmlspecialchars($marketCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <!-- Sub-navigation & Actions Toolbar -->
     <div class="market-nav-bar">
         <div class="market-tabs main-nav" role="tablist">

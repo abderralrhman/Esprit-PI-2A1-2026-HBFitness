@@ -14,7 +14,7 @@ ob_start();
         <div class="col-md-4">
             <label for="search" class="hb-label">Search Name or Email</label>
             <input type="text" id="search" name="search" class="form-control hb-input"
-                   placeholder="e.g. Amira or @hbfitess.local"
+                   placeholder="e.g. Amira or @hbfitness.local"
                    value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
         </div>
 

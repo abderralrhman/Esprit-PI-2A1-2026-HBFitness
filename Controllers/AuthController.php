@@ -126,8 +126,8 @@ class AuthController
                     <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-shield-halved"></i></div>
                     <h1 class="mb-2">403 — Access Denied</h1>
                     <p class="text-silver mb-4">You do not have the required administrator permissions to access this backoffice resource.</p>
-                    <a href="index.php?action=dashboard" class="btn btn-hb-primary">
-                        <i class="fa-solid fa-arrow-left me-2"></i>Return to Frontoffice Dashboard
+                    <a href="index.php?action=home" class="btn btn-hb-primary">
+                        <i class="fa-solid fa-arrow-left me-2"></i>Return to Home
                     </a>
                 </div>
             </div>
@@ -373,7 +373,7 @@ class AuthController
         }
 
         $adminName  = trim((string)($post['admin_name'] ?? 'HB Fitness Admin'));
-        $adminEmail = trim((string)($post['admin_email'] ?? 'admin@hbfitess.local'));
+        $adminEmail = trim((string)($post['admin_email'] ?? 'admin@hbfitness.local'));
         $password   = (string)($post['setup_password'] ?? '');
         $confirm    = (string)($post['setup_password_confirm'] ?? '');
         $seedOthers = !empty($post['seed_sample_users']);
@@ -405,8 +405,8 @@ class AuthController
             [$adminName, $adminEmail, '+216 22 100 200', $adminRole],
         ];
         if ($seedOthers) {
-            $accounts[] = ['Coach Amira Mansouri', 'coach@hbfitess.local', '+216 55 300 400', $coachRole];
-            $accounts[] = ['Karim Trabelsi', 'user@hbfitess.local', '+216 98 765 432', $userRole];
+            $accounts[] = ['Coach Amira Mansouri', 'coach@hbfitness.local', '+216 55 300 400', $coachRole];
+            $accounts[] = ['Karim Trabelsi', 'user@hbfitness.local', '+216 98 765 432', $userRole];
         }
 
         $stmt = $this->db->prepare('

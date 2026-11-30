@@ -43,7 +43,7 @@ ob_start();
             <div class="col-md-6">
                 <label for="email" class="hb-label">Email Address</label>
                 <input type="email" id="email" name="email" class="form-control hb-input"
-                       placeholder="member@hbfitess.local"
+                       placeholder="member@hbfitness.local"
                        value="<?= htmlspecialchars((string)($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
                 <div class="field-error"></div>
             </div>

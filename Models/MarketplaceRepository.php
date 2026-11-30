@@ -3,8 +3,31 @@ declare(strict_types=1);
 
 final class MarketplaceRepository
 {
+    private ?bool $sharedUsersSchema = null;
+
     public function __construct(private PDO $pdo)
     {
+    }
+
+    /**
+     * Detects whether the connected PDO database uses the shared HB Fitness schema
+     * (`users` + `roles` + `user_statuses`) or the legacy `hb_fitness` schema (`user` + `role`).
+     */
+    public function usesSharedUsersSchema(): bool
+    {
+        if ($this->sharedUsersSchema === null) {
+            try {
+                $this->sharedUsersSchema = (bool) $this->pdo->query("SHOW TABLES LIKE 'users'")->fetchColumn();
+            } catch (PDOException) {
+                $this->sharedUsersSchema = false;
+            }
+        }
+        return $this->sharedUsersSchema;
+    }
+
+    private function userTable(): string
+    {
+        return $this->usesSharedUsersSchema() ? '`users`' : '`user`';
     }
 
     public function listings(bool $availableOnly = false, ?string $category = null, ?string $search = null): array
@@ -26,11 +49,12 @@ final class MarketplaceRepository
             array_push($parameters, $term, $term, $term);
         }
 
-        $sql = 'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
+        $userTable = $this->userTable();
+        $sql = "SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
                        c.name AS category, u.full_name AS seller
                 FROM listing l
                 LEFT JOIN equipment_category c ON c.id = l.category_id
-                JOIN `user` u ON u.id = l.seller_id';
+                JOIN {$userTable} u ON u.id = l.seller_id";
         if ($conditions !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
@@ -44,13 +68,14 @@ final class MarketplaceRepository
 
     public function listing(int $id): ?array
     {
+        $userTable = $this->userTable();
         $statement = $this->pdo->prepare(
-            'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
+            "SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
                     l.description, c.name AS category, u.full_name AS seller
              FROM listing l
              LEFT JOIN equipment_category c ON c.id = l.category_id
-             JOIN `user` u ON u.id = l.seller_id
-             WHERE l.id = ?'
+             JOIN {$userTable} u ON u.id = l.seller_id
+             WHERE l.id = ?"
         );
         $statement->execute([$id]);
         $row = $statement->fetch();
@@ -60,15 +85,16 @@ final class MarketplaceRepository
 
     public function orders(): array
     {
+        $userTable = $this->userTable();
         $rows = $this->pdo->query(
-            'SELECT o.id, o.created_at, o.status,
+            "SELECT o.id, o.created_at, o.status,
                     l.id AS listing_id, l.title AS item, l.price AS amount, c.name AS category,
                     b.full_name AS buyer
              FROM market_order o
              JOIN listing l ON l.id = o.listing_id
              LEFT JOIN equipment_category c ON c.id = l.category_id
-             JOIN `user` b ON b.id = o.buyer_id
-             ORDER BY o.created_at DESC, o.id DESC'
+             JOIN {$userTable} b ON b.id = o.buyer_id
+             ORDER BY o.created_at DESC, o.id DESC"
         )->fetchAll();
 
         return array_map(static function (array $row): array {
@@ -114,7 +140,7 @@ final class MarketplaceRepository
         }, $rows);
     }
 
-    public function createListing(array $data): int
+    public function createListing(array $data, ?int $authenticatedSellerId = null): int
     {
         $category = $this->pdo->prepare('SELECT id FROM equipment_category WHERE name = ? LIMIT 1');
         $category->execute([$data['category']]);
@@ -123,27 +149,23 @@ final class MarketplaceRepository
             throw new DomainException('The selected category no longer exists.');
         }
 
-        $seller = $this->pdo->prepare('SELECT id FROM `user` WHERE full_name = ? ORDER BY id LIMIT 1');
-        $seller->execute([$data['seller']]);
-        $sellerId = $seller->fetchColumn();
-        if ($sellerId === false) {
-            $role = $this->pdo->prepare('SELECT id FROM role WHERE name = ? LIMIT 1');
-            $role->execute(['member']);
-            $roleId = $role->fetchColumn();
-            if ($roleId === false) {
-                throw new RuntimeException('The member role is missing. Import marketplace_setup.sql.');
-            }
+        $userTable = $this->userTable();
+        $sellerId = false;
 
-            $createSeller = $this->pdo->prepare(
-                'INSERT INTO `user` (full_name, email, password_hash, role_id) VALUES (?, ?, ?, ?)'
-            );
-            $createSeller->execute([
-                $data['seller'],
-                'marketplace+' . bin2hex(random_bytes(12)) . '@example.invalid',
-                password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                $roleId,
-            ]);
-            $sellerId = (int) $this->pdo->lastInsertId();
+        if ($authenticatedSellerId !== null && $authenticatedSellerId > 0) {
+            $check = $this->pdo->prepare("SELECT id FROM {$userTable} WHERE id = ? LIMIT 1");
+            $check->execute([$authenticatedSellerId]);
+            $sellerId = $check->fetchColumn();
+        }
+
+        if ($sellerId === false && !empty($data['seller'])) {
+            $seller = $this->pdo->prepare("SELECT id FROM {$userTable} WHERE full_name = ? ORDER BY id LIMIT 1");
+            $seller->execute([$data['seller']]);
+            $sellerId = $seller->fetchColumn();
+        }
+
+        if ($sellerId === false) {
+            throw new DomainException('Seller account not found. Please select an existing HB Fitness user.');
         }
 
         $insert = $this->pdo->prepare(
@@ -156,7 +178,7 @@ final class MarketplaceRepository
             $data['condition'],
             'available',
             $categoryId,
-            $sellerId,
+            (int) $sellerId,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -194,7 +216,8 @@ final class MarketplaceRepository
             throw new DomainException('The selected category no longer exists.');
         }
 
-        $seller = $this->pdo->prepare('SELECT id FROM `user` WHERE full_name = ? ORDER BY id LIMIT 1');
+        $userTable = $this->userTable();
+        $seller = $this->pdo->prepare("SELECT id FROM {$userTable} WHERE full_name = ? ORDER BY id LIMIT 1");
         $seller->execute([$data['seller']]);
         $sellerId = $seller->fetchColumn();
         if ($sellerId === false) {
@@ -336,9 +359,7 @@ final class MarketplaceRepository
                 throw new DomainException('The selected listing is not available.');
             }
 
-            $buyer = $this->pdo->prepare('UPDATE `user` SET full_name = ? WHERE id = ?');
-            $buyer->execute([$buyerName, (int) $order['buyer_id']]);
-
+            // Preserve buyer_id without mutating the shared users.full_name profile.
             $update = $this->pdo->prepare('UPDATE market_order SET listing_id = ?, status = ? WHERE id = ?');
             $update->execute([$listingId, $statuses[$status], $id]);
 
@@ -407,7 +428,7 @@ final class MarketplaceRepository
         }
     }
 
-    public function createOrder(int $listingId, string $buyerName, string $buyerEmail): int
+    public function createOrder(int $listingId, string $buyerName, string $buyerEmail, ?int $authenticatedBuyerId = null): int
     {
         $this->pdo->beginTransaction();
         try {
@@ -421,33 +442,29 @@ final class MarketplaceRepository
                 throw new DomainException('This listing is no longer available.');
             }
 
-            $role = $this->pdo->prepare('SELECT id FROM role WHERE name = ? LIMIT 1');
-            $role->execute(['member']);
-            $roleId = $role->fetchColumn();
-            if ($roleId === false) {
-                throw new RuntimeException('The member role is missing. Import marketplace_setup.sql.');
+            $userTable = $this->userTable();
+            $buyerId = false;
+
+            if ($authenticatedBuyerId !== null && $authenticatedBuyerId > 0) {
+                $checkBuyer = $this->pdo->prepare("SELECT id FROM {$userTable} WHERE id = ? LIMIT 1");
+                $checkBuyer->execute([$authenticatedBuyerId]);
+                $buyerId = $checkBuyer->fetchColumn();
             }
 
-            $buyer = $this->pdo->prepare('SELECT id FROM `user` WHERE email = ? LIMIT 1');
-            $buyer->execute([$buyerEmail]);
-            $buyerId = $buyer->fetchColumn();
             if ($buyerId === false) {
-                $createBuyer = $this->pdo->prepare(
-                    'INSERT INTO `user` (full_name, email, password_hash, role_id) VALUES (?, ?, ?, ?)'
-                );
-                $createBuyer->execute([
-                    $buyerName,
-                    $buyerEmail,
-                    password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                    $roleId,
-                ]);
-                $buyerId = (int) $this->pdo->lastInsertId();
+                $buyer = $this->pdo->prepare("SELECT id FROM {$userTable} WHERE email = ? LIMIT 1");
+                $buyer->execute([$buyerEmail]);
+                $buyerId = $buyer->fetchColumn();
+            }
+
+            if ($buyerId === false) {
+                throw new DomainException('Buyer account not found. Please sign in or use an existing HB Fitness account email.');
             }
 
             $order = $this->pdo->prepare(
                 'INSERT INTO market_order (listing_id, buyer_id, status) VALUES (?, ?, ?)'
             );
-            $order->execute([$listingId, $buyerId, 'pending']);
+            $order->execute([$listingId, (int) $buyerId, 'pending']);
             $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?')->execute(['pending', $listingId]);
             $orderId = (int) $this->pdo->lastInsertId();
             $this->pdo->commit();

@@ -53,24 +53,14 @@ $isBlogActive = in_array($currentPage, ['blog', 'articles', 'my_comments', 'crea
                 </li>
                 <?php if ($navUserRole !== null): ?>
                     <li class="nav-item">
-                        <a class="nav-link <?= $isActive('dashboard') ?>" href="index.php?action=dashboard">
-                            <i class="fa-solid fa-gauge-high me-1"></i> Dashboard
-                        </a>
-                    </li>
-                    <li class="nav-item">
                         <a class="nav-link <?= $isActive('profile') ?>" href="index.php?action=profile">
                             <i class="fa-solid fa-id-card me-1"></i> Profile
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $isActive('edit_profile') ?>" href="index.php?action=edit_profile">
-                            <i class="fa-solid fa-user-pen me-1"></i> Edit Profile
-                        </a>
-                    </li>
                     <?php if ($navUserRole === 'admin'): ?>
                         <li class="nav-item">
-                            <a class="nav-link" href="index.php?action=admin_dashboard">
-                                <i class="fa-solid fa-shield-halved me-1 text-coral"></i> Backoffice
+                            <a class="nav-link <?= $isActive('admin_dashboard') ?>" href="index.php?action=admin_dashboard">
+                                <i class="fa-solid fa-gauge-high me-1 text-coral"></i> Dashboard
                             </a>
                         </li>
                     <?php endif; ?>
@@ -81,7 +71,7 @@ $isBlogActive = in_array($currentPage, ['blog', 'articles', 'my_comments', 'crea
                 <?php if ($navUserRole !== null): ?>
                     <span class="hb-badge hb-badge-<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-user-check"></i>
-                        <?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?>
+                        <span class="navbar-user-name"><?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?></span>
                         (<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>)
                     </span>
                     <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm">

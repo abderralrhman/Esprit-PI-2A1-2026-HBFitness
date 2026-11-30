@@ -5,8 +5,32 @@ require_once __DIR__ . '/../Models/MarketplaceRepository.php';
 
 final class ApiController
 {
-    public function __construct(private MarketplaceRepository $marketplace)
+    public function __construct(
+        private MarketplaceRepository $marketplace,
+        private ?AuthController $auth = null
+    ) {
+    }
+
+    private function requireAdminApi(bool $requireCsrf = false): User
     {
+        if ($this->auth === null) {
+            require_once __DIR__ . '/AuthController.php';
+            $this->auth = new AuthController();
+        }
+        $user = $this->auth->getCurrentUser();
+        if ($user === null) {
+            $this->respond(['error' => 'Authentication required.'], 401);
+        }
+        if ($user->getRoleName() !== 'admin') {
+            $this->respond(['error' => 'Administrator permissions required.'], 403);
+        }
+        if ($requireCsrf) {
+            $token = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+            if (!$this->auth->verifyCsrfToken($token)) {
+                $this->respond(['error' => 'Invalid or missing CSRF token.'], 403);
+            }
+        }
+        return $user;
     }
 
     public function handle(): never
@@ -33,6 +57,7 @@ final class ApiController
     private function dispatch(string $resource, string $method): void
     {
         if ($method === 'GET' && $resource === 'dashboard') {
+            $this->requireAdminApi(false);
             $this->respond([
                 'listings' => $this->marketplace->listings(),
                 'orders' => $this->marketplace->orders(),
@@ -40,15 +65,17 @@ final class ApiController
             ]);
         }
         if ($method === 'GET' && $resource === 'listings') {
-            $this->respond(['data' => $this->marketplace->listings()]);
+            $this->respond(['data' => $this->marketplace->listings(true)]);
         }
         if ($method === 'GET' && $resource === 'orders') {
+            $this->requireAdminApi(false);
             $this->respond(['data' => $this->marketplace->orders()]);
         }
         if ($method === 'GET' && $resource === 'categories') {
             $this->respond(['data' => $this->marketplace->categories()]);
         }
         if ($method === 'POST' && $resource === 'listings') {
+            $this->requireAdminApi(true);
             $listing = $this->validateListingData($this->requestData());
 
             $id = $this->marketplace->createListing([
@@ -61,6 +88,7 @@ final class ApiController
             $this->respond(['id' => $id, 'message' => 'Listing created.'], 201);
         }
         if ($resource === 'listings' && isset($_GET['id']) && $method === 'PATCH') {
+            $this->requireAdminApi(true);
             $id = $this->resourceId();
             $data = $this->requestData();
             if (isset($data['title']) || isset($data['category']) || isset($data['seller']) || isset($data['price']) || isset($data['condition'])) {
@@ -76,18 +104,21 @@ final class ApiController
             $this->respond(['message' => 'Listing status updated.']);
         }
         if ($resource === 'listings' && isset($_GET['id']) && $method === 'DELETE') {
+            $this->requireAdminApi(true);
             if (!$this->marketplace->deleteListing($this->resourceId())) {
                 $this->respond(['error' => 'Listing not found.'], 404);
             }
             $this->respond(['message' => 'Listing deleted.']);
         }
         if ($method === 'POST' && $resource === 'categories') {
+            $this->requireAdminApi(true);
             $data = $this->requestData();
             $name = $this->categoryName($data);
             $id = $this->marketplace->createCategory($name);
             $this->respond(['id' => $id, 'message' => 'Category created.'], 201);
         }
         if ($resource === 'categories' && isset($_GET['id']) && $method === 'PATCH') {
+            $this->requireAdminApi(true);
             $data = $this->requestData();
             $name = $this->categoryName($data);
             if (!$this->marketplace->updateCategory($this->resourceId(), $name)) {
@@ -96,12 +127,14 @@ final class ApiController
             $this->respond(['message' => 'Category updated.']);
         }
         if ($resource === 'categories' && isset($_GET['id']) && $method === 'DELETE') {
+            $this->requireAdminApi(true);
             if (!$this->marketplace->deleteCategory($this->resourceId())) {
                 $this->respond(['error' => 'Category not found.'], 404);
             }
             $this->respond(['message' => 'Category deleted.']);
         }
         if ($method === 'POST' && $resource === 'orders') {
+            $this->requireAdminApi(true);
             $data = $this->requestData();
             $listingId = filter_var($data['listingId'] ?? null, FILTER_VALIDATE_INT);
             $buyerName = trim((string) ($data['buyerName'] ?? ''));
@@ -113,13 +146,14 @@ final class ApiController
             $this->respond(['id' => $id, 'message' => 'Order created.'], 201);
         }
         if ($resource === 'orders' && isset($_GET['id']) && $method === 'PATCH') {
+            $this->requireAdminApi(true);
             $data = $this->requestData();
             $status = trim((string) ($data['status'] ?? ''));
             if (isset($data['buyerName']) || isset($data['listingId'])) {
                 $listingId = filter_var($data['listingId'] ?? null, FILTER_VALIDATE_INT);
                 $buyerName = trim((string) ($data['buyerName'] ?? ''));
-                if ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 100) {
-                    $this->respond(['error' => 'Enter a valid listing and buyer name.'], 422);
+                if ($listingId === false || $listingId < 1) {
+                    $this->respond(['error' => 'Enter a valid listing.'], 422);
                 }
                 if (!$this->marketplace->updateOrder($this->resourceId(), $listingId, $buyerName, $status)) {
                     $this->respond(['error' => 'Order not found.'], 404);
@@ -135,6 +169,7 @@ final class ApiController
             $this->respond(['message' => 'Order status updated.']);
         }
         if ($resource === 'orders' && isset($_GET['id']) && $method === 'DELETE') {
+            $this->requireAdminApi(true);
             if (!$this->marketplace->deleteOrder($this->resourceId())) {
                 $this->respond(['error' => 'Order not found.'], 404);
             }

@@ -78,7 +78,7 @@ if (is_object($currentUser) && method_exists($currentUser, 'getFullName')) {
         </a>
 
         <div class="bo-nav-label">Navigation</div>
-        <a href="index.php?action=dashboard" class="bo-nav-link">
+        <a href="index.php?action=home" class="bo-nav-link">
             <i class="fa-solid fa-arrow-up-right-from-square"></i> Frontoffice View
         </a>
         <a href="index.php?action=profile" class="bo-nav-link">
@@ -92,7 +92,7 @@ if (is_object($currentUser) && method_exists($currentUser, 'getFullName')) {
                 <?= htmlspecialchars($sideUserInitials, ENT_QUOTES, 'UTF-8') ?>
             </div>
             <div class="overflow-hidden">
-                <div class="fw-bold text-truncate" style="font-size:0.86rem;">
+                <div class="fw-bold text-truncate sidebar-user-name" style="font-size:0.86rem;">
                     <?= htmlspecialchars($sideUserName, ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <div class="eyebrow" style="font-size:0.65rem;">Administrator</div>
