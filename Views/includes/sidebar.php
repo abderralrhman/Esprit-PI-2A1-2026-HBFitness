@@ -104,6 +104,18 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             <a href="index.php?action=blog" class="bo-nav-link">
                 <i class="fa-solid fa-globe"></i> View Public Blog
             </a>
+
+            <div class="bo-nav-label">Events &amp; Sponsors</div>
+            <a href="index.php?action=admin_events" class="bo-nav-link <?= in_array(
+                $currentPage, ['admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations'], true
+            ) ? 'active' : '' ?>">
+                <i class="fa-solid fa-calendar-days"></i> Events
+            </a>
+            <a href="index.php?action=admin_sponsors" class="bo-nav-link <?= in_array(
+                $currentPage, ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor'], true
+            ) ? 'active' : '' ?>">
+                <i class="fa-solid fa-handshake"></i> Sponsors
+            </a>
         <?php endif; ?>
 
         <?php if (in_array($sideUserRole, ['admin', 'coach'], true)): ?>
