@@ -73,9 +73,6 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             <a href="index.php?action=admin_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>">
                 <i class="fa-solid fa-utensils"></i> Manage Recipes
             </a>
-            <a href="index.php?action=admin_recipe_categories" class="bo-nav-link <?= $boActive('admin_recipe_categories') ?>">
-                <i class="fa-solid fa-tags"></i> Recipe Categories
-            </a>
             <a href="index.php?action=recipes" class="bo-nav-link">
                 <i class="fa-solid fa-book-open"></i> Browse Recipes
             </a>
