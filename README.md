@@ -57,6 +57,7 @@ The Blog Management module allows users to explore fitness articles, share opini
 #### Main Entities
 
 **Article**
+
 - `id` — Primary Key
 - `title`
 - `content`
@@ -65,6 +66,7 @@ The Blog Management module allows users to explore fitness articles, share opini
 - `recipe_id` — Optional future relationship
 
 **Comment**
+
 - `id` — Primary Key
 - `content`
 - `created_at`
@@ -118,31 +120,28 @@ One Article can contain multiple Comments.
 
 **Responsible: Meriem**
 
-This module focuses on healthy nutrition and meal preparation. Members can browse healthy recipes with calories and macronutrients, while admins and coaches publish and manage them.
+This module focuses on healthy nutrition and meal preparation. Members can browse healthy recipes with calories and macronutrients, while admins and coaches publish and manage them. Preparation steps are shared as files (video, image or PDF).
 
 #### Main Entities
 
-**RecipeCategory** (`recipe_categories`)
-- `id` — Primary Key
-- `name` — unique
-
 **Recipe** (`recipes`)
+
 - `id` — Primary Key
 - `title`, `description`
-- `category_id` — Foreign Key → `recipe_categories.id`
+- `category` — attribute (Breakfast, Lunch, Dinner, Snacks, Smoothies, High Protein)
 - `author_id` — Foreign Key → `users.id`
 - `prep_minutes`, `servings`
 - `calories`, `protein_g`, `carbs_g`, `fat_g`
 - `created_at`, `updated_at`
 
 **Step** (`recipe_steps`)
+
 - `id` — Primary Key
 - `recipe_id` — Foreign Key → `recipes.id`
-- `step_number`, `instruction`
+- `file` — uploaded video, image or PDF
 
 **Relationships:**
 
-`RecipeCategory (1) → (N) Recipe`  
 `Recipe (1) → (N) Step`  
 `User (1) → (N) Recipe`
 
@@ -152,19 +151,20 @@ This module focuses on healthy nutrition and meal preparation. Members can brows
 - View calories and macronutrients (protein, carbs, fat) per serving.
 - Filter recipes by category.
 - Search recipes by title, description or category.
-- Read the full recipe with numbered preparation steps.
+- Follow the preparation steps as videos, images or documents.
 
 #### Back Office Features
 
-- Create, edit and delete recipes with their preparation steps (Admin: all recipes, Coach: own recipes).
-- Manage recipe categories (Admin only; a category that still has recipes cannot be deleted).
+- Create, edit and delete recipes (Admin: all recipes, Coach: own recipes).
+- Upload and remove step files (mp4, webm, jpg, png, webp, gif, pdf; 20 MB maximum per file).
 - View recipe statistics.
 
 #### Technical Features
 
 - PHP Object-Oriented Programming and MVC architecture (`RecipeRepository`, `RecipeController`).
-- PDO prepared statements and SQL JOIN queries (recipe + category + author).
-- Database transactions when saving a recipe together with its steps.
+- PDO prepared statements and SQL JOIN queries (recipe + author).
+- Database transactions when saving a recipe together with its step files.
+- Secure file upload: extension and real file type checks, size limit and random file names.
 - Input validation, CSRF protection and role-based access control.
 - Ownership checks: a coach can only edit or delete their own recipes.
 
@@ -179,10 +179,12 @@ This module focuses on healthy nutrition and meal preparation. Members can brows
 This module helps users discover workout programs based on their fitness goals.
 
 **Main Entities:**
+
 - WorkoutPlan
 - Exercise
 
 **Planned Features:**
+
 - Browse workout programs.
 - View exercises.
 - Filter plans by difficulty and goal.
@@ -200,11 +202,13 @@ This module helps users discover workout programs based on their fitness goals.
 This module manages fitness-related activities and sponsorships.
 
 **Main Entities:**
+
 - Sponsor
 - Event
 - EventRegistration
 
 **Planned Features:**
+
 - Browse fitness events.
 - Register for events.
 - View event information.
@@ -222,11 +226,13 @@ This module manages fitness-related activities and sponsorships.
 The Marketplace promotes sustainability by allowing users to buy and sell second-hand sports equipment.
 
 **Main Entities:**
+
 - EquipmentCategory
 - Listing
 - MarketOrder
 
 **Features Present in the Current Source:**
+
 - Equipment listings.
 - Equipment categories.
 - Product search and filtering.
@@ -245,10 +251,12 @@ The Marketplace promotes sustainability by allowing users to buy and sell second
 This module supports fitness coaching activities.
 
 **Main Entities:**
+
 - TrainingSession
 - Booking
 
 **Planned Features:**
+
 - Browse coaching sessions.
 - Book training sessions.
 - View personal bookings.
@@ -282,10 +290,10 @@ User Management is a shared component used across the HB Fitness platform.
 
 ### User Roles
 
-| Role | Permissions |
-|---|---|
-| Admin | Manage users, content, and authorized Back Office operations |
-| User | Access Front Office features and manage personal content |
+| Role  | Permissions                                                                |
+| ----- | -------------------------------------------------------------------------- |
+| Admin | Manage users, content, and authorized Back Office operations               |
+| User  | Access Front Office features and manage personal content                   |
 | Coach | Access permitted coaching functions and publish authorized fitness content |
 
 ### Authentication
@@ -349,6 +357,7 @@ The project follows the **Model–View–Controller (MVC)** architectural patter
 Represents the application entities and their attributes.
 
 Examples:
+
 - User
 - Article
 - Comment
@@ -360,6 +369,7 @@ Examples:
 Responsible for displaying the user interface.
 
 Includes:
+
 - HTML pages.
 - Forms.
 - Tables.
@@ -370,6 +380,7 @@ Includes:
 ### Controller
 
 Responsible for:
+
 - Processing requests.
 - Business logic.
 - CRUD operations.
@@ -468,10 +479,6 @@ The platform uses relational databases with MySQL.
 
 ### Nutrition Relationships
 
-**Category and Recipe**
-
-`recipe_categories.id → recipes.category_id`
-
 **User and Recipe**
 
 `users.id → recipes.author_id`
@@ -488,17 +495,17 @@ SQL JOIN queries are used to:
 - Display comments with their authors.
 - Retrieve comments related to a specific article.
 - Display article comment counts.
-- Retrieve recipes with their category and author.
+- Retrieve recipes with their author.
 - Connect related entities across tables.
 
 ### Current SQL Files
 
-| File | Description |
-|---|---|
-| `hbfitess.sql` | Shared User Management schema, including password reset tokens |
-| `blog.sql` | Blog Article and Comment schema |
-| `marketplace_setup.sql` | Marketplace schema |
-| `nutrition_setup.sql` | Nutrition schema: recipe categories, recipes and steps (the tables are also created automatically on first use) |
+| File                    | Description                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `hbfitess.sql`          | Shared User Management schema, including password reset tokens                               |
+| `blog.sql`              | Blog Article and Comment schema                                                              |
+| `marketplace_setup.sql` | Marketplace schema                                                                           |
+| `nutrition_setup.sql`   | Nutrition schema: recipes and steps (the tables are also created automatically on first use) |
 
 **Important:** Database integration is still in progress. The final project must use a consistent shared user identity across modules.
 
@@ -562,7 +569,7 @@ Do not import SQL over an existing database without a backup and schema review.
 
 The Marketplace currently has a separate setup file and may require additional configuration until database integration is completed.
 
-The Nutrition tables (`recipe_categories`, `recipes`, `recipe_steps`) are created automatically the first time a recipe page is opened, and the starter categories are added. `nutrition_setup.sql` contains the same schema if you prefer to import it manually.
+The Nutrition tables (`recipes`, `recipe_steps`) are created automatically the first time a recipe page is opened. `nutrition_setup.sql` contains the same schema if you prefer to import it manually. Uploaded step files are stored in the `uploads/recipes/` folder, which is created automatically.
 
 ### Step 5 — Run the Application
 
@@ -619,13 +626,13 @@ Run PHP lint from the project root in XAMPP PowerShell. Each file should report 
 Get-ChildItem -Recurse -Filter *.php | ForEach-Object { & 'C:\xampp\php\php.exe' -l $_.FullName }
 ```
 
-| Area | Checks against `hbfitess_muadh_dev` |
-|---|---|
-| Sponsor CRUD | Create a sponsor, edit its details, and link an event. Confirm deletion is blocked while linked. Unlink it and confirm deletion succeeds. Try an invalid website and logo path. |
-| Event CRUD | Create future and past events, edit capacity and sponsor, and verify both public and admin displays. Check that an event with a registration cannot be deleted and capacity cannot be reduced below attendance. |
-| Registration | Use two separate active user sessions and a future event with one seat. Submit both registration forms at nearly the same time. Exactly one should succeed. Verify duplicate refusal, cancellation by the registered account, and cutoff when the event starts. |
-| Access and validation | Verify guest browsing, sign-in requirements for registration and cancellation, and denial for suspended users and non-admins on restricted routes. Submit a form missing its CSRF token and verify a 403. Try a malformed date or negative capacity with JavaScript disabled. |
-| Team-module regression | Sign in, open the profile and User Management pages as appropriate, and check existing navigation. Review the Marketplace links without submitting changes to any team database. |
+| Area                   | Checks against `hbfitess_muadh_dev`                                                                                                                                                                                                                                           |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sponsor CRUD           | Create a sponsor, edit its details, and link an event. Confirm deletion is blocked while linked. Unlink it and confirm deletion succeeds. Try an invalid website and logo path.                                                                                               |
+| Event CRUD             | Create future and past events, edit capacity and sponsor, and verify both public and admin displays. Check that an event with a registration cannot be deleted and capacity cannot be reduced below attendance.                                                               |
+| Registration           | Use two separate active user sessions and a future event with one seat. Submit both registration forms at nearly the same time. Exactly one should succeed. Verify duplicate refusal, cancellation by the registered account, and cutoff when the event starts.               |
+| Access and validation  | Verify guest browsing, sign-in requirements for registration and cancellation, and denial for suspended users and non-admins on restricted routes. Submit a form missing its CSRF token and verify a 403. Try a malformed date or negative capacity with JavaScript disabled. |
+| Team-module regression | Sign in, open the profile and User Management pages as appropriate, and check existing navigation. Review the Marketplace links without submitting changes to any team database.                                                                                              |
 
 ---
 
@@ -635,32 +642,31 @@ The shared PHP router uses `index.php`.
 
 Examples of application routes in the reviewed source:
 
-| Function | Route |
-|---|---|
-| Home | `?action=home` |
-| Login | `?action=login` |
-| Register | `?action=register` |
-| User Profile | `?action=profile` |
-| Legacy Dashboard | `?action=dashboard` (redirects to the role-appropriate destination) |
-| Admin Dashboard | `?action=admin_dashboard` |
-| Admin Profile | `?action=admin_profile` |
-| Forgot Password | `?action=forgot_password` |
-| Reset Password | `?action=reset_password&token=...` |
-| Blog | `?action=blog` |
-| Articles | `?action=articles` |
-| Blog Admin | `?action=admin_blog_dashboard` |
-| Manage Articles | `?action=admin_articles` |
-| Manage Comments | `?action=admin_comments` |
-| Marketplace | `?action=store` |
-| Recipes | `?action=recipes` |
-| Events | `?action=events` |
-| Recipe Details | `?action=recipe_details&id=...` |
-| Event Details | `?action=event&id=...` |
-| Admin Events | `?action=admin_events` |
-| Admin Sponsors | `?action=admin_sponsors` |
-| Manage Recipes (Admin) | `?action=admin_recipes` |
-| Manage Recipes (Coach) | `?action=coach_recipes` |
-| Recipe Categories (Admin) | `?action=admin_recipe_categories` |
+| Function               | Route                                                               |
+| ---------------------- | ------------------------------------------------------------------- |
+| Home                   | `?action=home`                                                      |
+| Login                  | `?action=login`                                                     |
+| Register               | `?action=register`                                                  |
+| User Profile           | `?action=profile`                                                   |
+| Legacy Dashboard       | `?action=dashboard` (redirects to the role-appropriate destination) |
+| Admin Dashboard        | `?action=admin_dashboard`                                           |
+| Admin Profile          | `?action=admin_profile`                                             |
+| Forgot Password        | `?action=forgot_password`                                           |
+| Reset Password         | `?action=reset_password&token=...`                                  |
+| Blog                   | `?action=blog`                                                      |
+| Articles               | `?action=articles`                                                  |
+| Blog Admin             | `?action=admin_blog_dashboard`                                      |
+| Manage Articles        | `?action=admin_articles`                                            |
+| Manage Comments        | `?action=admin_comments`                                            |
+| Marketplace            | `?action=store`                                                     |
+| Recipes                | `?action=recipes`                                                   |
+| Events                 | `?action=events`                                                    |
+| Recipe Details         | `?action=recipe_details&id=...`                                     |
+| Event Details          | `?action=event&id=...`                                              |
+| Admin Events           | `?action=admin_events`                                              |
+| Admin Sponsors         | `?action=admin_sponsors`                                            |
+| Manage Recipes (Admin) | `?action=admin_recipes`                                             |
+| Manage Recipes (Coach) | `?action=coach_recipes`                                             |
 
 Some features require authentication or specific user permissions.
 
@@ -707,7 +713,7 @@ The current implementation includes:
 - [x] Blog ownership checks.
 - [x] User Management controllers and interfaces.
 - [x] Marketplace source components.
-- [x] Nutrition: recipe, category and step CRUD with PDO, filters, search and role checks.
+- [x] Nutrition: recipe and step (file upload) CRUD with PDO, category filter, search and role checks.
 
 ### In Progress
 
@@ -734,19 +740,19 @@ Checked items indicate that source-code implementations were identified, not tha
 
 Testing includes the following areas:
 
-| Test | Status |
-|---|---|
-| PHP Syntax | Passed in reviewed snapshot |
-| Article CRUD | Implemented — integrated testing pending |
-| Comment CRUD | Implemented — integrated testing pending |
-| Recipe, Category and Step CRUD | Implemented — manually tested locally (admin, coach, public) |
-| SQL JOIN | Implemented — runtime testing pending |
-| User Authentication | Integration testing pending |
-| Admin Authorization | Further testing required |
-| Coach Authorization | Further testing required |
-| User Authorization | Further testing required |
-| Marketplace Security | Review required |
-| Full Project Integration | In Progress |
+| Test                     | Status                                                       |
+| ------------------------ | ------------------------------------------------------------ |
+| PHP Syntax               | Passed in reviewed snapshot                                  |
+| Article CRUD             | Implemented — integrated testing pending                     |
+| Comment CRUD             | Implemented — integrated testing pending                     |
+| Recipe and Step CRUD     | Implemented — manually tested locally (admin, coach, public) |
+| SQL JOIN                 | Implemented — runtime testing pending                        |
+| User Authentication      | Integration testing pending                                  |
+| Admin Authorization      | Further testing required                                     |
+| Coach Authorization      | Further testing required                                     |
+| User Authorization       | Further testing required                                     |
+| Marketplace Security     | Review required                                              |
+| Full Project Integration | In Progress                                                  |
 
 The reviewed snapshot passed syntax checks for 53 PHP files.
 
@@ -778,14 +784,14 @@ Encouraging more sustainable consumption habits.
 
 ## 🤝 14. Team Members
 
-| Team Member | Responsibility |
-|---|---|
-| Abdulrahman | Blog Management |
-| Meriem | Nutrition & Recipes |
-| Sofiane | Workout Programs |
-| Mouadh | Events & Sponsors |
-| Ali | Sports Equipment Marketplace |
-| Hanine | Coaching Sessions |
+| Team Member | Responsibility               |
+| ----------- | ---------------------------- |
+| Abdulrahman | Blog Management              |
+| Meriem      | Nutrition & Recipes          |
+| Sofiane     | Workout Programs             |
+| Mouadh      | Events & Sponsors            |
+| Ali         | Sports Equipment Marketplace |
+| Hanine      | Coaching Sessions            |
 
 User Management is a shared application component. Individual contributions are tracked through GitHub Issues, branches, and commits.
 
@@ -867,4 +873,4 @@ We would like to thank our teachers and project supervisors at ESPRIT School of 
 
 **Train Smart. Eat Well. Reuse More.**
 
-*Building a healthier and more sustainable fitness community.*
+_Building a healthier and more sustainable fitness community._

@@ -1,24 +1,43 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../Models/RecipeRepository.php';
-
 /**
  * Controllers/RecipeController.php
- * Validation, normalization and permissions for the Nutrition module.
+ * Validation, file uploads and permissions for the Nutrition module.
  * Mirrors SessionController: the router (index.php) handles requests and views.
  */
 final class RecipeController
 {
-    public function __construct(private RecipeRepository $recipes) {}
+    /** The category is an attribute of the recipe: it must be one of these values. */
+    public const CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Smoothies', 'High Protein'];
+
+    /** Allowed step files: extension => kind of file. */
+    private const ALLOWED_EXTENSIONS = [
+        'mp4' => 'video', 'webm' => 'video',
+        'jpg' => 'image', 'jpeg' => 'image', 'png' => 'image', 'webp' => 'image', 'gif' => 'image',
+        'pdf' => 'document',
+    ];
+
+    /** Real file types (checked on the file content, not only on its name). */
+    private const ALLOWED_MIME_TYPES = [
+        'mp4' => ['video/mp4', 'video/x-m4v', 'video/quicktime'],
+        'webm' => ['video/webm'],
+        'jpg' => ['image/jpeg'], 'jpeg' => ['image/jpeg'],
+        'png' => ['image/png'], 'webp' => ['image/webp'], 'gif' => ['image/gif'],
+        'pdf' => ['application/pdf'],
+    ];
+
+    private const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB per file
+    private const MAX_FILES = 10;                      // per save
+    private const UPLOAD_FOLDER = 'uploads/recipes';
 
     /** Empty form values (create form). */
     public function defaults(): array
     {
         return [
-            'title' => '', 'description' => '', 'category_id' => 0,
+            'title' => '', 'description' => '', 'category' => '',
             'prep_minutes' => 15, 'servings' => 1, 'calories' => '',
-            'protein_g' => '', 'carbs_g' => '', 'fat_g' => '', 'steps' => '',
+            'protein_g' => '', 'carbs_g' => '', 'fat_g' => '',
         ];
     }
 
@@ -28,14 +47,13 @@ final class RecipeController
         return [
             'title' => trim((string)($post['title'] ?? '')),
             'description' => trim((string)($post['description'] ?? '')),
-            'category_id' => (int)($post['category_id'] ?? 0),
+            'category' => trim((string)($post['category'] ?? '')),
             'prep_minutes' => trim((string)($post['prep_minutes'] ?? '')),
             'servings' => trim((string)($post['servings'] ?? '')),
             'calories' => trim((string)($post['calories'] ?? '')),
             'protein_g' => trim((string)($post['protein_g'] ?? '')),
             'carbs_g' => trim((string)($post['carbs_g'] ?? '')),
             'fat_g' => trim((string)($post['fat_g'] ?? '')),
-            'steps' => trim((string)($post['steps'] ?? '')),
         ];
     }
 
@@ -45,14 +63,13 @@ final class RecipeController
         return [
             'title' => $recipe['title'],
             'description' => $recipe['description'],
-            'category_id' => $recipe['category_id'],
+            'category' => $recipe['category'],
             'prep_minutes' => $recipe['prep_minutes'],
             'servings' => $recipe['servings'],
             'calories' => $recipe['calories'],
             'protein_g' => $recipe['protein_g'],
             'carbs_g' => $recipe['carbs_g'],
             'fat_g' => $recipe['fat_g'],
-            'steps' => implode("\n", $recipe['steps'] ?? []),
         ];
     }
 
@@ -71,9 +88,8 @@ final class RecipeController
             $errors['description'] = 'Enter a description (1-2000 characters).';
         }
 
-        $categoryId = (int)($data['category_id'] ?? 0);
-        if ($categoryId < 1 || !$this->recipes->categoryExists($categoryId)) {
-            $errors['category_id'] = 'Choose an existing category.';
+        if (!in_array((string)($data['category'] ?? ''), self::CATEGORIES, true)) {
+            $errors['category'] = 'Choose a category from the list.';
         }
 
         if (!$this->isIntBetween($data['prep_minutes'] ?? null, 1, 600)) {
@@ -92,20 +108,6 @@ final class RecipeController
             }
         }
 
-        $steps = $this->parseSteps((string)($data['steps'] ?? ''));
-        if ($steps === []) {
-            $errors['steps'] = 'Add at least one preparation step (one per line).';
-        } elseif (count($steps) > 30) {
-            $errors['steps'] = 'A recipe can have at most 30 steps.';
-        } else {
-            foreach ($steps as $step) {
-                if (mb_strlen($step) > 500) {
-                    $errors['steps'] = 'Each step must be 500 characters or fewer.';
-                    break;
-                }
-            }
-        }
-
         return $errors;
     }
 
@@ -115,7 +117,7 @@ final class RecipeController
         return [
             'title' => (string)$data['title'],
             'description' => (string)$data['description'],
-            'category_id' => (int)$data['category_id'],
+            'category' => (string)$data['category'],
             'prep_minutes' => (int)$data['prep_minutes'],
             'servings' => (int)$data['servings'],
             'calories' => (int)$data['calories'],
@@ -125,36 +127,127 @@ final class RecipeController
         ];
     }
 
-    /** @return string[] one non-empty instruction per line */
-    public function parseSteps(string $text): array
-    {
-        $lines = preg_split('/\R/u', $text) ?: [];
-        $steps = [];
-        foreach ($lines as $line) {
-            $line = trim((string)preg_replace('/^\s*\d+[\.\)]\s*/u', '', $line));
-            if ($line !== '') {
-                $steps[] = $line;
-            }
-        }
-
-        return $steps;
-    }
-
-    public function validateCategoryName(string $name): ?string
-    {
-        if ($name === '' || mb_strlen($name) > 60 || preg_match('/[<>]/', $name)) {
-            return 'Category name is required (1-60 characters, no < or >).';
-        }
-
-        return null;
-    }
-
     /** Admin manages everything; a coach manages only the recipes they authored. */
     public function canManage(User $user, array $recipe): bool
     {
         return $user->getRoleName() === 'admin'
             || ($user->getRoleName() === 'coach' && (int)$recipe['author_id'] === $user->getId());
     }
+
+    // =========================================================================
+    // STEP FILES
+    // =========================================================================
+
+    /** True when the browser sent more data than PHP accepts (PHP then empties $_POST and $_FILES). */
+    public function uploadTooLarge(): bool
+    {
+        return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+            && empty($_POST)
+            && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+    }
+
+    /** 'video', 'image' or 'document' (used by the views to choose how to display a step). */
+    public static function fileKind(string $path): string
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return self::ALLOWED_EXTENSIONS[$extension] ?? 'document';
+    }
+
+    /**
+     * Validates and stores the uploaded step files ($_FILES['step_files']).
+     * Files get a random name; the original name is never used.
+     *
+     * @return array{0: string[], 1: ?string} [stored paths, error message or null]
+     */
+    public function storeUploads(?array $files): array
+    {
+        if ($files === null || !isset($files['name'])) {
+            return [[], null];
+        }
+
+        $items = [];
+        foreach ((array)$files['name'] as $index => $name) {
+            $error = (int)($files['error'][$index] ?? UPLOAD_ERR_NO_FILE);
+            if ($error === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $items[] = [
+                'name' => (string)$name,
+                'tmp' => (string)($files['tmp_name'][$index] ?? ''),
+                'size' => (int)($files['size'][$index] ?? 0),
+                'error' => $error,
+            ];
+        }
+
+        if ($items === []) {
+            return [[], null];
+        }
+        if (count($items) > self::MAX_FILES) {
+            return [[], 'You can upload at most ' . self::MAX_FILES . ' files at a time.'];
+        }
+
+        $allowedList = implode(', ', array_keys(self::ALLOWED_EXTENSIONS));
+        $finfo = class_exists('finfo') ? new finfo(FILEINFO_MIME_TYPE) : null;
+        $extensions = [];
+
+        // 1) Check every file before storing any of them.
+        foreach ($items as $item) {
+            if ($item['error'] === UPLOAD_ERR_INI_SIZE || $item['error'] === UPLOAD_ERR_FORM_SIZE) {
+                return [[], '"' . $item['name'] . '" is too large (maximum 20 MB per file).'];
+            }
+            if ($item['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($item['tmp'])) {
+                return [[], '"' . $item['name'] . '" could not be uploaded. Please try again.'];
+            }
+            if ($item['size'] > self::MAX_FILE_BYTES) {
+                return [[], '"' . $item['name'] . '" is too large (maximum 20 MB per file).'];
+            }
+
+            $extension = strtolower(pathinfo($item['name'], PATHINFO_EXTENSION));
+            if (!isset(self::ALLOWED_EXTENSIONS[$extension])) {
+                return [[], '"' . $item['name'] . '" is not an allowed file type. Allowed: ' . $allowedList . '.'];
+            }
+            if ($finfo !== null) {
+                $mime = (string)$finfo->file($item['tmp']);
+                if (!in_array($mime, self::ALLOWED_MIME_TYPES[$extension], true)) {
+                    return [[], '"' . $item['name'] . '" does not look like a real .' . $extension . ' file.'];
+                }
+            }
+            $extensions[] = $extension;
+        }
+
+        // 2) Store them with random names.
+        $directory = dirname(__DIR__) . '/' . self::UPLOAD_FOLDER;
+        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+            return [[], 'The upload folder could not be created.'];
+        }
+
+        $stored = [];
+        foreach ($items as $index => $item) {
+            $fileName = bin2hex(random_bytes(16)) . '.' . $extensions[$index];
+            if (!move_uploaded_file($item['tmp'], $directory . '/' . $fileName)) {
+                $this->deleteFiles($stored);
+                return [[], 'The files could not be saved. Please try again.'];
+            }
+            $stored[] = self::UPLOAD_FOLDER . '/' . $fileName;
+        }
+
+        return [$stored, null];
+    }
+
+    /** Deletes stored step files from disk (only inside the recipes upload folder). */
+    public function deleteFiles(array $paths): void
+    {
+        $directory = dirname(__DIR__) . '/' . self::UPLOAD_FOLDER;
+        foreach ($paths as $path) {
+            $fullPath = $directory . '/' . basename((string)$path);
+            if (is_file($fullPath)) {
+                @unlink($fullPath);
+            }
+        }
+    }
+
+    // =========================================================================
 
     private function isIntBetween(mixed $value, int $min, int $max): bool
     {

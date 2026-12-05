@@ -60,12 +60,30 @@ ob_start();
             serving<?= $recipe['servings'] === 1 ? '' : 's' ?>
         </p>
 
-        <h2 class="h5 mt-4">Preparation</h2>
-        <ol class="ps-3">
-            <?php foreach ($recipe['steps'] as $step): ?>
-                <li class="mb-2"><?= $e($step) ?></li>
+        <h2 class="h5 mt-4">Preparation steps</h2>
+        <?php if (empty($recipe['steps'])): ?>
+            <p class="text-silver">No step files have been added yet.</p>
+        <?php else: ?>
+            <?php foreach ($recipe['steps'] as $index => $step): ?>
+                <?php $kind = RecipeController::fileKind($step['file']); ?>
+                <div class="mb-4">
+                    <div class="small text-silver mb-2">Step <?= $index + 1 ?></div>
+                    <?php if ($kind === 'video'): ?>
+                        <video class="w-100 rounded" controls preload="metadata">
+                            <source src="<?= $e($step['file']) ?>">
+                            Your browser cannot play this video.
+                        </video>
+                    <?php elseif ($kind === 'image'): ?>
+                        <img class="img-fluid rounded" src="<?= $e($step['file']) ?>" alt="Step <?= $index + 1 ?>">
+                    <?php else: ?>
+                        <a class="btn btn-hb-outline btn-sm" href="<?= $e($step['file']) ?>"
+                           target="_blank" rel="noopener">
+                            <i class="fa-solid fa-file me-1"></i> Open file
+                        </a>
+                    <?php endif; ?>
+                </div>
             <?php endforeach; ?>
-        </ol>
+        <?php endif; ?>
 
         <?php if (!empty($canManage)): ?>
             <hr class="border-secondary">

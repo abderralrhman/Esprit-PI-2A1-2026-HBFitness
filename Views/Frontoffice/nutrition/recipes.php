@@ -2,12 +2,12 @@
 /**
  * Views/Frontoffice/nutrition/recipes.php
  * Browse healthy recipes, filter by category, search.
- * Expects: $currentUser (?User), $recipes (array), $categories (array),
- *          $activeCategory (int), $search (string)
+ * Expects: $currentUser (?User), $recipes (array), $activeCategory (string), $search (string)
  */
 declare(strict_types=1);
 
 $e = static fn (mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$fmt = static fn (float $value): string => rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
 $currentPage = 'recipes';
 $title       = 'Healthy Recipes — HB FITNESS';
 $role        = $currentUser ? $currentUser->getRoleName() : '';
@@ -30,20 +30,20 @@ ob_start();
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <nav class="d-flex flex-wrap gap-2" aria-label="Filter by category">
-            <a class="btn btn-sm <?= $activeCategory === 0 ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
+            <a class="btn btn-sm <?= $activeCategory === '' ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
                href="index.php?action=recipes<?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">All</a>
-            <?php foreach ($categories as $category): ?>
-                <a class="btn btn-sm <?= $activeCategory === $category['id'] ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
-                   href="index.php?action=recipes&amp;category=<?= (int)$category['id'] ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
-                    <?= $e($category['name']) ?>
+            <?php foreach (RecipeController::CATEGORIES as $categoryName): ?>
+                <a class="btn btn-sm <?= $activeCategory === $categoryName ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
+                   href="index.php?action=recipes&amp;category=<?= rawurlencode($categoryName) ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
+                    <?= $e($categoryName) ?>
                 </a>
             <?php endforeach; ?>
         </nav>
 
         <form class="d-flex gap-2" method="get" action="index.php">
             <input type="hidden" name="action" value="recipes">
-            <?php if ($activeCategory > 0): ?>
-                <input type="hidden" name="category" value="<?= (int)$activeCategory ?>">
+            <?php if ($activeCategory !== ''): ?>
+                <input type="hidden" name="category" value="<?= $e($activeCategory) ?>">
             <?php endif; ?>
             <input type="search" name="q" value="<?= $e($search) ?>" class="form-control"
                    placeholder="Search recipes" aria-label="Search recipes" maxlength="100">
@@ -75,9 +75,9 @@ ob_start();
                         <div class="d-flex flex-wrap gap-3 small mb-3">
                             <span><i class="fa-solid fa-fire text-coral me-1"></i><?= (int)$recipe['calories'] ?> kcal</span>
                             <span><i class="fa-solid fa-clock text-coral me-1"></i><?= (int)$recipe['prep_minutes'] ?> min</span>
-                            <span>P <?= $e(rtrim(rtrim(number_format($recipe['protein_g'], 1), '0'), '.')) ?>g</span>
-                            <span>C <?= $e(rtrim(rtrim(number_format($recipe['carbs_g'], 1), '0'), '.')) ?>g</span>
-                            <span>F <?= $e(rtrim(rtrim(number_format($recipe['fat_g'], 1), '0'), '.')) ?>g</span>
+                            <span>P <?= $e($fmt($recipe['protein_g'])) ?>g</span>
+                            <span>C <?= $e($fmt($recipe['carbs_g'])) ?>g</span>
+                            <span>F <?= $e($fmt($recipe['fat_g'])) ?>g</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-silver">By <?= $e($recipe['author']) ?></small>

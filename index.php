@@ -392,18 +392,20 @@ switch ($action) {
     case 'recipes':
         $currentUser      = $authController->getCurrentUser();
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $categories       = $recipeRepository->categories();
-        $activeCategory   = (int)($_GET['category'] ?? 0);
-        $search           = trim((string)($_GET['q'] ?? ''));
-        $recipes          = $recipeRepository->recipes($activeCategory > 0 ? $activeCategory : null, $search);
-        $currentPage      = 'recipes';
+        $activeCategory   = trim((string)($_GET['category'] ?? ''));
+        if (!in_array($activeCategory, RecipeController::CATEGORIES, true)) {
+            $activeCategory = '';
+        }
+        $search      = trim((string)($_GET['q'] ?? ''));
+        $recipes     = $recipeRepository->recipes($activeCategory !== '' ? $activeCategory : null, $search);
+        $currentPage = 'recipes';
         require __DIR__ . '/Views/Frontoffice/nutrition/recipes.php';
         break;
-
+ 
     case 'recipe_details':
         $currentUser      = $authController->getCurrentUser();
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
+        $recipeController = new RecipeController();
         $recipe           = $recipeRepository->find((int)($_GET['id'] ?? 0));
         if (!$recipe) {
             AuthController::flash('Recipe not found.', 'error');
@@ -415,7 +417,7 @@ switch ($action) {
         $currentPage = 'recipes';
         require __DIR__ . '/Views/Frontoffice/nutrition/recipeDetails.php';
         break;
-
+ 
     // =========================================================================
     // NUTRITION BACKOFFICE ROUTES (Admin: everything | Coach: own recipes)
     // =========================================================================
@@ -428,19 +430,18 @@ switch ($action) {
             break;
         }
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
-        $isAdmin    = $currentUser->getRoleName() === 'admin';
-        $recipes    = $recipeRepository->recipes(null, null, $isAdmin ? null : $currentUser->getId());
-        $categories = $recipeRepository->categories();
-        $stats      = $recipeRepository->stats($isAdmin ? null : $currentUser->getId());
-        $editing    = null;
-        $errors     = [];
-        $old        = $recipeController->defaults();
-        $csrfToken  = $authController->getCsrfToken();
+        $recipeController = new RecipeController();
+        $isAdmin     = $currentUser->getRoleName() === 'admin';
+        $recipes     = $recipeRepository->recipes(null, null, $isAdmin ? null : $currentUser->getId());
+        $stats       = $recipeRepository->stats($isAdmin ? null : $currentUser->getId());
+        $editing     = null;
+        $errors      = [];
+        $old         = $recipeController->defaults();
+        $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'admin_recipes';
         require __DIR__ . '/Views/Backoffice/nutrition/recipes.php';
         break;
-
+ 
     case 'admin_create_recipe':
     case 'coach_create_recipe':
         $currentUser = $authController->requireAuth();
@@ -450,22 +451,36 @@ switch ($action) {
             break;
         }
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
+        $recipeController = new RecipeController();
         $isAdmin = $currentUser->getRoleName() === 'admin';
         $errors  = [];
         $old     = $recipeController->defaults();
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $old = $recipeController->fromPost($_POST);
-            if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            if ($recipeController->uploadTooLarge()) {
+                $errors['files'] = 'The upload is too large. Use smaller files (maximum 20 MB each).';
+            } elseif (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
                 $errors['csrf'] = 'Your form has expired. Please try again.';
             } else {
-                $errors = $recipeController->validate($old);
+                $errors   = $recipeController->validate($old);
+                $newFiles = [];
                 if (empty($errors)) {
-                    $recipeRepository->create(
-                        $recipeController->normalized($old),
-                        $recipeController->parseSteps($old['steps']),
-                        $currentUser->getId()
-                    );
+                    [$newFiles, $uploadError] = $recipeController->storeUploads($_FILES['step_files'] ?? null);
+                    if ($uploadError !== null) {
+                        $errors['files'] = $uploadError;
+                    }
+                }
+                if (empty($errors)) {
+                    try {
+                        $recipeRepository->create(
+                            $recipeController->normalized($old),
+                            $currentUser->getId(),
+                            $newFiles
+                        );
+                    } catch (Throwable $error) {
+                        $recipeController->deleteFiles($newFiles);
+                        throw $error;
+                    }
                     AuthController::flash('Recipe created successfully.');
                     header('Location: index.php?action=' . ($isAdmin ? 'admin_recipes' : 'coach_recipes'));
                     exit;
@@ -473,14 +488,13 @@ switch ($action) {
             }
         }
         $recipes     = $recipeRepository->recipes(null, null, $isAdmin ? null : $currentUser->getId());
-        $categories  = $recipeRepository->categories();
         $stats       = $recipeRepository->stats($isAdmin ? null : $currentUser->getId());
         $editing     = null;
         $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'admin_recipes';
         require __DIR__ . '/Views/Backoffice/nutrition/recipes.php';
         break;
-
+ 
     case 'admin_edit_recipe':
     case 'coach_edit_recipe':
         $currentUser = $authController->requireAuth();
@@ -490,7 +504,7 @@ switch ($action) {
             break;
         }
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
+        $recipeController = new RecipeController();
         $isAdmin = $currentUser->getRoleName() === 'admin';
         $editing = $recipeRepository->find((int)($_GET['id'] ?? $_POST['id'] ?? 0));
         if (!$editing || !$recipeController->canManage($currentUser, $editing)) {
@@ -502,30 +516,51 @@ switch ($action) {
         $old    = $recipeController->fromRecipe($editing);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $old = $recipeController->fromPost($_POST);
-            if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            if ($recipeController->uploadTooLarge()) {
+                $errors['files'] = 'The upload is too large. Use smaller files (maximum 20 MB each).';
+            } elseif (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
                 $errors['csrf'] = 'Your form has expired. Please try again.';
             } else {
-                $errors = $recipeController->validate($old);
+                $errors   = $recipeController->validate($old);
+                $newFiles = [];
                 if (empty($errors)) {
-                    $recipeRepository->update(
-                        $editing['id'],
-                        $recipeController->normalized($old),
-                        $recipeController->parseSteps($old['steps'])
-                    );
-                    AuthController::flash('Recipe updated successfully.');
+                    [$newFiles, $uploadError] = $recipeController->storeUploads($_FILES['step_files'] ?? null);
+                    if ($uploadError !== null) {
+                        $errors['files'] = $uploadError;
+                    }
+                }
+                if (empty($errors)) {
+                    $removeIds = array_map('intval', (array)($_POST['remove_steps'] ?? []));
+                    try {
+                        $removedFiles = $recipeRepository->update(
+                            $editing['id'],
+                            $recipeController->normalized($old),
+                            $newFiles,
+                            $removeIds
+                        );
+                    } catch (Throwable $error) {
+                        $recipeController->deleteFiles($newFiles);
+                        throw $error;
+                    }
+                    if ($removedFiles === false) {
+                        $recipeController->deleteFiles($newFiles);
+                        AuthController::flash('Recipe not found.', 'error');
+                    } else {
+                        $recipeController->deleteFiles($removedFiles);
+                        AuthController::flash('Recipe updated successfully.');
+                    }
                     header('Location: index.php?action=' . ($isAdmin ? 'admin_recipes' : 'coach_recipes'));
                     exit;
                 }
             }
         }
         $recipes     = $recipeRepository->recipes(null, null, $isAdmin ? null : $currentUser->getId());
-        $categories  = $recipeRepository->categories();
         $stats       = $recipeRepository->stats($isAdmin ? null : $currentUser->getId());
         $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'admin_recipes';
         require __DIR__ . '/Views/Backoffice/nutrition/recipes.php';
         break;
-
+ 
     case 'admin_delete_recipe':
     case 'coach_delete_recipe':
         $currentUser = $authController->requireAuth();
@@ -542,58 +577,19 @@ switch ($action) {
             exit;
         }
         $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
+        $recipeController = new RecipeController();
         $target = $recipeRepository->find((int)($_POST['id'] ?? 0));
         if (!$target || !$recipeController->canManage($currentUser, $target)) {
             AuthController::flash('Recipe not found or access denied.', 'error');
         } else {
-            $recipeRepository->delete($target['id']);
+            $removedFiles = $recipeRepository->delete($target['id']);
+            if ($removedFiles !== null) {
+                $recipeController->deleteFiles($removedFiles);
+            }
             AuthController::flash('Recipe deleted.');
         }
         header('Location: ' . $back);
         exit;
-
-    case 'admin_recipe_categories':
-        $currentUser      = $authController->requireRole('admin');
-        $recipeRepository = new RecipeRepository(Database::getConnexion());
-        $recipeController = new RecipeController($recipeRepository);
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
-                AuthController::flash('Your form has expired. Please try again.', 'error');
-            } else {
-                $operation = (string)($_POST['op'] ?? '');
-                $name      = trim((string)($_POST['name'] ?? ''));
-                $id        = (int)($_POST['id'] ?? 0);
-                try {
-                    if ($operation === 'delete') {
-                        $recipeRepository->deleteCategory($id)
-                            ? AuthController::flash('Category deleted.')
-                            : AuthController::flash('Category not found.', 'error');
-                    } else {
-                        $nameError = $recipeController->validateCategoryName($name);
-                        if ($nameError !== null) {
-                            AuthController::flash($nameError, 'error');
-                        } elseif ($operation === 'update') {
-                            $recipeRepository->updateCategory($id, $name)
-                                ? AuthController::flash('Category updated.')
-                                : AuthController::flash('Category not found.', 'error');
-                        } else {
-                            $recipeRepository->createCategory($name);
-                            AuthController::flash('Category created.');
-                        }
-                    }
-                } catch (DomainException $error) {
-                    AuthController::flash($error->getMessage(), 'error');
-                }
-            }
-            header('Location: index.php?action=admin_recipe_categories');
-            exit;
-        }
-        $categories  = $recipeRepository->categories();
-        $csrfToken   = $authController->getCsrfToken();
-        $currentPage = 'admin_recipe_categories';
-        require __DIR__ . '/Views/Backoffice/nutrition/categories.php';
-        break;
     case 'admin_sessions':
     case 'coach_sessions':
         $currentUser = $authController->requireAuth();
