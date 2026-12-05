@@ -2,12 +2,13 @@
 /**
  * Views/Backoffice/nutrition/recipes.php
  * Recipe management (create / edit form + table).
- * Expects: $currentUser (User), $recipes, $categories, $stats, $editing (?array),
+ * Expects: $currentUser (User), $recipes, $stats, $editing (?array),
  *          $errors (array), $old (array), $csrfToken (string)
  */
 declare(strict_types=1);
 
 $e = static fn (mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$fmt = static fn (float $value): string => rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
 $isAdmin     = $currentUser->getRoleName() === 'admin';
 $prefix      = $isAdmin ? 'admin' : 'coach';
 $currentPage = 'admin_recipes';
@@ -34,12 +35,8 @@ ob_start();
             <div class="h3 mb-0"><?= (int)$stats['avg_calories'] ?> kcal</div></div>
     </div>
     <div class="col-md-4">
-        <div class="hb-card"><small class="text-silver">Categories</small>
-            <div class="h3 mb-0"><?= (int)$stats['categories'] ?></div>
-            <?php if ($isAdmin): ?>
-                <a class="small text-coral" href="index.php?action=admin_recipe_categories">Manage categories</a>
-            <?php endif; ?>
-        </div>
+        <div class="hb-card"><small class="text-silver">Step files</small>
+            <div class="h3 mb-0"><?= (int)$stats['steps'] ?></div></div>
     </div>
 </div>
 
@@ -53,7 +50,7 @@ ob_start();
         <div class="hb-alert hb-alert-error mb-3"><?= $e($errors['csrf']) ?></div>
     <?php endif; ?>
 
-    <form method="post" action="<?= $e($formAction) ?>" novalidate>
+    <form method="post" action="<?= $e($formAction) ?>" enctype="multipart/form-data" novalidate>
         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
         <?php if ($editing): ?>
             <input type="hidden" name="id" value="<?= (int)$editing['id'] ?>">
@@ -67,17 +64,16 @@ ob_start();
                 <?= $err($errors, 'title') ?>
             </div>
             <div class="col-md-4">
-                <label class="form-label" for="category_id">Category</label>
-                <select class="form-select" id="category_id" name="category_id">
-                    <option value="0">Choose a category</option>
-                    <?php foreach ($categories as $category): ?>
-                        <option value="<?= (int)$category['id'] ?>"
-                            <?= (int)$old['category_id'] === $category['id'] ? 'selected' : '' ?>>
-                            <?= $e($category['name']) ?>
+                <label class="form-label" for="category">Category</label>
+                <select class="form-select" id="category" name="category">
+                    <option value="">Choose a category</option>
+                    <?php foreach (RecipeController::CATEGORIES as $categoryName): ?>
+                        <option value="<?= $e($categoryName) ?>" <?= $old['category'] === $categoryName ? 'selected' : '' ?>>
+                            <?= $e($categoryName) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <?= $err($errors, 'category_id') ?>
+                <?= $err($errors, 'category') ?>
             </div>
 
             <div class="col-12">
@@ -125,11 +121,35 @@ ob_start();
             </div>
 
             <div class="col-12">
-                <label class="form-label" for="steps">Preparation steps</label>
-                <textarea class="form-control" id="steps" name="steps" rows="6"
-                          placeholder="One step per line"><?= $e($old['steps']) ?></textarea>
-                <?= $err($errors, 'steps') ?>
+                <label class="form-label" for="step_files">Step files (video, image or PDF)</label>
+                <input class="form-control" type="file" id="step_files" name="step_files[]" multiple
+                       accept=".mp4,.webm,.jpg,.jpeg,.png,.webp,.gif,.pdf">
+                <div class="form-text text-silver">
+                    Each file becomes one step. Maximum 10 files per save, 20 MB each.
+                    Allowed: mp4, webm, jpg, png, webp, gif, pdf.
+                </div>
+                <?= $err($errors, 'files') ?>
             </div>
+
+            <?php if ($editing && !empty($editing['steps'])): ?>
+                <div class="col-12">
+                    <div class="form-label">Current steps</div>
+                    <ul class="list-unstyled mb-0">
+                        <?php foreach ($editing['steps'] as $index => $step): ?>
+                            <li class="d-flex align-items-center gap-2 mb-1">
+                                <input class="form-check-input mt-0" type="checkbox" name="remove_steps[]"
+                                       id="remove_<?= (int)$step['id'] ?>" value="<?= (int)$step['id'] ?>">
+                                <label class="small" for="remove_<?= (int)$step['id'] ?>">
+                                    Remove step <?= $index + 1 ?> —
+                                    <a class="text-coral" href="<?= $e($step['file']) ?>" target="_blank" rel="noopener">
+                                        <?= $e(RecipeController::fileKind($step['file'])) ?>
+                                    </a>
+                                </label>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="d-flex gap-2 mt-4">
@@ -171,7 +191,7 @@ ob_start();
                             <td><?= $e($recipe['category']) ?></td>
                             <td><?= $e($recipe['author']) ?></td>
                             <td><?= (int)$recipe['calories'] ?></td>
-                            <td><?= $e($recipe['protein_g']) ?> / <?= $e($recipe['carbs_g']) ?> / <?= $e($recipe['fat_g']) ?></td>
+                            <td><?= $e($fmt($recipe['protein_g'])) ?> / <?= $e($fmt($recipe['carbs_g'])) ?> / <?= $e($fmt($recipe['fat_g'])) ?></td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-2">
                                     <a class="btn btn-hb-outline btn-sm"
