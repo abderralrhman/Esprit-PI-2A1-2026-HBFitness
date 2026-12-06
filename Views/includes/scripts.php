@@ -8,3 +8,4 @@
 <script src="Views/assets/js/main.js?v=3"></script>
 <script src="Views/assets/js/validation.js?v=3"></script>
 <script src="Views/assets/js/blog.js?v=3"></script>
+<script src="Views/assets/js/passkeys.js?v=1"></script>

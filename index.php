@@ -114,6 +114,24 @@ $action = (string)($_GET['action'] ?? ($_GET['page'] ?? 'home'));
 
 // 5. Route requests to Controllers & Views
 switch ($action) {
+    case 'passkey_register_options':
+    case 'passkey_register_verify':
+    case 'passkey_onboarding_cancel':
+    case 'passkey_login_options':
+    case 'passkey_login_verify':
+    case 'passkey_delete':
+        require_once __DIR__ . '/Controllers/PasskeyController.php';
+        try {
+            (new PasskeyController($authController))->handle($action);
+        } catch (Throwable $error) {
+            error_log('[HB FITNESS Passkey] ' . get_class($error) . ': ' . $error->getMessage());
+            http_response_code(503);
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo json_encode(['error' => 'Passkey services are not configured. Please use password sign-in.']);
+        }
+        exit;
+
     // =========================================================================
     // MARKETPLACE ROUTES (Atelier Market)
     // =========================================================================
@@ -206,6 +224,18 @@ switch ($action) {
             $old['email'] = trim((string)($_POST['email'] ?? ''));
             $errors       = $authController->login($_POST);
             if (empty($errors)) {
+                unset(
+                    $_SESSION['show_passkey_setup_prompt'],
+                    $_SESSION['passkey_onboarding_user_id'],
+                    $_SESSION['passkey_onboarding_expires_at']
+                );
+                require_once __DIR__ . '/Controllers/PasskeyController.php';
+                $passkeyController = new PasskeyController($authController);
+                if (!$passkeyController->hasPasskeys((int)$_SESSION['user_id'])) {
+                    $_SESSION['show_passkey_setup_prompt'] = true;
+                    $_SESSION['passkey_onboarding_user_id'] = (int)$_SESSION['user_id'];
+                    $_SESSION['passkey_onboarding_expires_at'] = time() + 300;
+                }
                 $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'profile';
                 AuthController::flash('Welcome back, ' . ($_SESSION['full_name'] ?? 'Athlete') . '!');
                 header('Location: index.php?action=' . $target);
@@ -355,6 +385,9 @@ switch ($action) {
             header('Location: index.php?action=admin_profile');
             exit;
         }
+        require_once __DIR__ . '/Controllers/PasskeyController.php';
+        $passkeys = (new PasskeyController($authController))->listForUser($currentUser->getId());
+        $csrfToken = $authController->getCsrfToken();
         $currentPage = 'profile';
         require __DIR__ . '/Views/Frontoffice/profile.php';
         break;
@@ -771,6 +804,9 @@ switch ($action) {
 
     case 'admin_profile':
         $currentUser = $authController->requireRole('admin');
+        require_once __DIR__ . '/Controllers/PasskeyController.php';
+        $passkeys = (new PasskeyController($authController))->listForUser($currentUser->getId());
+        $csrfToken = $authController->getCsrfToken();
         $currentPage = 'admin_profile';
         require __DIR__ . '/Views/Backoffice/profile.php';
         break;
