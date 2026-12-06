@@ -43,6 +43,62 @@ ob_start();
             <?php endif; ?>
           </div>
         </div>
+
+        <section class="review-panel" id="reviews" aria-labelledby="review-heading">
+          <div class="review-panel-heading">
+            <div>
+              <span class="section-kicker">COMMUNITY FEEDBACK</span>
+              <h2 id="review-heading">Customer reviews</h2>
+            </div>
+            <div class="review-summary">
+              <?php if ($reviewCount > 0): ?>
+                <strong><?= number_format($averageRating, 1) ?></strong>
+                <span class="review-stars" aria-label="<?= (int) round($averageRating) ?> out of 5 stars"><?= str_repeat('★', (int) round($averageRating)) . str_repeat('☆', 5 - (int) round($averageRating)) ?></span>
+              <?php endif; ?>
+              <span><?= $reviewCount ?> review<?= $reviewCount === 1 ? '' : 's' ?></span>
+            </div>
+          </div>
+
+          <?php if ($currentUser instanceof User): ?>
+            <form class="review-form" method="post" action="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>#reviews">
+              <input type="hidden" name="action" value="review">
+              <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+              <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+              <p><?= $currentUserReview !== null ? 'Update your review for this item.' : 'Tried this item? Share your experience.' ?></p>
+              <label for="review-rating">Your rating</label>
+              <select id="review-rating" name="rating" required>
+                <option value="">Choose a rating</option>
+                <?php for ($ratingOption = 1; $ratingOption <= 5; $ratingOption++): ?>
+                  <option value="<?= $ratingOption ?>" <?= $currentUserReview !== null && $currentUserReview['rating'] === $ratingOption ? 'selected' : '' ?>><?= $ratingOption ?> star<?= $ratingOption === 1 ? '' : 's' ?></option>
+                <?php endfor; ?>
+              </select>
+              <label for="review-comment">Your review</label>
+              <textarea id="review-comment" name="comment" rows="4" minlength="3" maxlength="1000" required><?= $escape($currentUserReview['comment'] ?? '') ?></textarea>
+              <button class="store-button" type="submit"><?= $currentUserReview !== null ? 'Update review' : 'Submit review' ?> <span>→</span></button>
+            </form>
+          <?php else: ?>
+            <p class="review-sign-in">Sign in to share your review. <a href="index.php?action=login">Log in</a></p>
+          <?php endif; ?>
+
+          <?php if ($reviews === []): ?>
+            <p class="review-empty">No reviews yet. Be the first to share your experience.</p>
+          <?php else: ?>
+            <ol class="review-list">
+              <?php foreach ($reviews as $review): ?>
+                <li class="review-item">
+                  <div class="review-item-heading">
+                    <div>
+                      <strong><?= $escape($review['reviewer']) ?></strong>
+                      <time datetime="<?= $escape($review['createdAt']) ?>"><?= $escape(date('M j, Y', strtotime($review['createdAt']))) ?></time>
+                    </div>
+                    <span class="review-stars" aria-label="<?= (int) $review['rating'] ?> out of 5 stars"><?= str_repeat('★', $review['rating']) . str_repeat('☆', 5 - $review['rating']) ?></span>
+                  </div>
+                  <p><?= nl2br($escape($review['comment'])) ?></p>
+                </li>
+              <?php endforeach; ?>
+            </ol>
+          <?php endif; ?>
+        </section>
       </section>
     <?php else: ?>
       <section class="store-hero">

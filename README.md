@@ -43,7 +43,7 @@ This repository brings together:
   * HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, CSP).
 
 ### 2. Sports Marketplace & Orders
-* **Storefront (`?action=store` / `?page=store`)**: Public marketplace to browse fitness gear, filter by categories, search products, and submit reservations.
+* **Storefront (`?action=store` / `?page=store`)**: Public marketplace to browse fitness gear, filter by categories, search products, submit reservations, and read listing reviews. Signed-in users can submit or update one review per listing.
 * **Market Admin (`?action=market_admin` / `?page=admin`)**: Full dashboard managing listings, tracking order states (`To process` → `Shipped` → `Completed`), category management, and CSV export.
 * **REST API (`api.php`)**: JSON backend powering asynchronous CRUD operations and interactive widgets.
 
@@ -100,7 +100,7 @@ HBfitess/
 3. Open phpMyAdmin at `http://localhost/phpmyadmin/`.
 4. Import the database schemas:
    * Import `hbfitess.sql` (Creates `hbfitess_db` with `users`, `roles`, `user_statuses`).
-   * Import `marketplace_setup.sql` (Creates `hb_fitness` with listings, categories, and orders).
+   * Import `marketplace_setup.sql` (Creates `hb_fitness` with listings, categories, orders, and listing reviews).
 5. Open your browser:
    * **Homepage & Authentication**: `http://localhost/ali%20-%20Copy/index.php?action=home`
    * **Marketplace Storefront**: `http://localhost/ali%20-%20Copy/index.php?action=store` (or `?page=store`)

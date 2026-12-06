@@ -6,14 +6,6 @@
  */
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-require_once __DIR__ . '/../../includes/i18n.php';
-$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || ((int) ($_SERVER['SERVER_PORT'] ?? 80) === 443);
-initialize_language($isHttps);
-
 if (!isset($currentUser) || $currentUser === null) {
     require_once __DIR__ . '/../../Controllers/AuthController.php';
     $auth = new AuthController();

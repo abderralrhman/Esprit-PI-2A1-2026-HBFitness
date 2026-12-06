@@ -58,6 +58,53 @@ final class MarketplaceRepository
         return $row === false ? null : $this->formatListing($row);
     }
 
+    public function reviewsForListing(int $listingId): array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT r.user_id, r.rating, r.comment, r.created_at, u.full_name AS reviewer
+             FROM listing_review r
+             JOIN `user` u ON u.id = r.user_id
+             WHERE r.listing_id = ?
+             ORDER BY r.created_at DESC, r.user_id DESC'
+        );
+        $statement->execute([$listingId]);
+
+        return array_map(static fn (array $row): array => [
+            'userId' => (int) $row['user_id'],
+            'rating' => (int) $row['rating'],
+            'comment' => (string) $row['comment'],
+            'createdAt' => (string) $row['created_at'],
+            'reviewer' => (string) $row['reviewer'],
+        ], $statement->fetchAll());
+    }
+
+    public function saveReview(int $listingId, int $userId, int $rating, string $comment): void
+    {
+        if ($rating < 1 || $rating > 5) {
+            throw new DomainException('Choose a rating from 1 to 5 stars.');
+        }
+        $comment = trim($comment);
+        if (mb_strlen($comment) < 3 || mb_strlen($comment) > 1000) {
+            throw new DomainException('Write a review between 3 and 1000 characters.');
+        }
+
+        $listing = $this->pdo->prepare('SELECT 1 FROM listing WHERE id = ?');
+        $listing->execute([$listingId]);
+        if ($listing->fetchColumn() === false) {
+            throw new DomainException('This listing no longer exists.');
+        }
+
+        $statement = $this->pdo->prepare(
+            'INSERT INTO listing_review (listing_id, user_id, rating, comment)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+                rating = VALUES(rating),
+                comment = VALUES(comment),
+                updated_at = CURRENT_TIMESTAMP'
+        );
+        $statement->execute([$listingId, $userId, $rating, $comment]);
+    }
+
     public function orders(): array
     {
         $rows = $this->pdo->query(
