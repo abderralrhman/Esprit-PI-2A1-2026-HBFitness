@@ -25,14 +25,14 @@ ob_start();
                        <?= $error !== '' ? 'aria-invalid="true"' : '' ?>
                        aria-describedby="sponsor-<?= $field ?>-error<?= $field === 'logo' ? ' sponsor-logo-help' : '' ?>">
                 <?php if ($field === 'logo'): ?>
-                    <div id="sponsor-logo-help" class="form-text text-silver">Use an image already in Views/assets/images/.</div>
+                    <div id="sponsor-logo-help" class="form-text text-silver"><?= tr('Use an image already in Views/assets/images/.') ?></div>
                 <?php endif; ?>
-                <div class="invalid-feedback" id="sponsor-<?= $field ?>-error"><?= $escape($error) ?></div>
+                <div class="invalid-feedback" id="sponsor-<?= $field ?>-error"><?= $escape(tr($error)) ?></div>
             </div>
         <?php endforeach; ?>
         <div class="d-flex gap-2">
-            <button class="btn btn-hb-primary" type="submit">Save sponsor</button>
-            <a class="btn btn-hb-dark" href="index.php?action=admin_sponsors">Cancel</a>
+            <button class="btn btn-hb-primary" type="submit"><?= tr('Save sponsor') ?></button>
+            <a class="btn btn-hb-dark" href="index.php?action=admin_sponsors"><?= tr('Cancel') ?></a>
         </div>
     </form>
 </div>

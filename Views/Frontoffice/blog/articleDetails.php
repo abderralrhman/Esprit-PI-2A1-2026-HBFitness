@@ -11,16 +11,16 @@ ob_start();
 <section class="container py-5">
     <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            <i class="fa-solid fa-arrow-left me-1"></i>Back to Articles
+            <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Articles') ?>
         </a>
 
         <?php if ($canManageArticle): ?>
             <div class="d-flex gap-2">
                 <a href="index.php?action=update_article&id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
-                    <i class="fa-solid fa-pen me-1"></i>Edit Article
+                    <i class="fa-solid fa-pen me-1"></i><?= tr('Edit Article') ?>
                 </a>
                 <a href="index.php?action=delete_article&id=<?= $article->getId() ?>" class="btn btn-hb-danger btn-sm">
-                    <i class="fa-solid fa-trash me-1"></i>Delete Article
+                    <i class="fa-solid fa-trash me-1"></i><?= tr('Delete Article') ?>
                 </a>
             </div>
         <?php endif; ?>
@@ -34,10 +34,10 @@ ob_start();
             </span>
             <span><i class="fa-regular fa-user me-1 text-coral"></i><?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
             <span><i class="fa-regular fa-calendar me-1 text-coral"></i><?= htmlspecialchars(date('F d, Y · H:i', strtotime($article->getPublishedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?></span>
-            <span><i class="fa-regular fa-comments me-1 text-coral"></i><?= count($comments) ?> comment<?= count($comments) === 1 ? '' : 's' ?></span>
+            <span><i class="fa-regular fa-comments me-1 text-coral"></i><?= count($comments) ?> <?= tr('comment') ?><?= count($comments) === 1 ? '' : 's' ?></span>
             <?php if ($article->getRecipeId() !== null): ?>
                 <span class="hb-badge hb-badge-recipe">
-                    <i class="fa-solid fa-utensils"></i>Linked Recipe #<?= $article->getRecipeId() ?>
+                    <i class="fa-solid fa-utensils"></i><?= tr('Linked Recipe #') ?><?= $article->getRecipeId() ?>
                 </span>
             <?php endif; ?>
         </div>
@@ -54,11 +54,11 @@ ob_start();
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
             <h2 class="h4 mb-0">
                 <i class="fa-solid fa-comments text-coral me-2"></i>
-                Community Discussion (<?= count($comments) ?>)
+                <?= tr('Community Discussion') ?> (<?= count($comments) ?>)
             </h2>
             <?php if ($currentUser): ?>
                 <a href="index.php?action=create_comment&article_id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
-                    <i class="fa-solid fa-plus me-1"></i>Dedicated Comment Form
+                    <i class="fa-solid fa-plus me-1"></i><?= tr('Dedicated Comment Form') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -66,28 +66,28 @@ ob_start();
         <!-- Inline Add Comment Form (Authenticated Users) OR Login CTA (Visitors) -->
         <?php if ($currentUser): ?>
             <div class="hb-card mb-4">
-                <h3 class="h6 mb-3">Add Your Comment</h3>
+                <h3 class="h6 mb-3"><?= tr('Add Your Comment') ?></h3>
                 <form method="POST" action="index.php?action=create_comment" data-validate="comment" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
 
                     <div class="mb-2">
-                        <label for="inline-comment-content" class="form-label">Comment</label>
+                        <label for="inline-comment-content" class="form-label"><?= tr('Comment') ?></label>
                         <textarea
                             id="inline-comment-content"
                             name="content"
                             rows="3"
                             class="form-control hb-textarea"
-                            placeholder="Share your feedback, workout result, or question..."
+                            placeholder="<?= htmlspecialchars(tr('Share your feedback, workout result, or question...'), ENT_QUOTES, 'UTF-8') ?>"
                             data-max-chars="1000"
                             data-counter-target="inline-comment-counter"
                             required
                         ></textarea>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-2">
-                        <span id="inline-comment-counter" class="hb-char-counter">0 / 1000 characters</span>
+                        <span id="inline-comment-counter" class="hb-char-counter"><?= tr('0 / 1000 characters') ?></span>
                         <button type="submit" class="btn btn-hb-primary btn-sm">
-                            <i class="fa-solid fa-paper-plane me-1"></i>Post Comment
+                            <i class="fa-solid fa-paper-plane me-1"></i><?= tr('Post Comment') ?>
                         </button>
                     </div>
                 </form>
@@ -95,13 +95,13 @@ ob_start();
         <?php else: ?>
             <div class="hb-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
-                    <h3 class="h6 mb-1">Join the Conversation</h3>
+                    <h3 class="h6 mb-1"><?= tr('Join the Conversation') ?></h3>
                     <p class="small text-silver mb-0">
-                        Sign in through the shared HB FITNESS User Management module to post, edit, or delete your comments.
+                        <?= tr('Sign in through the shared HB FITNESS User Management module to post, edit, or delete your comments.') ?>
                     </p>
                 </div>
                 <span class="hb-badge hb-badge-user">
-                    <i class="fa-solid fa-lock"></i>Auth Required
+                    <i class="fa-solid fa-lock"></i><?= tr('Auth Required') ?>
                 </span>
             </div>
         <?php endif; ?>
@@ -110,8 +110,8 @@ ob_start();
         <?php if (empty($comments)): ?>
             <div class="hb-card hb-empty-state">
                 <i class="fa-regular fa-comment-dots"></i>
-                <h5>No Comments Yet</h5>
-                <p class="mb-0">Be the first to start a discussion on this article.</p>
+                <h5><?= tr('No Comments Yet') ?></h5>
+                <p class="mb-0"><?= tr('Be the first to start a discussion on this article.') ?></p>
             </div>
         <?php else: ?>
             <div class="d-flex flex-column gap-3">
@@ -140,10 +140,10 @@ ob_start();
 
                             <?php if ($canManageC): ?>
                                 <div class="d-flex gap-2">
-                                    <a href="index.php?action=update_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-outline btn-sm" title="Edit Comment">
+                                    <a href="index.php?action=update_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-pen"></i>
                                     </a>
-                                    <a href="index.php?action=delete_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-danger btn-sm" title="Delete Comment">
+                                    <a href="index.php?action=delete_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-trash"></i>
                                     </a>
                                 </div>

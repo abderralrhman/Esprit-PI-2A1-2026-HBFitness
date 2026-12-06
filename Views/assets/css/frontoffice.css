@@ -288,3 +288,10 @@
     margin-top: 4rem;
     color: var(--hb-silver);
 }
+
+html[dir="rtl"] .typed-word {
+    border-right: 0;
+    border-left: 3px solid var(--hb-coral);
+    padding-right: 0;
+    padding-left: 6px;
+}

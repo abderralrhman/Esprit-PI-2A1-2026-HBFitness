@@ -9,11 +9,11 @@ ob_start();
 <div class="hb-card mx-auto" style="max-width:740px;">
     <div class="d-flex justify-content-between align-items-center pb-3 mb-4" style="border-bottom:1px solid var(--hb-border);">
         <div>
-            <div class="eyebrow mb-1">User CRUD &middot; Update</div>
-            <h2 class="h4 text-uppercase mb-0">Update User #<?= $targetUser->getId() ?></h2>
+            <div class="eyebrow mb-1"><?= tr('User CRUD · Update') ?></div>
+            <h2 class="h4 text-uppercase mb-0"><?= tr('Update User #') ?><?= $targetUser->getId() ?></h2>
         </div>
         <a href="index.php?action=admin_users" class="btn btn-hb-dark btn-sm">
-            <i class="fa-solid fa-arrow-left me-1"></i> Back to List
+            <i class="fa-solid fa-arrow-left me-1"></i> <?= tr('Back to List') ?>
         </a>
     </div>
 
@@ -22,7 +22,7 @@ ob_start();
             <i class="fa-solid fa-triangle-exclamation mt-1"></i>
             <div>
                 <?php foreach ($errors as $err): ?>
-                    <div><?= htmlspecialchars((string)$err, ENT_QUOTES, 'UTF-8') ?></div>
+                    <div><?= htmlspecialchars(tr((string)$err), ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -33,7 +33,7 @@ ob_start();
         <input type="hidden" name="id" value="<?= $targetUser->getId() ?>">
 
         <div class="mb-3">
-            <label for="full_name" class="hb-label">Full Name</label>
+            <label for="full_name" class="hb-label"><?= tr('Full Name') ?></label>
             <input type="text" id="full_name" name="full_name" class="form-control hb-input"
                    value="<?= htmlspecialchars((string)($old['full_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
             <div class="field-error"></div>
@@ -41,13 +41,13 @@ ob_start();
 
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label for="email" class="hb-label">Email Address</label>
+                <label for="email" class="hb-label"><?= tr('Email Address') ?></label>
                 <input type="email" id="email" name="email" class="form-control hb-input"
                        value="<?= htmlspecialchars((string)($old['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" required>
                 <div class="field-error"></div>
             </div>
             <div class="col-md-6">
-                <label for="phone" class="hb-label">Phone Number</label>
+                <label for="phone" class="hb-label"><?= tr('Phone Number') ?></label>
                 <input type="text" id="phone" name="phone" class="form-control hb-input"
                        value="<?= htmlspecialchars((string)($old['phone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 <div class="field-error"></div>
@@ -55,11 +55,11 @@ ob_start();
         </div>
 
         <div class="mb-3">
-            <label for="password" class="hb-label">New Password (Leave blank to keep current password)</label>
+            <label for="password" class="hb-label"><?= tr('New Password (Leave blank to keep current password)') ?></label>
             <div class="input-group">
                 <input type="password" id="password" name="password" class="form-control hb-input"
-                       placeholder="Optional — min 8 chars, letters + digits" autocomplete="new-password">
-                <button type="button" class="btn btn-hb-dark" data-toggle-password="password" aria-label="Toggle password">
+                       placeholder="<?= htmlspecialchars(tr('Optional — min 8 chars, letters + digits'), ENT_QUOTES, 'UTF-8') ?>" autocomplete="new-password">
+                <button type="button" class="btn btn-hb-dark" data-toggle-password="password" aria-label="<?= htmlspecialchars(tr('Toggle password'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-eye"></i>
                 </button>
             </div>
@@ -68,7 +68,7 @@ ob_start();
 
         <div class="row g-3 mb-4">
             <div class="col-md-6">
-                <label for="role_id" class="hb-label">Role</label>
+                <label for="role_id" class="hb-label"><?= tr('Role') ?></label>
                 <select id="role_id" name="role_id" class="form-select hb-input" required>
                     <?php foreach ($roles as $r): /** @var Role $r */ ?>
                         <option value="<?= $r->getId() ?>" <?= (int)($old['role_id'] ?? $targetUser->getRoleId()) === $r->getId() ? 'selected' : '' ?>>
@@ -78,7 +78,7 @@ ob_start();
                 </select>
             </div>
             <div class="col-md-6">
-                <label for="status_id" class="hb-label">Account Status</label>
+                <label for="status_id" class="hb-label"><?= tr('Account Status') ?></label>
                 <select id="status_id" name="status_id" class="form-select hb-input" required>
                     <?php foreach ($statuses as $s): /** @var UserStatus $s */ ?>
                         <option value="<?= $s->getId() ?>" <?= (int)($old['status_id'] ?? $targetUser->getStatusId()) === $s->getId() ? 'selected' : '' ?>>
@@ -90,9 +90,9 @@ ob_start();
         </div>
 
         <div class="d-flex justify-content-end gap-2">
-            <a href="index.php?action=admin_users" class="btn btn-hb-dark">Cancel</a>
+            <a href="index.php?action=admin_users" class="btn btn-hb-dark"><?= tr('Cancel') ?></a>
             <button type="submit" class="btn btn-hb-primary">
-                <i class="fa-solid fa-check me-1"></i> Save Changes
+                <i class="fa-solid fa-check me-1"></i> <?= tr('Save Changes') ?>
             </button>
         </div>
     </form>

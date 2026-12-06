@@ -39,6 +39,65 @@ body {
     margin: 0;
 }
 
+[dir="rtl"] body {
+    font-family: 'DM Sans', Tahoma, Arial, sans-serif;
+}
+
+[dir="rtl"] .text-start {
+    text-align: right !important;
+}
+
+[dir="rtl"] .text-end {
+    text-align: left !important;
+}
+
+[dir="rtl"] .me-1,
+[dir="rtl"] .me-2,
+[dir="rtl"] .me-3 {
+    margin-right: 0 !important;
+}
+
+[dir="rtl"] .me-1 { margin-left: 0.25rem !important; }
+[dir="rtl"] .me-2 { margin-left: 0.5rem !important; }
+[dir="rtl"] .me-3 { margin-left: 1rem !important; }
+
+[dir="rtl"] .ms-1,
+[dir="rtl"] .ms-2,
+[dir="rtl"] .ms-3 {
+    margin-left: 0 !important;
+}
+
+[dir="rtl"] .ms-1 { margin-right: 0.25rem !important; }
+[dir="rtl"] .ms-2 { margin-right: 0.5rem !important; }
+[dir="rtl"] .ms-3 { margin-right: 1rem !important; }
+
+.language-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 999px;
+    background: rgba(10, 10, 13, 0.78);
+    white-space: nowrap;
+}
+
+.language-switch a {
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    color: var(--hb-silver);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.language-switch a:hover,
+.language-switch a.active {
+    background: var(--hb-gradient);
+    color: #FFFFFF;
+}
+
 h1, h2, h3, h4, h5, .font-heading {
     font-family: 'Oswald', 'Arial Narrow', sans-serif;
     letter-spacing: 0.02em;

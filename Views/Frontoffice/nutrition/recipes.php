@@ -18,20 +18,20 @@ ob_start();
 <div class="container py-5">
     <div class="fo-banner d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h1 class="h2 mb-1"><i class="fa-solid fa-utensils text-coral me-2"></i>Healthy Recipes</h1>
-            <p class="text-silver mb-0">Calories and macros for every meal, with step-by-step preparation.</p>
+            <h1 class="h2 mb-1"><i class="fa-solid fa-utensils text-coral me-2"></i><?= tr('Healthy Recipes') ?></h1>
+            <p class="text-silver mb-0"><?= tr('Calories and macros for every meal, with step-by-step preparation.') ?></p>
         </div>
         <?php if ($manageLink !== ''): ?>
             <a href="index.php?action=<?= $e($manageLink) ?>" class="btn btn-hb-primary">
-                <i class="fa-solid fa-pen-to-square me-1"></i> Manage recipes
+                <i class="fa-solid fa-pen-to-square me-1"></i> <?= tr('Manage recipes') ?>
             </a>
         <?php endif; ?>
     </div>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <nav class="d-flex flex-wrap gap-2" aria-label="Filter by category">
+        <nav class="d-flex flex-wrap gap-2" aria-label="<?= htmlspecialchars(tr('Filter by category'), ENT_QUOTES, 'UTF-8') ?>">
             <a class="btn btn-sm <?= $activeCategory === '' ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
-               href="index.php?action=recipes<?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">All</a>
+               href="index.php?action=recipes<?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>"><?= tr('All') ?></a>
             <?php foreach (RecipeController::CATEGORIES as $categoryName): ?>
                 <a class="btn btn-sm <?= $activeCategory === $categoryName ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
                    href="index.php?action=recipes&amp;category=<?= rawurlencode($categoryName) ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
@@ -46,25 +46,25 @@ ob_start();
                 <input type="hidden" name="category" value="<?= $e($activeCategory) ?>">
             <?php endif; ?>
             <input type="search" name="q" value="<?= $e($search) ?>" class="form-control"
-                   placeholder="Search recipes" aria-label="Search recipes" maxlength="100">
-            <button type="submit" class="btn btn-hb-primary">Search</button>
+                   placeholder="<?= htmlspecialchars(tr('Search recipes'), ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(tr('Search recipes'), ENT_QUOTES, 'UTF-8') ?>" maxlength="100">
+            <button type="submit" class="btn btn-hb-primary"><?= tr('Search') ?></button>
         </form>
     </div>
 
     <?php if ($recipes === []): ?>
         <div class="hb-card text-center py-5">
             <i class="fa-solid fa-magnifying-glass fa-2x mb-3 text-secondary"></i>
-            <h2 class="h5">No recipes found</h2>
-            <p class="text-silver mb-3">Try another search or browse all categories.</p>
-            <a href="index.php?action=recipes" class="btn btn-hb-outline btn-sm">Reset filters</a>
+            <h2 class="h5"><?= tr('No recipes found') ?></h2>
+            <p class="text-silver mb-3"><?= tr('Try another search or browse all categories.') ?></p>
+            <a href="index.php?action=recipes" class="btn btn-hb-outline btn-sm"><?= tr('Reset filters') ?></a>
         </div>
     <?php else: ?>
-        <p class="text-silver small mb-3"><?= count($recipes) ?> recipe<?= count($recipes) === 1 ? '' : 's' ?></p>
+        <p class="text-silver small mb-3"><?= count($recipes) ?> <?= tr('recipe') ?><?= count($recipes) === 1 ? '' : 's' ?></p>
         <div class="row g-4">
             <?php foreach ($recipes as $recipe): ?>
                 <div class="col-md-6 col-lg-4">
                     <article class="hb-card hb-card-hover h-100 d-flex flex-column">
-                        <span class="text-coral small fw-bold"><?= $e($recipe['category']) ?></span>
+                        <span class="text-coral small fw-bold"><?= $e(tr($recipe['category'])) ?></span>
                         <h2 class="h5 mt-1 mb-2">
                             <a class="text-decoration-none text-white"
                                href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= $e($recipe['title']) ?></a>
@@ -73,16 +73,16 @@ ob_start();
                             <?= $e(mb_strimwidth($recipe['description'], 0, 120, '…')) ?>
                         </p>
                         <div class="d-flex flex-wrap gap-3 small mb-3">
-                            <span><i class="fa-solid fa-fire text-coral me-1"></i><?= (int)$recipe['calories'] ?> kcal</span>
-                            <span><i class="fa-solid fa-clock text-coral me-1"></i><?= (int)$recipe['prep_minutes'] ?> min</span>
-                            <span>P <?= $e($fmt($recipe['protein_g'])) ?>g</span>
-                            <span>C <?= $e($fmt($recipe['carbs_g'])) ?>g</span>
-                            <span>F <?= $e($fmt($recipe['fat_g'])) ?>g</span>
+                            <span><i class="fa-solid fa-fire text-coral me-1"></i><?= (int)$recipe['calories'] ?> <?= tr('kcal') ?></span>
+                            <span><i class="fa-solid fa-clock text-coral me-1"></i><?= (int)$recipe['prep_minutes'] ?> <?= tr('min') ?></span>
+                            <span><?= tr('P') ?> <?= $e($fmt($recipe['protein_g'])) ?><?= tr('g') ?></span>
+                            <span><?= tr('C') ?> <?= $e($fmt($recipe['carbs_g'])) ?><?= tr('g') ?></span>
+                            <span><?= tr('F') ?> <?= $e($fmt($recipe['fat_g'])) ?><?= tr('g') ?></span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-silver">By <?= $e($recipe['author']) ?></small>
+                            <small class="text-silver"><?= tr('By') ?> <?= $e($recipe['author']) ?></small>
                             <a class="btn btn-hb-outline btn-sm"
-                               href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>">View recipe</a>
+                               href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= tr('View recipe') ?></a>
                         </div>
                     </article>
                 </div>

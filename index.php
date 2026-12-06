@@ -31,6 +31,9 @@ if (isset($_SESSION['last_activity']) && (time() - (int)$_SESSION['last_activity
 }
 $_SESSION['last_activity'] = time();
 
+require_once __DIR__ . '/includes/i18n.php';
+initialize_language($isHttps);
+
 // 3. HTTP security headers
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');

@@ -8,11 +8,11 @@ ob_start();
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h2 class="h4 mb-1">Articles Directory</h2>
-        <p class="small text-silver mb-0">Full CRUD management over all Admin and Coach published articles.</p>
+        <h2 class="h4 mb-1"><?= tr('Articles Directory') ?></h2>
+        <p class="small text-silver mb-0"><?= tr('Full CRUD management over all Admin and Coach published articles.') ?></p>
     </div>
     <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm">
-        <i class="fa-solid fa-circle-plus me-1"></i>Publish Article
+        <i class="fa-solid fa-circle-plus me-1"></i><?= tr('Publish Article') ?>
     </a>
 </div>
 
@@ -24,13 +24,13 @@ ob_start();
                 type="text"
                 name="search"
                 class="form-control hb-input"
-                placeholder="Search by title, content, or author..."
+                placeholder="<?= htmlspecialchars(tr('Search by title, content, or author...'), ENT_QUOTES, 'UTF-8') ?>"
                 value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
             >
         </div>
         <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-hb-primary flex-grow-1">
-                <i class="fa-solid fa-magnifying-glass me-1"></i>Filter
+                <i class="fa-solid fa-magnifying-glass me-1"></i><?= tr('Filter') ?>
             </button>
             <?php if ($search !== ''): ?>
                 <a href="index.php?action=admin_articles" class="btn btn-hb-outline"><i class="fa-solid fa-xmark"></i></a>
@@ -43,9 +43,9 @@ ob_start();
     <?php if (empty($articles)): ?>
         <div class="hb-empty-state">
             <i class="fa-solid fa-newspaper"></i>
-            <h5>No Articles Found</h5>
-            <p class="mb-3">Publish a new article or clear your search filter.</p>
-            <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm">Publish Article</a>
+            <h5><?= tr('No Articles Found') ?></h5>
+            <p class="mb-3"><?= tr('Publish a new article or clear your search filter.') ?></p>
+            <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm"><?= tr('Publish Article') ?></a>
         </div>
     <?php else: ?>
         <div class="table-responsive">
@@ -53,12 +53,12 @@ ob_start();
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Title</th>
-                        <th>Author &amp; Role</th>
-                        <th>Recipe</th>
-                        <th>Published</th>
-                        <th>Comments</th>
-                        <th class="text-end">Actions</th>
+                        <th><?= tr('Title') ?></th>
+                        <th><?= tr('Author & Role') ?></th>
+                        <th><?= tr('Recipe') ?></th>
+                        <th><?= tr('Published') ?></th>
+                        <th><?= tr('Comments') ?></th>
+                        <th class="text-end"><?= tr('Actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -93,9 +93,9 @@ ob_start();
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
-                                    <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="View"><i class="fa-solid fa-eye"></i></a>
-                                    <a href="index.php?action=update_article&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="Edit"><i class="fa-solid fa-pen"></i></a>
-                                    <a href="index.php?action=delete_article&id=<?= $art->getId() ?>" class="btn btn-hb-danger btn-sm" title="Delete"><i class="fa-solid fa-trash"></i></a>
+                                    <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-eye"></i></a>
+                                    <a href="index.php?action=update_article&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-pen"></i></a>
+                                    <a href="index.php?action=delete_article&id=<?= $art->getId() ?>" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-trash"></i></a>
                                 </div>
                             </td>
                         </tr>

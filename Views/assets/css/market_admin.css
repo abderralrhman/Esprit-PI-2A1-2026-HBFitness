@@ -6,6 +6,11 @@
     color: #FFFFFF;
 }
 
+html[dir="rtl"] .market-stat-card::before {
+    right: 0;
+    left: auto;
+}
+
 /* Sub-navigation tabs */
 .market-nav-bar {
     display: flex;

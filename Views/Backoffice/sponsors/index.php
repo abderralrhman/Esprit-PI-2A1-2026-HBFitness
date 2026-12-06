@@ -4,17 +4,17 @@ ob_start();
 ?>
 <div class="hb-card">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <h1 class="h4 mb-0">Sponsors</h1>
-        <a class="btn btn-hb-primary" href="index.php?action=admin_create_sponsor">Add sponsor</a>
+        <h1 class="h4 mb-0"><?= tr('Sponsors') ?></h1>
+        <a class="btn btn-hb-primary" href="index.php?action=admin_create_sponsor"><?= tr('Add sponsor') ?></a>
     </div>
 
     <?php if ($sponsors === []): ?>
-        <p class="mb-0">No sponsors have been added yet.</p>
+        <p class="mb-0"><?= tr('No sponsors have been added yet.') ?></p>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-dark align-middle">
                 <thead>
-                    <tr><th scope="col">Name</th><th scope="col">Contact email</th><th scope="col">Events</th><th scope="col">Actions</th></tr>
+                    <tr><th scope="col"><?= tr('Name') ?></th><th scope="col"><?= tr('Contact email') ?></th><th scope="col"><?= tr('Events') ?></th><th scope="col"><?= tr('Actions') ?></th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($sponsors as $entry): ?>
@@ -24,18 +24,18 @@ ob_start();
                             <td><?= $escape($sponsor->getContactEmail() ?? '—') ?></td>
                             <td><?= $entry['eventsCount'] ?></td>
                             <td>
-                                <a class="btn btn-hb-dark btn-sm" href="index.php?action=admin_update_sponsor&amp;id=<?= $sponsor->getId() ?>">Edit</a>
+                                <a class="btn btn-hb-dark btn-sm" href="index.php?action=admin_update_sponsor&amp;id=<?= $sponsor->getId() ?>"><?= tr('Edit') ?></a>
                                 <?php if ($entry['eventsCount'] === 0): ?>
                                     <details class="mt-2">
-                                        <summary>Delete</summary>
+                                        <summary><?= tr('Delete') ?></summary>
                                         <form class="mt-2" method="post" action="index.php?action=admin_delete_sponsor&amp;id=<?= $sponsor->getId() ?>">
-                                            <p class="mb-1">Delete <?= $escape($sponsor->getName()) ?>?</p>
+                                            <p class="mb-1"><?= tr('Delete') ?> <?= $escape($sponsor->getName()) ?>?</p>
                                             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-                                            <button class="btn btn-outline-danger btn-sm" type="submit">Confirm deletion</button>
+                                            <button class="btn btn-outline-danger btn-sm" type="submit"><?= tr('Confirm deletion') ?></button>
                                         </form>
                                     </details>
                                 <?php else: ?>
-                                    <span class="d-block small text-silver mt-1">Unlink events before deleting.</span>
+                                    <span class="d-block small text-silver mt-1"><?= tr('Unlink events before deleting.') ?></span>
                                 <?php endif; ?>
                             </td>
                         </tr>

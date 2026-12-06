@@ -13,6 +13,8 @@ let toastTimer;
 let confirmAction = null;
 let categorySearchTerm = "";
 let categorySort = "name-asc";
+const t = (text) => window.HBFitnessI18n?.[text] || text;
+const locale = document.documentElement.lang === "ar" ? "ar-TN" : "en-GB";
 
 function openConfirm(message, action) {
   confirmAction = action;
@@ -33,17 +35,17 @@ document.getElementById("confirm-delete")?.addEventListener("click", async () =>
 });
 
 const viewTitles = {
-  dashboard: ["Overview", "Hello Sophie", "Here’s what’s happening on your marketplace today."],
-  listings: ["Listings", "Listing management", "Browse and manage items published on your marketplace."],
-  orders: ["Orders", "Order tracking", "Track purchases and update their shipping status."],
-  categories: ["Categories", "Catalog categories", "Organize your marketplace catalog."]
+  dashboard: ["Overview", "Hello Sophie", "Here’s what’s happening on your marketplace today."].map(t),
+  listings: ["Listings", "Listing management", "Browse and manage items published on your marketplace."].map(t),
+  orders: ["Orders", "Order tracking", "Track purchases and update their shipping status."].map(t),
+  categories: ["Categories", "Catalog categories", "Organize your marketplace catalog."].map(t)
 };
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[character]));
 
-const money = (value) => `€${Number(value).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (value) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
 const initials = (name) => name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase();
 const safeStatusClass = (status) => ({
   "Available": "available", "Pending": "waiting", "Sold": "sold",
@@ -69,7 +71,7 @@ async function apiRequest(resource, options = {}) {
   try {
     data = await response.json();
   } catch (error) {
-    throw new Error("Invalid PHP response. Check the API configuration.");
+    throw new Error(t("Invalid PHP response. Check the API configuration."));
   }
   if (!response.ok) throw new Error(data.error || `HTTP error ${response.status}.`);
   return data;
@@ -90,15 +92,15 @@ async function loadDashboard() {
 
 function showToast(message) {
   const toast = document.getElementById("toast");
-  toast.textContent = message;
+  toast.textContent = t(message);
   toast.classList.remove("hidden");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toast.classList.add("hidden"), 3000);
 }
 
 function matchesSearch(values) {
-  const needle = searchTerm.trim().toLocaleLowerCase("en");
-  return !needle || values.some((value) => String(value).toLocaleLowerCase("en").includes(needle));
+  const needle = searchTerm.trim().toLocaleLowerCase(locale);
+  return !needle || values.some((value) => String(value).toLocaleLowerCase(locale).includes(needle));
 }
 
 function renderStats() {
@@ -108,12 +110,12 @@ function renderStats() {
   const revenue = completedOrders.reduce((total, order) => total + Number(order.amount), 0);
   const statCards = document.querySelectorAll(".stat-card");
   statCards[0].querySelector(".stat-value").textContent = money(revenue);
-  statCards[0].querySelector(".stat-foot .trend").textContent = `${completedOrders.length} completed`;
-  statCards[0].querySelector(".stat-foot span:last-child").textContent = "completed orders";
-  statCards[1].querySelector(".stat-foot .trend").textContent = `${orders.length} orders`;
-  statCards[1].querySelector(".stat-foot span:last-child").textContent = "in total";
-  statCards[2].querySelector(".stat-foot .trend").textContent = `${activeListings} live`;
-  statCards[2].querySelector(".stat-foot span:last-child").textContent = "available to buy";
+  statCards[0].querySelector(".stat-foot .trend").textContent = `${completedOrders.length} ${t("completed")}`;
+  statCards[0].querySelector(".stat-foot span:last-child").textContent = t("completed orders");
+  statCards[1].querySelector(".stat-foot .trend").textContent = `${orders.length} ${t("orders")}`;
+  statCards[1].querySelector(".stat-foot span:last-child").textContent = t("in total");
+  statCards[2].querySelector(".stat-foot .trend").textContent = `${activeListings} ${t("live")}`;
+  statCards[2].querySelector(".stat-foot span:last-child").textContent = t("available to buy");
   document.getElementById("orders-stat").textContent = orders.length;
   document.getElementById("active-stat").textContent = activeListings;
   document.getElementById("pending-stat").textContent = pendingOrders;
@@ -139,11 +141,11 @@ function renderSalesChart() {
   const maxAmount = Math.max(1, ...days.map((day) => day.amount));
   const sevenDayRevenue = days.reduce((total, day) => total + day.amount, 0);
   document.querySelector(".chart-summary strong").textContent = money(sevenDayRevenue);
-  document.querySelector(".chart-summary .trend").textContent = `${orders.filter((order) => totals.has(order.dateIso)).length} orders`;
+  document.querySelector(".chart-summary .trend").textContent = `${orders.filter((order) => totals.has(order.dateIso)).length} ${t("orders")}`;
   document.querySelectorAll(".bar-item").forEach((barItem, index) => {
     const day = days[index];
     barItem.querySelector(".bar").style.setProperty("--height", `${Math.max(4, day.amount / maxAmount * 90)}%`);
-    barItem.querySelector("span").textContent = new Intl.DateTimeFormat("en-GB", { weekday: "short" }).format(day.date);
+    barItem.querySelector("span").textContent = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(day.date);
     barItem.setAttribute("aria-label", `${barItem.querySelector("span").textContent}: ${money(day.amount)}`);
   });
   document.querySelectorAll(".chart-y-labels span").forEach((label, index) => {
@@ -164,24 +166,24 @@ function renderCategoryRows() {
       <span class="category-amount">${category.count}</span>
     </div>`).join("");
 
-  const needle = categorySearchTerm.trim().toLocaleLowerCase("en");
-  const filteredCategories = categories.filter((category) => !needle || [category.name, category.label, category.description].some((value) => String(value).toLocaleLowerCase("en").includes(needle)));
+  const needle = categorySearchTerm.trim().toLocaleLowerCase(locale);
+  const filteredCategories = categories.filter((category) => !needle || [category.name, category.label, category.description].some((value) => String(value).toLocaleLowerCase(locale).includes(needle)));
   filteredCategories.sort((first, second) => {
     const firstCount = listings.filter((listing) => listing.category === first.name).length;
     const secondCount = listings.filter((listing) => listing.category === second.name).length;
-    if (categorySort === "name-desc") return String(second.label).localeCompare(String(first.label), "en", { sensitivity: "base" });
+    if (categorySort === "name-desc") return String(second.label).localeCompare(String(first.label), locale, { sensitivity: "base" });
     if (categorySort === "count-desc") return secondCount - firstCount;
     if (categorySort === "count-asc") return firstCount - secondCount;
-    return String(first.label).localeCompare(String(second.label), "en", { sensitivity: "base" });
+    return String(first.label).localeCompare(String(second.label), locale, { sensitivity: "base" });
   });
   const maxCategoryCount = Math.max(1, ...filteredCategories.map((category) => listings.filter((listing) => listing.category === category.name).length));
   document.getElementById("category-cards").innerHTML = filteredCategories.map((category) => {
     const count = listings.filter((listing) => listing.category === category.name).length;
     const percent = Math.max(8, count / maxCategoryCount * 100);
-    return `<article class="category-card" data-category-id="${category.id}"><div class="category-card-top"><span class="category-emoji">${escapeHTML(category.icon)}</span><span class="category-card-count"><strong>${count}</strong><small>${count === 1 ? "listing" : "listings"}</small></span></div><h3>${escapeHTML(category.label)}</h3><p>${escapeHTML(category.description)}</p><div class="category-progress"><span style="width:${percent}%"></span></div><div class="category-actions"><button type="button" data-category-edit="${category.id}" class="category-edit-button">Edit</button><button type="button" data-category-delete="${category.id}" class="category-delete-button">Delete</button></div></article>`;
-  }).join("") + `<div class="category-add-card"><button id="category-add-card-button"><span>+</span><strong>Add category</strong><small>Create a new catalog section</small></button></div>`;
+    return `<article class="category-card" data-category-id="${category.id}"><div class="category-card-top"><span class="category-emoji">${escapeHTML(category.icon)}</span><span class="category-card-count"><strong>${count}</strong><small>${t(count === 1 ? "listing" : "listings")}</small></span></div><h3>${escapeHTML(category.label)}</h3><p>${escapeHTML(category.description)}</p><div class="category-progress"><span style="width:${percent}%"></span></div><div class="category-actions"><button type="button" data-category-edit="${category.id}" class="category-edit-button">${t("Edit")}</button><button type="button" data-category-delete="${category.id}" class="category-delete-button">${t("Delete")}</button></div></article>`;
+  }).join("") + `<div class="category-add-card"><button id="category-add-card-button"><span>+</span><strong>${t("Add category")}</strong><small>${t("Create a new catalog section")}</small></button></div>`;
   const total = document.getElementById("category-total");
-  if (total) total.textContent = `${filteredCategories.length} ${filteredCategories.length === 1 ? "category" : "categories"}`;
+  if (total) total.textContent = `${filteredCategories.length} ${t(filteredCategories.length === 1 ? "category" : "categories")}`;
   document.getElementById("category-add-card-button")?.addEventListener("click", addCategory);
 }
 
@@ -190,14 +192,14 @@ function listingRow(listing, index) {
     <td><div class="listing-cell"><span class="product-thumb tone-${index % 6}">${escapeHTML(listing.icon || "📦")}</span><span><span class="listing-name">${escapeHTML(listing.title)}</span><span class="listing-meta">${escapeHTML(listing.condition || "Good")}</span></span></div></td>
     <td><span class="seller-cell"><span class="mini-avatar alt-${index % 4}">${escapeHTML(initials(listing.seller))}</span>${escapeHTML(listing.seller)}</span></td>
     <td>${escapeHTML(listing.categoryLabel)}</td><td class="price-cell">${money(listing.price)}</td>
-    <td><span class="status ${safeStatusClass(listing.status)}">${escapeHTML(listing.status)}</span></td>
-    <td><div class="listing-actions"><button type="button" class="listing-edit-button" data-listing-edit="${listing.id}">Edit</button><button type="button" class="listing-delete-button" data-listing-delete="${listing.id}">Delete</button><button class="row-menu" data-listing-menu="${listing.id}" aria-label="Actions for ${escapeHTML(listing.title)}">···</button></div></td>
+    <td><span class="status ${safeStatusClass(listing.status)}">${escapeHTML(t(listing.status))}</span></td>
+    <td><div class="listing-actions"><button type="button" class="listing-edit-button" data-listing-edit="${listing.id}">${t("Edit")}</button><button type="button" class="listing-delete-button" data-listing-delete="${listing.id}">${t("Delete")}</button><button class="row-menu" data-listing-menu="${listing.id}" aria-label="${t("Actions for")} ${escapeHTML(listing.title)}">···</button></div></td>
   </tr>`;
 }
 
 function renderListings() {
   const filtered = listings.filter((listing) => {
-    const needle = listingSearchTerm.trim().toLocaleLowerCase("en");
+    const needle = listingSearchTerm.trim().toLocaleLowerCase(locale);
     const matchesListingSearch = !needle || [
       listing.id,
       listing.title,
@@ -208,7 +210,7 @@ function renderListings() {
       listing.condition,
       listing.status,
       listing.date
-    ].some((value) => String(value).toLocaleLowerCase("en").includes(needle));
+    ].some((value) => String(value).toLocaleLowerCase(locale).includes(needle));
 
     return (listingFilter === "All" || listing.status === listingFilter) &&
       matchesListingSearch &&
@@ -218,9 +220,9 @@ function renderListings() {
     if (listingSort === "oldest") return String(first.date).localeCompare(String(second.date));
     if (listingSort === "price-desc") return Number(second.price) - Number(first.price);
     if (listingSort === "price-asc") return Number(first.price) - Number(second.price);
-    if (listingSort === "title-asc") return String(first.title).localeCompare(String(second.title), "en", { sensitivity: "base" });
-    if (listingSort === "title-desc") return String(second.title).localeCompare(String(first.title), "en", { sensitivity: "base" });
-    if (listingSort === "seller-asc") return String(first.seller).localeCompare(String(second.seller), "en", { sensitivity: "base" });
+    if (listingSort === "title-asc") return String(first.title).localeCompare(String(second.title), locale, { sensitivity: "base" });
+    if (listingSort === "title-desc") return String(second.title).localeCompare(String(first.title), locale, { sensitivity: "base" });
+    if (listingSort === "seller-asc") return String(first.seller).localeCompare(String(second.seller), locale, { sensitivity: "base" });
     return String(second.date).localeCompare(String(first.date));
   });
   document.getElementById("all-listings").innerHTML = filtered.map(listingRow).join("");
@@ -228,7 +230,7 @@ function renderListings() {
   document.getElementById("recent-listings").innerHTML = recent.map(listingRow).join("");
   document.getElementById("listing-empty").classList.toggle("hidden", filtered.length > 0);
   const searchCount = document.getElementById("listing-search-count");
-  if (searchCount) searchCount.textContent = `${filtered.length} ${filtered.length === 1 ? "result" : "results"}`;
+  if (searchCount) searchCount.textContent = `${filtered.length} ${t(filtered.length === 1 ? "result" : "results")}`;
   const clearButton = document.getElementById("listing-search-clear");
   if (clearButton) clearButton.classList.toggle("visible", listingSearchTerm !== "");
   attachListingActions();
@@ -236,7 +238,7 @@ function renderListings() {
 
 function renderOrders() {
   const filtered = orders.filter((order) => {
-    const needle = orderSearchTerm.trim().toLocaleLowerCase("en");
+    const needle = orderSearchTerm.trim().toLocaleLowerCase(locale);
     const matchesOrderSearch = !needle || [
       order.reference,
       order.id,
@@ -246,7 +248,7 @@ function renderOrders() {
       order.dateIso,
       order.amount,
       order.status
-    ].some((value) => String(value).toLocaleLowerCase("en").includes(needle));
+    ].some((value) => String(value).toLocaleLowerCase(locale).includes(needle));
 
     return (orderFilter === "All" || order.status === orderFilter) &&
       matchesOrderSearch &&
@@ -256,8 +258,8 @@ function renderOrders() {
     if (orderSort === "oldest") return String(first.dateIso).localeCompare(String(second.dateIso));
     if (orderSort === "amount-desc") return Number(second.amount) - Number(first.amount);
     if (orderSort === "amount-asc") return Number(first.amount) - Number(second.amount);
-    if (orderSort === "buyer-asc") return String(first.buyer).localeCompare(String(second.buyer), "en", { sensitivity: "base" });
-    if (orderSort === "buyer-desc") return String(second.buyer).localeCompare(String(first.buyer), "en", { sensitivity: "base" });
+    if (orderSort === "buyer-asc") return String(first.buyer).localeCompare(String(second.buyer), locale, { sensitivity: "base" });
+    if (orderSort === "buyer-desc") return String(second.buyer).localeCompare(String(first.buyer), locale, { sensitivity: "base" });
     return String(second.dateIso).localeCompare(String(first.dateIso));
   });
 
@@ -267,12 +269,12 @@ function renderOrders() {
       <td><span class="order-article"><span class="product-thumb tone-${index % 6}">${escapeHTML(order.icon || "📦")}</span>${escapeHTML(order.item)}</span></td>
       <td><span class="seller-cell"><span class="mini-avatar alt-${index % 4}">${escapeHTML(initials(order.buyer))}</span>${escapeHTML(order.buyer)}</span></td>
       <td>${escapeHTML(order.date)}</td><td class="price-cell">${money(order.amount)}</td>
-      <td><span class="status ${safeStatusClass(order.status)}">${escapeHTML(order.status)}</span></td>
-      <td><div class="order-actions"><button type="button" class="order-update-button" data-order-edit="${escapeHTML(order.id)}">Edit</button>${order.status === "Completed" || order.status === "Cancelled" ? "" : `<button type="button" class="order-update-button" data-order-update="${escapeHTML(order.id)}">${order.status === "To process" ? "Ship" : "Complete"}</button><button type="button" class="order-delete-button" data-order-cancel="${escapeHTML(order.id)}">Cancel</button>`}<button type="button" class="order-delete-button" data-order-delete="${escapeHTML(order.id)}">Delete</button></div></td>
+      <td><span class="status ${safeStatusClass(order.status)}">${escapeHTML(t(order.status))}</span></td>
+      <td><div class="order-actions"><button type="button" class="order-update-button" data-order-edit="${escapeHTML(order.id)}">${t("Edit")}</button>${order.status === "Completed" || order.status === "Cancelled" ? "" : `<button type="button" class="order-update-button" data-order-update="${escapeHTML(order.id)}">${t(order.status === "To process" ? "Ship" : "Complete")}</button><button type="button" class="order-delete-button" data-order-cancel="${escapeHTML(order.id)}">${t("Cancel")}</button>`}<button type="button" class="order-delete-button" data-order-delete="${escapeHTML(order.id)}">${t("Delete")}</button></div></td>
     </tr>`).join("");
   document.getElementById("order-empty").classList.toggle("hidden", filtered.length > 0);
   const searchCount = document.getElementById("order-search-count");
-  if (searchCount) searchCount.textContent = `${filtered.length} ${filtered.length === 1 ? "result" : "results"}`;
+  if (searchCount) searchCount.textContent = `${filtered.length} ${t(filtered.length === 1 ? "result" : "results")}`;
   const clearButton = document.getElementById("order-search-clear");
   if (clearButton) clearButton.classList.toggle("visible", orderSearchTerm !== "");
 }
@@ -296,7 +298,7 @@ function changeView(view) {
   document.getElementById("page-subtitle").textContent = viewTitles[view][2];
   const addButton = document.getElementById("add-listing-button");
   addButton.classList.toggle("hidden", view === "categories");
-  addButton.innerHTML = view === "orders" ? '<span class="plus">+</span> New order' : '<span class="plus">+</span> New listing';
+  addButton.innerHTML = `<span class="plus">+</span> ${t(view === "orders" ? "New order" : "New listing")}`;
   document.getElementById("sidebar").classList.remove("open");
   render();
 }
@@ -312,7 +314,7 @@ function openListingModal() {
 function closeListingModal() {
   document.getElementById("listing-modal").classList.add("hidden");
   document.querySelector('#listing-form input[name="listing_id"]').value = "";
-  document.getElementById("modal-title").textContent = "Create a listing";
+  document.getElementById("modal-title").textContent = t("Create a listing");
 }
 
 function openOrderModal(order = null) {
@@ -324,12 +326,12 @@ function openOrderModal(order = null) {
   const listingSelect = form.elements.listingId;
   listingSelect.innerHTML = editableListings.length
     ? editableListings.map((listing) => `<option value="${listing.id}">${escapeHTML(listing.title)} - ${money(listing.price)}</option>`).join("")
-    : '<option value="">No available listing</option>';
+    : `<option value="">${t("No available listing")}</option>`;
   form.reset();
   form.elements.orderId.value = order ? String(order.id) : "";
   document.querySelector(".create-order-only").classList.toggle("hidden", Boolean(order));
-  document.getElementById("order-modal-title").textContent = order ? "Edit order" : "Create order";
-  document.getElementById("order-submit-button").textContent = order ? "Save changes" : "Create order";
+  document.getElementById("order-modal-title").textContent = t(order ? "Edit order" : "Create order");
+  document.getElementById("order-submit-button").textContent = t(order ? "Save changes" : "Create order");
   if (order) {
     const matchingListing = [...availableListings, ...listings.filter((listing) => listing.id === order.listingId)].find((listing, index, all) => all.findIndex((item) => item.id === listing.id) === index);
     if (matchingListing) listingSelect.value = String(matchingListing.id);
@@ -352,7 +354,7 @@ function openListingEdit(listing) {
   form.elements.price.value = String(listing.price);
   form.elements.condition.value = listing.condition;
   form.elements.seller.value = listing.seller;
-  document.getElementById("modal-title").textContent = "Edit listing";
+  document.getElementById("modal-title").textContent = t("Edit listing");
   document.getElementById("listing-modal").classList.remove("hidden");
   form.elements.title.focus();
 }
@@ -385,32 +387,34 @@ function attachListingActions() {
     button.addEventListener("click", () => {
       const listing = listings.find((item) => item.id === Number(button.dataset.listingMenu));
       if (!listing) return;
-      const options = listing.status === "Available" ? ["Edit", "Mark as sold", "Put on hold", "Delete"] : ["Edit", "Relist", "Delete"];
+      const options = listing.status === "Available"
+        ? [["edit", "Edit"], ["sold", "Mark as sold"], ["hold", "Put on hold"], ["delete", "Delete"]]
+        : [["edit", "Edit"], ["relist", "Relist"], ["delete", "Delete"]];
       const menu = document.createElement("div");
       menu.className = "row-action-menu";
-      menu.innerHTML = options.map((option) => `<button type="button">${option}</button>`).join("");
+      menu.innerHTML = options.map(([action, label]) => `<button type="button" data-action="${action}">${t(label)}</button>`).join("");
       button.parentElement.querySelector(".row-action-menu")?.remove();
       button.parentElement.appendChild(menu);
       menu.querySelectorAll("button").forEach((optionButton) => optionButton.addEventListener("click", async () => {
-        const action = optionButton.textContent;
+        const action = optionButton.dataset.action;
         try {
-          if (action === "Edit") {
+          if (action === "edit") {
             openListingEdit(listing);
             return;
           }
-          if (action === "Delete") {
-            openConfirm(`Delete "${listing.title}"?`, async () => {
+          if (action === "delete") {
+            openConfirm(`${t("Delete")} "${listing.title}"?`, async () => {
               await apiRequest(`listings&id=${listing.id}`, { method: "DELETE" });
               await loadDashboard();
-              showToast("Listing deleted.");
+              showToast(t("Listing deleted."));
             });
             return;
           } else {
-            const status = action === "Mark as sold" ? "Sold" : action === "Put on hold" ? "Pending" : "Available";
+            const status = action === "sold" ? "Sold" : action === "hold" ? "Pending" : "Available";
             await apiRequest(`listings&id=${listing.id}`, { method: "PATCH", body: { status } });
           }
           await loadDashboard();
-          if (action !== "Delete") showToast("Listing status updated.");
+          if (action !== "delete") showToast(t("Listing status updated."));
         } catch (error) {
           console.error("Unable to update listing.", error);
           showToast(error.message);
@@ -432,8 +436,8 @@ function openCategoryModal(category = null) {
   const form = document.getElementById("category-form");
   form.elements.category_id.value = category ? String(category.id) : "";
   form.elements.name.value = category ? category.name : "";
-  document.getElementById("category-modal-title").textContent = category ? "Edit category" : "Create category";
-  document.querySelector("#category-form button[type='submit']").textContent = category ? "Save changes" : "Add category";
+  document.getElementById("category-modal-title").textContent = t(category ? "Edit category" : "Create category");
+  document.querySelector("#category-form button[type='submit']").textContent = t(category ? "Save changes" : "Add category");
   modal.classList.remove("hidden");
   form.elements.name.focus();
 }
@@ -483,16 +487,16 @@ document.getElementById("order-form").addEventListener("submit", async (event) =
   const buyerEmail = String(formData.get("buyerEmail") || "").trim();
   const orderId = String(formData.get("orderId") || "");
   if (!Number.isInteger(listingId) || listingId < 1 || !buyerName || buyerName.length > 100 || (!orderId && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail) || buyerEmail.length > 120))) {
-    showToast("Select an available listing and enter a valid buyer name and email.");
+    showToast(t("Select an available listing and enter a valid buyer name and email."));
     return;
   }
   try {
     if (orderId) {
       await apiRequest(`orders&id=${orderId}`, { method: "PATCH", body: { listingId, buyerName, status: String(formData.get("orderStatus") || "") } });
-      showToast("Order updated.");
+      showToast(t("Order updated."));
     } else {
       await apiRequest("orders", { method: "POST", body: { listingId, buyerName, buyerEmail } });
-      showToast("Order created.");
+      showToast(t("Order created."));
     }
     document.getElementById("order-modal").classList.add("hidden");
     await loadDashboard();
@@ -542,11 +546,11 @@ document.getElementById("category-form").addEventListener("submit", async (event
   const categoryId = String(formData.get("category_id") || "");
   const name = String(formData.get("name") || "").trim();
   if (!name || name.length > 60 || /[<>]/.test(name)) {
-    showToast("Category name must contain 1 to 60 valid characters.");
+    showToast(t("Category name must contain 1 to 60 valid characters."));
     return;
   }
-  if (!categoryId && categories.some((category) => category.name.toLocaleLowerCase("en") === name.toLocaleLowerCase("en"))) {
-    showToast("This category already exists.");
+  if (!categoryId && categories.some((category) => category.name.toLocaleLowerCase(locale) === name.toLocaleLowerCase(locale))) {
+    showToast(t("This category already exists."));
     return;
   }
   try {
@@ -556,7 +560,7 @@ document.getElementById("category-form").addEventListener("submit", async (event
     });
     document.getElementById("category-modal").classList.add("hidden");
     await loadDashboard();
-    showToast(categoryId ? "Category updated." : "Category added to the catalog.");
+    showToast(t(categoryId ? "Category updated." : "Category added to the catalog."));
   } catch (error) {
     showToast(error.message);
   }
@@ -578,7 +582,7 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
     status: "Available"
   };
   if (!listing.title || listing.title.length > 120 || /[<>]/.test(listing.title) || !listing.category || !listing.seller || listing.seller.length > 100 || /[<>]/.test(listing.seller) || !Number.isFinite(listing.price) || listing.price <= 0 || listing.price > 999999.99) {
-    showToast("Check the listing details: title, seller and valid price are required.");
+    showToast(t("Check the listing details: title, seller and valid price are required."));
     return;
   }
   try {
@@ -588,14 +592,14 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
       closeListingModal();
       await loadDashboard();
       changeView("listings");
-      showToast("Listing updated.");
+      showToast(t("Listing updated."));
       return;
     }
     await apiRequest("listings", { method: "POST", body: listing });
     closeListingModal();
     await loadDashboard();
     changeView("listings");
-    showToast("Your listing has been published.");
+    showToast(t("Your listing has been published."));
   } catch (error) {
     console.error("Unable to publish listing.", error);
     showToast(error.message);
@@ -660,7 +664,7 @@ document.getElementById("all-orders").addEventListener("click", async (event) =>
       try {
         await apiRequest(`orders&id=${order.id}`, { method: "PATCH", body: { status: "Cancelled" } });
         await loadDashboard();
-        showToast("Order cancelled.");
+        showToast(t("Order cancelled."));
       } catch (error) {
         showToast(error.message);
       }
@@ -676,7 +680,7 @@ document.getElementById("all-orders").addEventListener("click", async (event) =>
     try {
       await apiRequest(`orders&id=${order.id}`, { method: "DELETE" });
       await loadDashboard();
-      showToast("Order deleted.");
+      showToast(t("Order deleted."));
     } catch (error) {
       showToast(error.message);
     }
@@ -692,7 +696,7 @@ document.getElementById("all-orders").addEventListener("click", async (event) =>
     try {
       await apiRequest(`orders&id=${order.id}`, { method: "PATCH", body: { status } });
       await loadDashboard();
-      showToast(`Order ${order.reference} updated: ${status.toLowerCase()}.`);
+      showToast(`${t("Order")} ${order.reference} ${t("updated")}: ${t(status)}.`);
     } catch (error) {
       showToast(error.message);
     }
@@ -709,7 +713,7 @@ document.getElementById("all-orders").addEventListener("click", async (event) =>
     try {
       await apiRequest(`orders&id=${order.id}`, { method: "PATCH", body: { status } });
       await loadDashboard();
-      showToast(`Order ${order.reference} updated: ${status.toLowerCase()}.`);
+      showToast(`${t("Order")} ${order.reference} ${t("updated")}: ${t(status)}.`);
     } catch (error) {
       console.error("Unable to update order.", error);
       showToast(error.message);
@@ -720,7 +724,7 @@ document.getElementById("all-orders").addEventListener("click", async (event) =>
     try {
       await apiRequest(`orders&id=${order.id}`, { method: "DELETE" });
       await loadDashboard();
-      showToast("Order deleted.");
+      showToast(t("Order deleted."));
     } catch (error) {
       showToast(error.message);
     }
@@ -735,7 +739,7 @@ document.getElementById("global-search")?.addEventListener("input", (event) => {
 document.getElementById("mobile-menu")?.addEventListener("click", () => document.getElementById("sidebar")?.classList.toggle("open"));
 document.getElementById("add-category-button")?.addEventListener("click", addCategory);
 document.getElementById("export-orders")?.addEventListener("click", () => {
-  const rows = [["Order", "Item", "Buyer", "Date", "Amount", "Status"], ...orders.map((order) => [order.id, order.item, order.buyer, order.date, order.amount, order.status])];
+  const rows = [["Order", "Item", "Buyer", "Date", "Amount", "Status"].map(t), ...orders.map((order) => [order.id, order.item, order.buyer, order.date, order.amount, t(order.status)])];
   const csv = rows.map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
@@ -748,6 +752,6 @@ document.getElementById("export-orders")?.addEventListener("click", () => {
 const today = new Date();
 const currentDateElement = document.getElementById("current-date");
 if (currentDateElement) {
-  currentDateElement.textContent = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(today).toLocaleUpperCase("en");
+  currentDateElement.textContent = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(today).toLocaleUpperCase(locale);
 }
 loadDashboard();

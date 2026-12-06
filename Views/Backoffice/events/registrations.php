@@ -4,16 +4,16 @@ ob_start();
 ?>
 <div class="hb-card">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-        <h1 class="h4 mb-0">Participants for <?= $escape($event->getTitle()) ?></h1>
-        <a class="btn btn-hb-dark" href="index.php?action=admin_events">Back to events</a>
+        <h1 class="h4 mb-0"><?= tr('Participants for') ?> <?= $escape($event->getTitle()) ?></h1>
+        <a class="btn btn-hb-dark" href="index.php?action=admin_events"><?= tr('Back to events') ?></a>
     </div>
     <?php if ($participants === []): ?>
-        <p class="mb-0">This event has no registrations.</p>
+        <p class="mb-0"><?= tr('This event has no registrations.') ?></p>
     <?php else: ?>
         <div class="table-responsive">
             <table class="table table-dark align-middle">
                 <thead>
-                    <tr><th scope="col">Participant</th><th scope="col">User ID</th><th scope="col">Registered at</th></tr>
+                    <tr><th scope="col"><?= tr('Participant') ?></th><th scope="col"><?= tr('User ID') ?></th><th scope="col"><?= tr('Registered at') ?></th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($participants as $entry): ?>

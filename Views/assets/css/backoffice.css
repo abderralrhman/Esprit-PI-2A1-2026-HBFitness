@@ -108,7 +108,7 @@
 }
 
 .bo-nav-group > .bo-nav-label .bo-nav-chevron {
-    margin-left: auto;
+    margin-inline-start: auto;
     color: var(--hb-coral);
     font-size: 0.65rem;
     transition: transform 0.2s ease;
@@ -201,7 +201,7 @@
 }
 
 .bo-nav-group > .bo-nav-link {
-    margin-left: 0.4rem;
+    margin-inline-start: 0.4rem;
     padding-left: 1rem;
 }
 
@@ -227,6 +227,12 @@
     padding: 0.85rem 1rem 1rem;
     border-top: 1px solid rgba(232, 64, 94, 0.2);
     background: rgba(5, 5, 7, 0.88);
+}
+
+.bo-language-switch {
+    display: flex;
+    width: fit-content;
+    margin: 0 auto 0.65rem;
 }
 
 .bo-sidebar-profile {
@@ -330,6 +336,34 @@
     color: var(--hb-silver);
 }
 
+html[dir="rtl"] .bo-wrapper {
+    flex-direction: row-reverse;
+}
+
+html[dir="rtl"] .bo-sidebar {
+    border-right: 0;
+    border-left: 1px solid rgba(145, 3, 41, 0.4);
+}
+
+html[dir="rtl"] .bo-nav-link {
+    border-left: 0;
+    border-right: 3px solid transparent;
+}
+
+html[dir="rtl"] .bo-nav-link.active {
+    border-right-color: #FFFFFF;
+}
+
+html[dir="rtl"] .bo-nav-group > .bo-nav-link {
+    padding-left: 0.85rem;
+    padding-right: 1rem;
+}
+
+html[dir="rtl"] .bo-nav-group > .bo-nav-label .bo-nav-chevron {
+    margin-left: 0;
+    margin-right: auto;
+}
+
 @media (max-width: 991.98px) {
     .bo-sidebar {
         position: fixed;
@@ -338,6 +372,16 @@
         transform: translateX(-100%);
     }
     .bo-sidebar.open {
+        transform: translateX(0);
+    }
+
+    html[dir="rtl"] .bo-sidebar {
+        right: 0;
+        left: auto;
+        transform: translateX(100%);
+    }
+
+    html[dir="rtl"] .bo-sidebar.open {
         transform: translateX(0);
     }
 }

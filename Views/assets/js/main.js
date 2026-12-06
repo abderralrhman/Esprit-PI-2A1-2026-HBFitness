@@ -71,7 +71,8 @@ function initParticleCanvas() {
 function initTypedHeroWord() {
     const el = document.getElementById('typedWord');
     if (!el) return;
-    const words = ['STRONGER', 'FASTER', 'FITTER', 'HEALTHIER', 'UNSTOPPABLE'];
+    const words = ['STRONGER', 'FASTER', 'FITTER', 'HEALTHIER', 'UNSTOPPABLE']
+        .map((word) => window.HBFitnessI18n?.[word] || word);
     let w = 0;
     let c = words[0].length;
     let deleting = true;

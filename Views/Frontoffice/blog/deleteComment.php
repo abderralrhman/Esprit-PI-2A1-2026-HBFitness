@@ -16,20 +16,20 @@ ob_start();
                     <i class="fa-solid fa-trash-can"></i>
                 </div>
                 <div>
-                    <h1 class="h4 mb-0">Confirm Comment Deletion</h1>
-                    <span class="small text-muted-hb">Comment #<?= $comment->getId() ?></span>
+                    <h1 class="h4 mb-0"><?= tr('Confirm Comment Deletion') ?></h1>
+                    <span class="small text-muted-hb"><?= tr('Comment #') ?><?= $comment->getId() ?></span>
                 </div>
             </div>
 
             <?php if (!empty($errors)): ?>
                 <div class="hb-alert hb-alert-error mb-3" role="alert">
                     <i class="fa-solid fa-triangle-exclamation mt-1"></i>
-                    <span><?= htmlspecialchars((string)$errors[0], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars(tr((string)$errors[0]), ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
 
             <p class="text-silver mb-3">
-                Are you sure you want to permanently delete this comment on
+                <?= tr('Are you sure you want to permanently delete this comment on') ?>
                 <strong class="text-white"><?= htmlspecialchars($comment->getArticleTitle(), ENT_QUOTES, 'UTF-8') ?></strong>?
             </p>
 
@@ -46,9 +46,9 @@ ob_start();
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-danger">
-                        <i class="fa-solid fa-trash me-1"></i>Yes, Delete Comment
+                        <i class="fa-solid fa-trash me-1"></i><?= tr('Yes, Delete Comment') ?>
                     </button>
-                    <a href="index.php?action=<?= htmlspecialchars($backRoute, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline">Cancel</a>
+                    <a href="index.php?action=<?= htmlspecialchars($backRoute, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>

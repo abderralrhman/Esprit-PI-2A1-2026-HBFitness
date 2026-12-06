@@ -8,9 +8,9 @@ ob_start();
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h2 class="h4 mb-1">All Community Comments</h2>
+        <h2 class="h4 mb-1"><?= tr('All Community Comments') ?></h2>
         <p class="small text-silver mb-0">
-            Showing <?= count($comments) ?> comment<?= count($comments) === 1 ? '' : 's' ?> (Comment JOIN Article JOIN User).
+            <?= tr('Showing') ?> <?= count($comments) ?> <?= tr('comment') ?><?= count($comments) === 1 ? '' : 's' ?> (<?= tr('Comment JOIN Article JOIN User') ?>).
         </p>
     </div>
 </div>
@@ -24,13 +24,13 @@ ob_start();
                 type="text"
                 name="search"
                 class="form-control hb-input"
-                placeholder="Search comment text, author, or article..."
+                placeholder="<?= htmlspecialchars(tr('Search comment text, author, or article...'), ENT_QUOTES, 'UTF-8') ?>"
                 value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
             >
         </div>
         <div class="col-md-4">
             <select name="article_id" class="form-select hb-select">
-                <option value="">All Articles</option>
+                <option value=""><?= tr('All Articles') ?></option>
                 <?php foreach ($allArticles as $art): ?>
                     <option value="<?= $art->getId() ?>" <?= $filterArticle === $art->getId() ? 'selected' : '' ?>>
                         #<?= $art->getId() ?> — <?= htmlspecialchars(mb_strimwidth($art->getTitle(), 0, 48, '...'), ENT_QUOTES, 'UTF-8') ?>
@@ -40,10 +40,10 @@ ob_start();
         </div>
         <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-hb-primary flex-grow-1">
-                <i class="fa-solid fa-filter me-1"></i>Apply
+                <i class="fa-solid fa-filter me-1"></i><?= tr('Apply') ?>
             </button>
             <?php if ($search !== '' || $filterArticle !== null): ?>
-                <a href="index.php?action=admin_comments" class="btn btn-hb-outline" title="Clear filters">
+                <a href="index.php?action=admin_comments" class="btn btn-hb-outline" title="<?= htmlspecialchars(tr('Clear filters'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-xmark"></i>
                 </a>
             <?php endif; ?>
@@ -55,8 +55,8 @@ ob_start();
     <?php if (empty($comments)): ?>
         <div class="hb-empty-state">
             <i class="fa-regular fa-comments"></i>
-            <h5>No Comments Match Your Filter</h5>
-            <p class="mb-0">Try resetting the search or article filter.</p>
+            <h5><?= tr('No Comments Match Your Filter') ?></h5>
+            <p class="mb-0"><?= tr('Try resetting the search or article filter.') ?></p>
         </div>
     <?php else: ?>
         <div class="table-responsive">
@@ -64,11 +64,11 @@ ob_start();
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Comment</th>
-                        <th>Author</th>
-                        <th>Related Article</th>
-                        <th>Created</th>
-                        <th class="text-end">Actions</th>
+                        <th><?= tr('Comment') ?></th>
+                        <th><?= tr('Author') ?></th>
+                        <th><?= tr('Related Article') ?></th>
+                        <th><?= tr('Created') ?></th>
+                        <th class="text-end"><?= tr('Actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -93,10 +93,10 @@ ob_start();
                             </td>
                             <td class="text-end">
                                 <div class="d-inline-flex gap-1">
-                                    <a href="index.php?action=update_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-outline btn-sm" title="Edit Comment">
+                                    <a href="index.php?action=update_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-pen"></i>
                                     </a>
-                                    <a href="index.php?action=delete_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-danger btn-sm" title="Delete Comment">
+                                    <a href="index.php?action=delete_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-trash"></i>
                                     </a>
                                 </div>

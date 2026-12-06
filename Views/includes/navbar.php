@@ -27,7 +27,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
             <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="fo-brand-img">
             <div>
                 <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
-                <small class="d-block eyebrow" style="font-size:0.62rem;">Train smart. Reuse more.</small>
+                <small class="d-block eyebrow" style="font-size:0.62rem;"><?= tr('Train smart. Reuse more.') ?></small>
             </div>
         </a>
 
@@ -40,50 +40,50 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                 <?php if (!$isAuthenticated): ?>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('home') ?>" href="index.php?action=home">
-                            <i class="fa-solid fa-house me-1"></i> Home
+                            <i class="fa-solid fa-house me-1"></i> <?= tr('Home') ?>
                         </a>
                     </li>
                 <?php endif; ?>
                 <li class="nav-item">
                     <a class="nav-link <?= $isActive('store') ?>" href="index.php?action=store">
-                        <i class="fa-solid fa-shop me-1"></i> Marketplace
+                        <i class="fa-solid fa-shop me-1"></i> <?= tr('Marketplace') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=blog">
-                        <i class="fa-solid fa-newspaper me-1"></i> Blog
+                        <i class="fa-solid fa-newspaper me-1"></i> <?= tr('Blog') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $isActive('workouts') ?>" href="index.php?action=workouts">
-                        <i class="fa-solid fa-dumbbell me-1"></i> Workouts
+                        <i class="fa-solid fa-dumbbell me-1"></i> <?= tr('Workout Programs') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $isActive('recipes') ?>" href="index.php?action=recipes">
-                        <i class="fa-solid fa-utensils me-1"></i> Recipes
+                        <i class="fa-solid fa-utensils me-1"></i> <?= tr('Nutrition & Recipes') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= $isActive('sessions') ?>" href="index.php?action=sessions">
-                        <i class="fa-solid fa-person-running me-1"></i> Sessions
+                        <i class="fa-solid fa-person-running me-1"></i> <?= tr('Coaching Sessions') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= in_array($currentPage, ['events', 'event'], true) ? 'active' : '' ?>"
                        href="index.php?action=events">
-                        <i class="fa-solid fa-calendar-days me-1"></i> Events
+                        <i class="fa-solid fa-calendar-days me-1"></i> <?= tr('Events') ?>
                     </a>
                 </li>
                 <?php if ($navUserRole === 'coach'): ?>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions">
-                            <i class="fa-solid fa-calendar-check me-1"></i> Manage Sessions
+                            <i class="fa-solid fa-calendar-check me-1"></i> <?= tr('Manage Sessions') ?>
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes">
-                            <i class="fa-solid fa-carrot me-1"></i> Manage Recipes
+                            <i class="fa-solid fa-carrot me-1"></i> <?= tr('Manage Recipes') ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -91,7 +91,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                 <?php if ($isAuthenticated && $navUserRole !== 'admin'): ?>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('profile') ?>" href="index.php?action=profile">
-                            <i class="fa-solid fa-id-card me-1"></i> Profile
+                            <i class="fa-solid fa-id-card me-1"></i> <?= tr('Profile') ?>
                         </a>
                     </li>
                 <?php endif; ?>
@@ -102,21 +102,29 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                     <span class="hb-badge hb-badge-<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-user-check"></i>
                         <?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?>
-                        (<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>)
+                        (<?= htmlspecialchars(tr(ucfirst($navUserRole)), ENT_QUOTES, 'UTF-8') ?>)
                     </span>
                 <?php endif; ?>
                 <?php if ($isAuthenticated): ?>
                     <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-right-from-bracket me-1"></i> Logout
+                        <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Logout') ?>
                     </a>
                 <?php else: ?>
                     <a href="index.php?action=login" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-right-to-bracket me-1"></i> Login
+                        <i class="fa-solid fa-right-to-bracket me-1"></i> <?= tr('Login') ?>
                     </a>
                     <a href="index.php?action=register" class="btn btn-hb-primary btn-sm">
-                        <i class="fa-solid fa-user-plus me-1"></i> Register
+                        <i class="fa-solid fa-user-plus me-1"></i> <?= tr('Register') ?>
                     </a>
                 <?php endif; ?>
+                <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>">
+                    <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
+                       lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>"
+                       <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
+                    <a href="<?= htmlspecialchars(language_switch_url('ar'), ENT_QUOTES, 'UTF-8') ?>"
+                       lang="ar" hreflang="ar" class="<?= current_language() === 'ar' ? 'active' : '' ?>"
+                       <?= current_language() === 'ar' ? 'aria-current="page"' : '' ?>><?= tr('Arabic') ?></a>
+                </div>
             </div>
         </div>
     </div>

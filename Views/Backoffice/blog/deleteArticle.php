@@ -17,35 +17,34 @@ ob_start();
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <div>
-                    <h1 class="h4 mb-0">Confirm Article Deletion</h1>
-                    <span class="small text-muted-hb">Article #<?= $article->getId() ?></span>
+                    <h1 class="h4 mb-0"><?= tr('Confirm Article Deletion') ?></h1>
+                    <span class="small text-muted-hb"><?= tr('Article #') ?><?= $article->getId() ?></span>
                 </div>
             </div>
 
             <?php if (!empty($errors)): ?>
                 <div class="hb-alert hb-alert-error mb-3" role="alert">
                     <i class="fa-solid fa-circle-exclamation mt-1"></i>
-                    <span><?= htmlspecialchars((string)$errors[0], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= htmlspecialchars(tr((string)$errors[0]), ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
             <?php endif; ?>
 
             <p class="text-silver mb-3">
-                You are about to permanently delete the following article:
+                <?= tr('You are about to permanently delete the following article:') ?>
             </p>
 
             <div class="p-3 rounded-3 mb-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
                 <h5 class="mb-1"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></h5>
                 <div class="small text-muted-hb">
-                    Author: <?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
-                    · <?= $article->getCommentsCount() ?> attached comment<?= $article->getCommentsCount() === 1 ? '' : 's' ?>
+                    <?= tr('Author:') ?> <?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+                    · <?= $article->getCommentsCount() ?> <?= tr('attached comment') ?><?= $article->getCommentsCount() === 1 ? '' : 's' ?>
                 </div>
             </div>
 
             <div class="hb-alert hb-alert-info mb-4">
                 <i class="fa-solid fa-circle-info mt-1"></i>
                 <span class="small">
-                    Deleting this article will also remove its associated comments via foreign-key cascade.
-                    User accounts are never affected or deleted.
+                    <?= tr('Deleting this article will also remove its associated comments via foreign-key cascade. User accounts are never affected or deleted.') ?>
                 </span>
             </div>
 
@@ -55,9 +54,9 @@ ob_start();
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-danger">
-                        <i class="fa-solid fa-trash me-1"></i>Yes, Delete Article
+                        <i class="fa-solid fa-trash me-1"></i><?= tr('Yes, Delete Article') ?>
                     </button>
-                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline">Cancel</a>
+                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>

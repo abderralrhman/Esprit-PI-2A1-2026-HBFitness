@@ -16,7 +16,7 @@ ob_start();
 <div class="hb-card mx-auto" style="max-width: 48rem">
     <h1 class="h4 mb-4"><?= $escape($pageHeading) ?></h1>
     <?php if (isset($errors['_form'])): ?>
-        <p class="hb-alert hb-alert-error" role="alert"><?= $escape($errors['_form']) ?></p>
+        <p class="hb-alert hb-alert-error" role="alert"><?= $escape(tr($errors['_form'])) ?></p>
     <?php endif; ?>
 
     <form method="post" action="index.php?action=<?= $escape($formAction) ?>" data-module4-validate>
@@ -33,7 +33,7 @@ ob_start();
                     <select class="form-select hb-input<?= $error !== '' ? ' is-invalid' : '' ?>"
                             id="event-<?= $field ?>" name="<?= $field ?>" aria-describedby="event-<?= $field ?>-error"
                             <?= $error !== '' ? 'aria-invalid="true"' : '' ?>>
-                        <option value="">No sponsor</option>
+                        <option value=""><?= tr('No sponsor') ?></option>
                         <?php foreach ($sponsors as $option): ?>
                             <option value="<?= $option['id'] ?>" <?= (string) $option['id'] === $values[$field] ? 'selected' : '' ?>>
                                 <?= $escape($option['name']) ?>
@@ -49,12 +49,12 @@ ob_start();
                            <?php if ($type === 'datetime-local'): ?>step="1" min="1000-01-01T00:00" max="9999-12-31T23:59:59"<?php endif; ?>
                            <?php if ($type === 'number'): ?>step="1" min="0" max="4294967295"<?php endif; ?>>
                 <?php endif; ?>
-                <div class="invalid-feedback" id="event-<?= $field ?>-error"><?= $escape($error) ?></div>
+                <div class="invalid-feedback" id="event-<?= $field ?>-error"><?= $escape(tr($error)) ?></div>
             </div>
         <?php endforeach; ?>
         <div class="d-flex gap-2">
-            <button class="btn btn-hb-primary" type="submit">Save event</button>
-            <a class="btn btn-hb-dark" href="index.php?action=admin_events">Cancel</a>
+            <button class="btn btn-hb-primary" type="submit"><?= tr('Save event') ?></button>
+            <a class="btn btn-hb-dark" href="index.php?action=admin_events"><?= tr('Cancel') ?></a>
         </div>
     </form>
 </div>
