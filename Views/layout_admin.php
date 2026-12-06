@@ -33,6 +33,7 @@ $isAdminLayout = true;
         </div>
     </div>
 
+    <?php require __DIR__ . '/includes/passkey-setup-prompt.php'; ?>
     <?php require __DIR__ . '/includes/scripts.php'; ?>
 </body>
 </html>

@@ -265,17 +265,52 @@ class AuthController
     }
 
     // =========================================================================
-    // LOGIN (ONLY Email + Password + CSRF, brute-force protection, status check)
+    // LOGIN (Email + Password, CSRF, brute-force protection, status check)
     // =========================================================================
+    public function getLoginLockRemaining(): int
+    {
+        return max(0, (int)($_SESSION['login_lock_until'] ?? 0) - time());
+    }
+
+    public function recordLoginFailure(): bool
+    {
+        $attempts = (int)($_SESSION['login_attempts'] ?? 0) + 1;
+        if ($attempts >= self::MAX_LOGIN_ATTEMPTS) {
+            $_SESSION['login_lock_until'] = time() + self::LOCKOUT_SECONDS;
+            $_SESSION['login_attempts'] = 0;
+            return true;
+        }
+
+        $_SESSION['login_attempts'] = $attempts;
+        return false;
+    }
+
+    public function establishUserSession(User $user): void
+    {
+        session_regenerate_id(true);
+        $_SESSION['user_id']       = $user->getId();
+        $_SESSION['full_name']     = $user->getFullName();
+        $_SESSION['role']          = $user->getRoleName();
+        $_SESSION['status']        = $user->getStatusName();
+        $_SESSION['last_activity'] = time();
+        $_SESSION['login_time']    = date('Y-m-d H:i:s');
+        unset(
+            $_SESSION['login_attempts'],
+            $_SESSION['login_lock_until'],
+            $_SESSION['show_passkey_setup_prompt'],
+            $_SESSION['passkey_onboarding_user_id'],
+            $_SESSION['passkey_onboarding_expires_at']
+        );
+    }
+
     public function login(array $post): array
     {
         if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
             return ['Invalid security token. Please try again.'];
         }
 
-        $lockUntil = (int)($_SESSION['login_lock_until'] ?? 0);
-        if (time() < $lockUntil) {
-            $remaining = $lockUntil - time();
+        $remaining = $this->getLoginLockRemaining();
+        if ($remaining > 0) {
             return ["Too many failed login attempts. Please wait {$remaining} second(s) and try again."];
         }
 
@@ -289,14 +324,10 @@ class AuthController
         $user = $this->findByEmail($email);
 
         if (!$user || !password_verify($password, $user->getPasswordHash())) {
-            $attempts = (int)($_SESSION['login_attempts'] ?? 0) + 1;
-            $_SESSION['login_attempts'] = $attempts;
-            if ($attempts >= self::MAX_LOGIN_ATTEMPTS) {
-                $_SESSION['login_lock_until'] = time() + self::LOCKOUT_SECONDS;
-                $_SESSION['login_attempts']   = 0;
+            if ($this->recordLoginFailure()) {
                 return ['Too many failed login attempts. Login locked for ' . self::LOCKOUT_SECONDS . ' seconds.'];
             }
-            $left = self::MAX_LOGIN_ATTEMPTS - $attempts;
+            $left = self::MAX_LOGIN_ATTEMPTS - (int)($_SESSION['login_attempts'] ?? 0);
             return ["Incorrect email or password. ({$left} attempt(s) remaining)"];
         }
 
@@ -304,16 +335,7 @@ class AuthController
             return ['This account is currently suspended. Please contact an administrator.'];
         }
 
-        // Prevent session fixation
-        session_regenerate_id(true);
-        $_SESSION['user_id']       = $user->getId();
-        $_SESSION['full_name']     = $user->getFullName();
-        $_SESSION['role']          = $user->getRoleName();
-        $_SESSION['status']        = $user->getStatusName();
-        $_SESSION['last_activity'] = time();
-        $_SESSION['login_time']    = date('Y-m-d H:i:s');
-        unset($_SESSION['login_attempts'], $_SESSION['login_lock_until']);
-
+        $this->establishUserSession($user);
         return [];
     }
 
