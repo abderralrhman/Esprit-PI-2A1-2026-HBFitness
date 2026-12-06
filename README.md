@@ -52,17 +52,18 @@ Blog-Model/
 │   ├── UserStatus.php
 │   └── Blog/
 │       ├── Article.php
-│       └── Comment.php
+│       ├── Category.php
+│       ├── Comment.php
+│       └── Tag.php
 ├── Views/
 │   ├── Frontoffice/            # login, register, profile, blog/*
 │   ├── Backoffice/             # dashboard, users, roles, blog/*
 │   ├── includes/               # head, navbar, sidebar, header, footer, scripts
-│   ├── assets/                 # css/, js/, images/
+│   ├── assets/                 # css/, js/, images/, uploads/
 │   ├── layout.php              # Frontoffice master layout
 │   └── layout_admin.php        # Backoffice master layout
 ├── index.php                   # Unified Front Controller & Router
-├── hbfitess.sql                # User Management schema (hbfitess_db)
-└── blog.sql                    # Non-destructive Blog schema (articles & comments)
+└── hbfitess.sql                # Unified 15-table database schema (hbfitess_db)
 ```
 
 ---
@@ -75,9 +76,8 @@ Blog-Model/
    ```
 2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
 3. Open phpMyAdmin at `http://localhost/phpmyadmin/` and import:
-   * `hbfitess.sql` — creates `hbfitess_db` (`roles`, `user_statuses`, `users`).
-   * `blog.sql` — creates `articles` and `comments` inside `hbfitess_db`.
-   *(Both files are also auto-bootstrapped on first launch if `hbfitess_db` does not exist yet.)*
+   * `hbfitess.sql` — creates `hbfitess_db` with all 15 User Management and Blog tables plus required reference data.
+   *(Also auto-bootstrapped via `config/database.php` + `config/SchemaInitializer.php` on first launch, including non-destructive upgrade for older 5-table databases.)*
 4. Open the application in your browser:
    * **Landing Page (Blog Home):** `http://localhost/Blog-Model/`
    * **All Articles:** `http://localhost/Blog-Model/index.php?action=articles`
