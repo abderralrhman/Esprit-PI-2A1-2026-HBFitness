@@ -87,6 +87,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                         </a>
                     </li>
                 <?php endif; ?>
+
                 
                 <?php if ($isAuthenticated && $navUserRole !== 'admin'): ?>
                     <li class="nav-item">
