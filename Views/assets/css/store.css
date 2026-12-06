@@ -1,0 +1,712 @@
+.store-page {
+    color: #FFFFFF;
+}
+
+.store-hero {
+    position: relative;
+    min-height: 390px;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: center;
+    overflow: hidden;
+    padding: 3.5rem max(calc((100vw - 1200px) / 2), 5.2vw);
+    background: radial-gradient(circle at 78% 50%, rgba(145, 3, 41, 0.42), #0E0E11 55%);
+    color: #FFFFFF;
+}
+
+.hero-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 550px;
+}
+
+.hero-kicker,
+.section-kicker {
+    color: var(--hb-coral);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+}
+
+.hero-copy h1 {
+    margin: 1rem 0 0.85rem;
+    color: #FFFFFF;
+    font: 700 clamp(2.2rem, 4vw, 3.4rem)/1.12 'Oswald', 'Arial Narrow', sans-serif;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.hero-copy h1 span {
+    color: var(--hb-coral);
+}
+
+.hero-copy p {
+    max-width: 410px;
+    margin: 0 0 1.4rem;
+    color: var(--hb-silver);
+    font-size: 0.98rem;
+    line-height: 1.7;
+}
+
+.store-button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    padding: 0.65rem 1.2rem;
+    border: 0;
+    border-radius: 10px;
+    background: var(--hb-gradient);
+    color: #FFFFFF;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.store-button:hover {
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(232, 64, 94, 0.35);
+}
+
+.hero-art {
+    position: relative;
+    height: 310px;
+    display: grid;
+    place-items: center;
+}
+
+.hero-orbit {
+    position: absolute;
+    width: 276px;
+    height: 276px;
+    border: 1px solid rgba(232, 64, 94, 0.3);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(145, 3, 41, 0.22) 0 43%, transparent 44%);
+}
+
+.hero-equipment {
+    position: relative;
+    z-index: 1;
+    font-size: 120px;
+    filter: drop-shadow(0 15px 18px rgba(145, 3, 41, 0.3));
+    transform: rotate(-8deg);
+}
+
+.hero-ball {
+    position: absolute;
+    z-index: 2;
+    top: 43px;
+    right: 12%;
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--hb-border);
+    border-radius: 50%;
+    background: var(--hb-charcoal);
+    box-shadow: var(--hb-shadow);
+    font-size: 27px;
+}
+
+.hero-spark {
+    position: absolute;
+    z-index: 2;
+    bottom: 40px;
+    left: 15%;
+    color: var(--hb-coral);
+    font-size: 33px;
+}
+
+.hero-caption {
+    position: absolute;
+    right: 4%;
+    bottom: 45px;
+    color: var(--hb-silver);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.6;
+}
+
+.store-content {
+    max-width: 1250px;
+    margin: 0 auto;
+    padding: 3.6rem 1.5rem 4.5rem;
+}
+
+.section-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.1rem;
+    margin-bottom: 1.45rem;
+}
+
+.section-heading h2 {
+    margin: 0.45rem 0 0.3rem;
+    font: 600 clamp(1.35rem, 2.5vw, 1.8rem)/1.25 'Oswald', 'Arial Narrow', sans-serif;
+    letter-spacing: 0.02em;
+}
+
+.section-heading p {
+    margin: 0;
+    color: var(--hb-silver);
+    font-size: 0.9rem;
+}
+
+.product-count {
+    flex: 0 0 auto;
+    padding: 0.45rem 0.75rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 20px;
+    color: var(--hb-silver);
+    font-size: 0.8rem;
+}
+
+.section-heading-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.store-management-link {
+    color: var(--hb-coral);
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.store-management-link:hover {
+    color: #FFFFFF;
+}
+
+.catalogue-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0 1.4rem;
+}
+
+.category-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.category-pills a {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 20px;
+    color: var(--hb-silver);
+    font-size: 0.82rem;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.category-pills a:hover,
+.category-pills a.selected {
+    border-color: var(--hb-coral);
+    background: rgba(232, 64, 94, 0.14);
+    color: #FFFFFF;
+}
+
+.store-search {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 0 290px;
+    padding: 0.3rem 0.4rem 0.3rem 0.75rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 10px;
+    background: var(--hb-surface);
+}
+
+.store-search label {
+    color: var(--hb-coral);
+    font-size: 1.2rem;
+}
+
+.store-search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #FFFFFF;
+    font: 0.85rem 'DM Sans', sans-serif;
+}
+
+.store-search input::placeholder {
+    color: #85858d;
+}
+
+.store-search input:focus-visible {
+    outline: 2px solid var(--hb-coral);
+    outline-offset: 3px;
+}
+
+.store-search button {
+    min-height: 32px;
+    padding: 0 0.8rem;
+    border: 0;
+    border-radius: 7px;
+    background: var(--hb-gradient);
+    color: #FFFFFF;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.product-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.product-card {
+    overflow: hidden;
+    border: 1px solid var(--hb-border);
+    border-radius: var(--hb-radius);
+    background: var(--hb-charcoal);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--hb-border-accent);
+    box-shadow: var(--hb-shadow-hover);
+}
+
+.product-art {
+    position: relative;
+    height: 190px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: radial-gradient(circle, rgba(145, 3, 41, 0.34), var(--hb-surface) 72%);
+    text-decoration: none;
+}
+
+.product-art::before {
+    position: absolute;
+    width: 132px;
+    height: 132px;
+    border: 1px solid rgba(232, 64, 94, 0.25);
+    border-radius: 50%;
+    content: "";
+}
+
+.product-art-1 { background: radial-gradient(circle, rgba(145, 3, 41, 0.3), #171418 72%); }
+.product-art-2 { background: radial-gradient(circle, rgba(62, 66, 94, 0.45), #111216 72%); }
+.product-art-3 { background: radial-gradient(circle, rgba(122, 76, 35, 0.32), #171411 72%); }
+.product-art-4 { background: radial-gradient(circle, rgba(83, 54, 105, 0.38), #141116 72%); }
+
+.product-art-icon {
+    position: relative;
+    z-index: 1;
+    font-size: 62px;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
+    transition: transform 0.2s ease;
+}
+
+.product-card:hover .product-art-icon {
+    transform: scale(1.08) rotate(-4deg);
+}
+
+.product-art-tag {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 13px;
+    background: rgba(14, 14, 17, 0.88);
+    color: var(--hb-silver);
+    font-size: 0.72rem;
+}
+
+.product-card-body {
+    padding: 1rem;
+}
+
+.product-category {
+    color: var(--hb-coral);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.product-card h3 {
+    min-height: 3rem;
+    margin: 0.45rem 0 0.8rem;
+    font: 600 1rem/1.45 'Oswald', 'Arial Narrow', sans-serif;
+}
+
+.product-card h3 a {
+    color: #FFFFFF;
+    text-decoration: none;
+}
+
+.product-card h3 a:hover,
+.product-card-bottom a:hover {
+    color: var(--hb-coral);
+}
+
+.product-card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.product-card-bottom strong {
+    font: 700 1.15rem 'Oswald', 'Arial Narrow', sans-serif;
+}
+
+.product-card-bottom a {
+    color: var(--hb-coral);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.product-seller {
+    margin-top: 0.8rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--hb-border);
+    color: var(--hb-silver);
+    font-size: 0.76rem;
+}
+
+.store-empty {
+    padding: 4rem 1rem;
+    color: var(--hb-silver);
+    text-align: center;
+}
+
+.store-empty > span {
+    color: var(--hb-coral);
+    font-size: 2rem;
+}
+
+.store-empty h3 {
+    margin: 0.6rem 0 0.35rem;
+    font: 600 1.35rem 'Oswald', 'Arial Narrow', sans-serif;
+}
+
+.store-empty p {
+    font-size: 0.9rem;
+}
+
+.store-empty a,
+.back-link {
+    color: var(--hb-coral);
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 1.3rem;
+}
+
+.back-link:hover,
+.store-empty a:hover {
+    color: #FFFFFF;
+}
+
+.product-detail {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4.5rem;
+}
+
+.detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.7rem;
+    align-items: start;
+}
+
+.detail-visual {
+    min-height: 390px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1px solid var(--hb-border);
+    border-radius: var(--hb-radius);
+    background: radial-gradient(circle, rgba(145, 3, 41, 0.38) 0 32%, var(--hb-charcoal) 75%);
+}
+
+.detail-visual span {
+    font-size: 125px;
+    filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.4));
+}
+
+.detail-copy {
+    padding-top: 0.8rem;
+}
+
+.detail-copy h1 {
+    margin: 0.55rem 0;
+    font: 700 clamp(1.7rem, 3vw, 2.2rem)/1.3 'Oswald', 'Arial Narrow', sans-serif;
+}
+
+.detail-condition {
+    color: var(--hb-silver);
+    font-size: 0.85rem;
+}
+
+.detail-description {
+    margin: 1.4rem 0;
+    color: var(--hb-silver);
+    font-size: 0.95rem;
+    line-height: 1.8;
+}
+
+.detail-price {
+    margin: 1.2rem 0;
+    font: 700 2rem 'Oswald', 'Arial Narrow', sans-serif;
+}
+
+.reservation-form {
+    max-width: 390px;
+    display: grid;
+    gap: 0.8rem;
+}
+
+.reservation-form label {
+    display: grid;
+    gap: 0.4rem;
+    color: var(--hb-silver);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.reservation-form input {
+    min-height: 44px;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 10px;
+    outline: 0;
+    background: var(--hb-surface);
+    color: #FFFFFF;
+    font: 0.9rem 'DM Sans', sans-serif;
+}
+
+.reservation-form input:focus {
+    border-color: var(--hb-coral);
+    box-shadow: 0 0 0 3px rgba(232, 64, 94, 0.18);
+}
+
+.reservation-form .store-button {
+    margin-top: 0.2rem;
+}
+
+.reservation-form small {
+    color: var(--hb-silver);
+    font-size: 0.76rem;
+    line-height: 1.5;
+}
+
+.unavailable-note {
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 10px;
+    background: var(--hb-charcoal);
+    color: var(--hb-silver);
+    font-size: 0.88rem;
+}
+
+.store-flash {
+    max-width: 1150px;
+    margin: 1rem auto 0;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--hb-border);
+    border-radius: 10px;
+    font-size: 0.88rem;
+}
+
+.store-flash-success {
+    border-color: rgba(69, 173, 112, 0.4);
+    background: rgba(69, 173, 112, 0.12);
+    color: #9ee2b6;
+}
+
+.store-flash-error {
+    border-color: rgba(232, 64, 94, 0.4);
+    background: rgba(232, 64, 94, 0.12);
+    color: #ff9aab;
+}
+
+@media (max-width: 900px) {
+    .product-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .catalogue-tools {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .store-search {
+        flex-basis: auto;
+        width: min(100%, 380px);
+    }
+}
+
+@media (min-width: 992px) and (max-width: 1399.98px) {
+    .store-layout .fo-navbar .container {
+        flex-wrap: wrap;
+    }
+
+    .store-layout .fo-navbar .navbar-toggler {
+        display: block !important;
+    }
+
+    .store-layout .fo-navbar .navbar-collapse {
+        display: none !important;
+        flex-basis: 100%;
+    }
+
+    .store-layout .fo-navbar .navbar-collapse.show {
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--hb-border);
+    }
+
+    .store-layout .fo-navbar .navbar-nav {
+        flex-direction: column !important;
+        align-items: stretch;
+    }
+}
+
+@media (max-width: 650px) {
+    .store-hero {
+        min-height: 470px;
+        grid-template-columns: 1fr;
+        padding: 2.5rem 1.4rem 0;
+    }
+
+    .hero-copy {
+        align-self: start;
+    }
+
+    .hero-copy h1 {
+        font-size: 2.2rem;
+    }
+
+    .hero-copy p {
+        max-width: 340px;
+    }
+
+    .hero-art {
+        height: 200px;
+        margin-top: -0.4rem;
+    }
+
+    .hero-orbit {
+        width: 185px;
+        height: 185px;
+    }
+
+    .hero-equipment {
+        font-size: 84px;
+    }
+
+    .hero-ball {
+        top: 7px;
+        right: 20%;
+        width: 43px;
+        height: 43px;
+        font-size: 20px;
+    }
+
+    .hero-caption {
+        right: 9%;
+        bottom: 14px;
+    }
+
+    .store-content {
+        padding: 2.7rem 1rem 3.3rem;
+    }
+
+    .section-heading h2 {
+        font-size: 1.3rem;
+    }
+
+    .section-heading-meta {
+        align-items: flex-end;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+
+    .category-pills {
+        flex-wrap: nowrap;
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 0.3rem;
+    }
+
+    .category-pills a {
+        flex: 0 0 auto;
+    }
+
+    .product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+
+    .product-art {
+        height: 145px;
+    }
+
+    .product-art-icon {
+        font-size: 48px;
+    }
+
+    .product-card-body {
+        padding: 0.8rem;
+    }
+
+    .product-card h3 {
+        font-size: 0.95rem;
+    }
+
+    .product-card-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .detail-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .detail-visual {
+        min-height: 280px;
+    }
+
+    .detail-visual span {
+        font-size: 95px;
+    }
+
+    .detail-copy h1 {
+        font-size: 1.7rem;
+    }
+
+    .store-flash {
+        margin: 0.8rem 1rem 0;
+    }
+}
