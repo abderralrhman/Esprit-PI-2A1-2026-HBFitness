@@ -6,7 +6,8 @@
  */
 $currentPage = $currentPage ?? 'admin_dashboard';
 $boActive    = static fn(string $key): string => $currentPage === $key ? 'active' : '';
-$boGroupOpen = static fn(array $pages): string => in_array($currentPage, $pages, true) ? ' open' : '';
+$boGroupOpen = static fn(array $pages, bool $default = false): string =>
+    in_array($currentPage, $pages, true) || ($default && $currentPage === 'admin_dashboard') ? ' open' : '';
 
 $sideUserName     = 'Administrator';
 $sideUserRole     = 'admin';
@@ -51,7 +52,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <i class="fa-solid fa-chart-line"></i> Dashboard
             </a>
 
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles']) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles'], true) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-users bo-nav-section-icon" aria-hidden="true"></i>
                     <span>User Management</span>
