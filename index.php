@@ -183,6 +183,14 @@ switch ($action) {
         (new WorkoutController(Database::getConnexion(), $authController))->showPlans();
         break;
 
+    case 'fitness_assistant':
+        header('Location: index.php?action=home');
+        exit;
+
+    case 'fitness_assistant_chat':
+        require_once __DIR__ . '/Controllers/FitnessAssistantController.php';
+        (new FitnessAssistantController())->handle($authController);
+
     case 'setup':
         if (!AuthController::isLocalhost() || $authController->hasAnyAdmin()) {
             AuthController::flash('Local demo setup is unavailable.', 'error');

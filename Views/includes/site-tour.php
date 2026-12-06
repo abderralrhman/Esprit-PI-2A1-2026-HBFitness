@@ -15,11 +15,13 @@ $frontOfficeSteps = [
     ['front-recipes', 'Nutrition & Recipes', 'Discover recipes and practical nutrition information.'],
     ['front-sessions', 'Coaching Sessions', 'Browse sessions and manage your coaching bookings.'],
     ['front-events', 'Events', 'Explore upcoming events and register to participate.'],
+    ['assistant-bubble', 'AI Fitness Assistant', 'Open the chat bubble for practical training, recovery, and nutrition ideas.'],
 ];
 
 if (($isAdminLayout ?? false) && $siteTourRole === 'admin') {
     $siteTourSteps = [
         ['admin-dashboard', 'Dashboard', 'Start here for an overview of your HB FITNESS administration workspace.'],
+        ['assistant-bubble', 'AI Fitness Assistant', 'Open the chat bubble for practical training, recovery, and nutrition ideas.'],
         ['admin-users', 'User Management', 'Create accounts and manage user roles and statuses.'],
         ['admin-workouts', 'Workout Programs', 'Manage workout plans and browse available programs.'],
         ['admin-recipes', 'Nutrition & Recipes', 'Manage recipes and explore the nutrition library.'],
@@ -33,6 +35,7 @@ if (($isAdminLayout ?? false) && $siteTourRole === 'admin') {
 } elseif (($isAdminLayout ?? false) && $siteTourRole === 'coach') {
     $siteTourSteps = [
         ['coach-sessions', 'Coaching Sessions', 'Open the sessions section to manage your coaching schedule.'],
+        ['assistant-bubble', 'AI Fitness Assistant', 'Open the chat bubble for practical training, recovery, and nutrition ideas.'],
         ['coach-manage-sessions', 'Manage Sessions', 'Create sessions and manage sessions assigned to you.'],
         ['coach-manage-recipes', 'Manage Recipes', 'Create and maintain recipes for your clients.'],
         ['backoffice-profile', 'Your Profile', 'Open your account profile and settings.'],

@@ -567,6 +567,15 @@ For a fresh local installation:
 
 Do not import SQL over an existing database without a backup and schema review.
 
+### AI Fitness Assistant
+
+The signed-in assistant sends chat requests from PHP to the OpenAI Responses API. Keep its key in the Apache/PHP environment, outside the repository:
+
+- `OPENAI_API_KEY` — required API key.
+- `OPENAI_MODEL` — optional model name; defaults to `gpt-4.1-mini`.
+
+Enable PHP's `curl` and `mbstring` extensions, then restart Apache after changing its environment. The chat keeps a short history in browser memory only and sends that history to OpenAI with each message. Avoid entering sensitive health or personal information. Use HTTPS in production.
+
 ### Passkey sign-in (Windows Hello)
 
 Passkey sign-in is optional; the existing email-and-password login remains available. After a password sign-in, accounts without a passkey see an enrollment prompt with **Add passkey** and **Cancel** actions. The add action starts the authenticator directly without asking for a device name or password; passkeys can also be managed from the profile. Use a browser/device with WebAuthn support and serve the site over HTTPS in production. For local XAMPP testing, open the site consistently at `http://localhost/` (not a different hostname); the app derives the local RP ID and origin for `localhost` and `127.0.0.1`.
