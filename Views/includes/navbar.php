@@ -45,44 +45,44 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                     </li>
                 <?php endif; ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('store') ?>" href="index.php?action=store">
+                    <a class="nav-link <?= $isActive('store') ?>" href="index.php?action=store" data-tour-target="front-marketplace">
                         <i class="fa-solid fa-shop me-1"></i> <?= tr('Marketplace') ?>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=blog">
+                    <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=blog" data-tour-target="front-blog">
                         <i class="fa-solid fa-newspaper me-1"></i> <?= tr('Blog') ?>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('workouts') ?>" href="index.php?action=workouts">
+                    <a class="nav-link <?= $isActive('workouts') ?>" href="index.php?action=workouts" data-tour-target="front-workouts">
                         <i class="fa-solid fa-dumbbell me-1"></i> <?= tr('Workout Programs') ?>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('recipes') ?>" href="index.php?action=recipes">
+                    <a class="nav-link <?= $isActive('recipes') ?>" href="index.php?action=recipes" data-tour-target="front-recipes">
                         <i class="fa-solid fa-utensils me-1"></i> <?= tr('Nutrition & Recipes') ?>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link <?= $isActive('sessions') ?>" href="index.php?action=sessions">
+                    <a class="nav-link <?= $isActive('sessions') ?>" href="index.php?action=sessions" data-tour-target="front-sessions">
                         <i class="fa-solid fa-person-running me-1"></i> <?= tr('Coaching Sessions') ?>
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link <?= in_array($currentPage, ['events', 'event'], true) ? 'active' : '' ?>"
-                       href="index.php?action=events">
+                       href="index.php?action=events" data-tour-target="front-events">
                         <i class="fa-solid fa-calendar-days me-1"></i> <?= tr('Events') ?>
                     </a>
                 </li>
                 <?php if ($navUserRole === 'coach'): ?>
                     <li class="nav-item">
-                        <a class="nav-link <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions">
+                        <a class="nav-link <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions" data-tour-target="front-coach-sessions">
                             <i class="fa-solid fa-calendar-check me-1"></i> <?= tr('Manage Sessions') ?>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes">
+                        <a class="nav-link <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes" data-tour-target="front-coach-recipes">
                             <i class="fa-solid fa-carrot me-1"></i> <?= tr('Manage Recipes') ?>
                         </a>
                     </li>
@@ -90,7 +90,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                 
                 <?php if ($isAuthenticated && $navUserRole !== 'admin'): ?>
                     <li class="nav-item">
-                        <a class="nav-link <?= $isActive('profile') ?>" href="index.php?action=profile">
+                        <a class="nav-link <?= $isActive('profile') ?>" href="index.php?action=profile" data-tour-target="front-profile">
                             <i class="fa-solid fa-id-card me-1"></i> <?= tr('Profile') ?>
                         </a>
                     </li>
@@ -117,7 +117,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
                         <i class="fa-solid fa-user-plus me-1"></i> <?= tr('Register') ?>
                     </a>
                 <?php endif; ?>
-                <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>">
+                <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>" data-tour-target="front-language">
                     <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
                        lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>"
                        <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
