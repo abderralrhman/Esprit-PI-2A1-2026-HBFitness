@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAnimatedCounters();
     initNavbarScroll();
     initMobileSidebar();
+    initBackofficeSidebarAccordion();
     initPasswordToggles();
     initAutoDismissFlash();
 });
@@ -159,6 +160,80 @@ function initMobileSidebar() {
     if (toggleBtn && sidebar) {
         toggleBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
     }
+}
+
+/* 6b. Backoffice Collapsible Sidebar Accordion (single-open, active route priority, localStorage) */
+function initBackofficeSidebarAccordion() {
+    const container = document.querySelector('[data-bo-accordion]');
+    if (!container) return;
+
+    const STORAGE_KEY = 'hb_bo_sidebar_open_group';
+    const groups = Array.from(container.querySelectorAll('[data-bo-acc-group]'));
+    if (!groups.length) return;
+
+    const setGroupState = (group, open) => {
+        const trigger = group.querySelector('.bo-acc-trigger');
+        group.classList.toggle('is-open', open);
+        if (trigger) {
+            trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+    };
+
+    const openOnly = (targetId) => {
+        groups.forEach((g) => {
+            const id = g.getAttribute('data-bo-acc-group');
+            setGroupState(g, targetId !== null && id === targetId);
+        });
+        try {
+            localStorage.setItem(STORAGE_KEY, targetId || 'none');
+        } catch { /* ignore storage errors in restricted contexts */ }
+    };
+
+    // Priority 1: Active route's group must always be expanded
+    const activeGroup = groups.find((g) => g.getAttribute('data-has-active') === '1');
+    if (activeGroup) {
+        openOnly(activeGroup.getAttribute('data-bo-acc-group'));
+    } else {
+        // Priority 2: Restore last expanded group from localStorage (or keep all collapsed)
+        let saved = null;
+        try {
+            saved = localStorage.getItem(STORAGE_KEY);
+        } catch { saved = null; }
+        const matched = saved && saved !== 'none'
+            ? groups.find((g) => g.getAttribute('data-bo-acc-group') === saved)
+            : null;
+        groups.forEach((g) => setGroupState(g, matched === g));
+    }
+
+    // Click & keyboard navigation
+    const triggers = groups
+        .map((g) => g.querySelector('.bo-acc-trigger'))
+        .filter(Boolean);
+
+    groups.forEach((group) => {
+        const trigger = group.querySelector('.bo-acc-trigger');
+        if (!trigger) return;
+
+        trigger.addEventListener('click', () => {
+            const isOpen = group.classList.contains('is-open');
+            if (isOpen) {
+                openOnly(null); // Allow collapsing all groups
+            } else {
+                openOnly(group.getAttribute('data-bo-acc-group'));
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            const idx = triggers.indexOf(trigger);
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                triggers[(idx + 1) % triggers.length].focus();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                triggers[(idx - 1 + triggers.length) % triggers.length].focus();
+            }
+        });
+    });
 }
 
 /* 7. Password Show/Hide Toggles */

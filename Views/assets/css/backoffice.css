@@ -17,22 +17,45 @@
     position: sticky;
     top: 0;
     height: 100vh;
+    overflow: hidden;
     z-index: 1040;
     transition: transform 0.25s ease;
 }
 
 .bo-sidebar-brand {
-    padding: 1.35rem 1.4rem;
+    padding: 1.25rem 1.4rem;
     border-bottom: 1px solid var(--hb-border);
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    flex-shrink: 0;
 }
 
 .bo-sidebar-nav {
-    padding: 1.1rem 0.85rem;
+    padding: 0.9rem 0.85rem;
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(180, 180, 180, 0.22) transparent;
+}
+
+.bo-sidebar-nav::-webkit-scrollbar {
+    width: 5px;
+}
+
+.bo-sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.bo-sidebar-nav::-webkit-scrollbar-thumb {
+    background: rgba(180, 180, 180, 0.2);
+    border-radius: 999px;
+}
+
+.bo-sidebar-nav::-webkit-scrollbar-thumb:hover {
+    background: rgba(232, 64, 94, 0.55);
 }
 
 .bo-nav-label {
@@ -79,6 +102,121 @@
     padding: 1rem 1.25rem;
     border-top: 1px solid var(--hb-border);
     background: #070709;
+    flex-shrink: 0;
+}
+
+/* Collapsible Sidebar Accordion Groups */
+.bo-acc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.35rem;
+}
+
+.bo-acc-group {
+    border-radius: 10px;
+}
+
+.bo-acc-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+    color: var(--hb-silver);
+    font-family: 'Oswald', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.bo-acc-trigger:hover {
+    background: rgba(232, 64, 94, 0.12);
+    color: #FFFFFF;
+    border-color: rgba(232, 64, 94, 0.28);
+}
+
+.bo-acc-trigger:focus-visible,
+.bo-nav-link:focus-visible {
+    outline: 2px solid var(--hb-coral);
+    outline-offset: 2px;
+}
+
+.bo-acc-group.is-open > .bo-acc-trigger,
+.bo-acc-trigger.has-active {
+    background: rgba(145, 3, 41, 0.2);
+    border-color: rgba(232, 64, 94, 0.38);
+    color: #FFFFFF;
+}
+
+.bo-acc-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
+.bo-acc-icon {
+    width: 18px;
+    text-align: center;
+    color: var(--hb-coral);
+    font-size: 0.92rem;
+}
+
+.bo-acc-chevron {
+    font-size: 0.75rem;
+    color: var(--hb-silver);
+    transition: transform 0.22s ease, color 0.2s ease;
+    flex-shrink: 0;
+}
+
+.bo-acc-group.is-open > .bo-acc-trigger .bo-acc-chevron {
+    transform: rotate(180deg);
+    color: var(--hb-coral);
+}
+
+.bo-acc-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.22s ease;
+}
+
+.bo-acc-group.is-open > .bo-acc-panel {
+    grid-template-rows: 1fr;
+}
+
+.bo-acc-inner {
+    overflow: hidden;
+    padding-left: 0.45rem;
+}
+
+.bo-acc-group.is-open > .bo-acc-panel > .bo-acc-inner {
+    padding-top: 0.3rem;
+    padding-bottom: 0.15rem;
+}
+
+.bo-nav-sublink {
+    padding: 0.56rem 0.85rem;
+    font-size: 0.86rem;
+    margin-bottom: 0.18rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bo-sidebar,
+    .bo-acc-trigger,
+    .bo-acc-chevron,
+    .bo-acc-panel,
+    .bo-nav-link {
+        transition: none !important;
+    }
 }
 
 .bo-main {

@@ -1,8 +1,11 @@
 <?php
 /**
  * Views/includes/sidebar.php
- * Reusable Backoffice TailAdmin-Style Sidebar (User Management + Blog)
+ * Reusable Backoffice TailAdmin-Style Collapsible Accordion Sidebar
  * Expects: $currentPage (string), $currentUser (User|array)
+ *
+ * Future module teams (Nutrition, Workout, Events & Sponsors, Marketplace, Coaching)
+ * can add a new accordion group simply by appending an entry to $boNavGroups below.
  */
 $currentPage = $currentPage ?? 'admin_dashboard';
 $boActive    = static fn(string $key): string => $currentPage === $key ? 'active' : '';
@@ -23,8 +26,36 @@ if (is_object($currentUser) && method_exists($currentUser, 'getFullName')) {
     }
     $sideUserInitials = $initials !== '' ? $initials : 'AD';
 }
+
+$boNavGroups = [
+    [
+        'id'    => 'user_management',
+        'label' => 'User Management',
+        'icon'  => 'fa-users-gear',
+        'items' => [
+            ['key' => 'admin_users',       'href' => 'index.php?action=admin_users',       'icon' => 'fa-users',       'label' => 'All Users'],
+            ['key' => 'admin_create_user', 'href' => 'index.php?action=admin_create_user', 'icon' => 'fa-user-plus',   'label' => 'Create User'],
+            ['key' => 'admin_roles',       'href' => 'index.php?action=admin_roles',       'icon' => 'fa-user-shield', 'label' => 'Roles & Statuses'],
+        ],
+    ],
+    [
+        'id'    => 'blog_management',
+        'label' => 'Blog Management',
+        'icon'  => 'fa-newspaper',
+        'items' => [
+            ['key' => 'admin_blog_dashboard', 'href' => 'index.php?action=admin_blog_dashboard', 'icon' => 'fa-gauge-high',         'label' => 'Blog Overview'],
+            ['key' => 'admin_articles',       'href' => 'index.php?action=admin_articles',       'icon' => 'fa-newspaper',          'label' => 'All Articles'],
+            ['key' => 'admin_create_article', 'href' => 'index.php?action=create_article',       'icon' => 'fa-pen-nib',            'label' => 'New Article'],
+            ['key' => 'admin_blog_taxonomy',  'href' => 'index.php?action=admin_blog_taxonomy',  'icon' => 'fa-tags',               'label' => 'Categories & Tags'],
+            ['key' => 'admin_comments',       'href' => 'index.php?action=admin_comments',       'icon' => 'fa-comments',           'label' => 'Moderate Comments'],
+            ['key' => 'admin_blog_analytics', 'href' => 'index.php?action=admin_blog_analytics', 'icon' => 'fa-chart-column',       'label' => 'Analytics & Reports'],
+            ['key' => 'admin_blog_trash',     'href' => 'index.php?action=admin_blog_trash',     'icon' => 'fa-trash-can-arrow-up', 'label' => 'Trash / Recycle Bin'],
+            ['key' => 'public_blog',          'href' => 'index.php?action=blog',                 'icon' => 'fa-globe',              'label' => 'View Public Blog'],
+        ],
+    ],
+];
 ?>
-<aside class="bo-sidebar" id="boSidebar">
+<aside class="bo-sidebar" id="boSidebar" aria-label="Backoffice Navigation">
     <div class="bo-sidebar-brand">
         <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:36px;width:auto;">
         <div>
@@ -35,39 +66,56 @@ if (is_object($currentUser) && method_exists($currentUser, 'getFullName')) {
         </div>
     </div>
 
-    <nav class="bo-sidebar-nav">
+    <nav class="bo-sidebar-nav" id="boSidebarNav">
         <div class="bo-nav-label">Overview</div>
         <a href="index.php?action=admin_dashboard" class="bo-nav-link <?= $boActive('admin_dashboard') ?>">
             <i class="fa-solid fa-chart-line"></i> Dashboard
         </a>
 
-        <div class="bo-nav-label">User Management</div>
-        <a href="index.php?action=admin_users" class="bo-nav-link <?= $boActive('admin_users') ?>">
-            <i class="fa-solid fa-users"></i> All Users
-        </a>
-        <a href="index.php?action=admin_create_user" class="bo-nav-link <?= $boActive('admin_create_user') ?>">
-            <i class="fa-solid fa-user-plus"></i> Create User
-        </a>
-        <a href="index.php?action=admin_roles" class="bo-nav-link <?= $boActive('admin_roles') ?>">
-            <i class="fa-solid fa-user-shield"></i> Roles &amp; Statuses
-        </a>
-
-        <div class="bo-nav-label">Blog Management</div>
-        <a href="index.php?action=admin_blog_dashboard" class="bo-nav-link <?= $boActive('admin_blog_dashboard') ?>">
-            <i class="fa-solid fa-gauge-high"></i> Blog Overview
-        </a>
-        <a href="index.php?action=admin_articles" class="bo-nav-link <?= $boActive('admin_articles') ?>">
-            <i class="fa-solid fa-newspaper"></i> All Articles
-        </a>
-        <a href="index.php?action=create_article" class="bo-nav-link <?= $boActive('admin_create_article') ?>">
-            <i class="fa-solid fa-pen-nib"></i> New Article
-        </a>
-        <a href="index.php?action=admin_comments" class="bo-nav-link <?= $boActive('admin_comments') ?>">
-            <i class="fa-solid fa-comments"></i> Moderate Comments
-        </a>
-        <a href="index.php?action=blog" class="bo-nav-link">
-            <i class="fa-solid fa-globe"></i> View Public Blog
-        </a>
+        <div class="bo-nav-label">Management</div>
+        <div class="bo-acc-list" data-bo-accordion>
+            <?php foreach ($boNavGroups as $group): ?>
+                <?php
+                $groupId       = $group['id'];
+                $isActiveGroup = false;
+                foreach ($group['items'] as $item) {
+                    if ($currentPage === $item['key']) {
+                        $isActiveGroup = true;
+                        break;
+                    }
+                }
+                ?>
+                <div class="bo-acc-group<?= $isActiveGroup ? ' is-open' : '' ?>"
+                     data-bo-acc-group="<?= htmlspecialchars($groupId, ENT_QUOTES, 'UTF-8') ?>"
+                     data-has-active="<?= $isActiveGroup ? '1' : '0' ?>">
+                    <button type="button"
+                            class="bo-acc-trigger<?= $isActiveGroup ? ' has-active' : '' ?>"
+                            id="boAccBtn-<?= htmlspecialchars($groupId, ENT_QUOTES, 'UTF-8') ?>"
+                            aria-expanded="<?= $isActiveGroup ? 'true' : 'false' ?>"
+                            aria-controls="boAccPanel-<?= htmlspecialchars($groupId, ENT_QUOTES, 'UTF-8') ?>">
+                        <span class="bo-acc-title">
+                            <i class="fa-solid <?= htmlspecialchars($group['icon'], ENT_QUOTES, 'UTF-8') ?> bo-acc-icon" aria-hidden="true"></i>
+                            <span><?= htmlspecialchars($group['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                        </span>
+                        <i class="fa-solid fa-chevron-down bo-acc-chevron" aria-hidden="true"></i>
+                    </button>
+                    <div class="bo-acc-panel"
+                         id="boAccPanel-<?= htmlspecialchars($groupId, ENT_QUOTES, 'UTF-8') ?>"
+                         role="region"
+                         aria-labelledby="boAccBtn-<?= htmlspecialchars($groupId, ENT_QUOTES, 'UTF-8') ?>">
+                        <div class="bo-acc-inner">
+                            <?php foreach ($group['items'] as $item): ?>
+                                <a href="<?= htmlspecialchars($item['href'], ENT_QUOTES, 'UTF-8') ?>"
+                                   class="bo-nav-link bo-nav-sublink <?= $boActive($item['key']) ?>">
+                                    <i class="fa-solid <?= htmlspecialchars($item['icon'], ENT_QUOTES, 'UTF-8') ?>" aria-hidden="true"></i>
+                                    <span><?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
 
         <div class="bo-nav-label">Navigation</div>
         <a href="index.php?action=home" class="bo-nav-link">
