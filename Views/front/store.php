@@ -1,36 +1,16 @@
 <?php
 declare(strict_types=1);
 
-$escape = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-?>
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111113">
-  <title><?= isset($selectedListing) && $selectedListing ? $escape($selectedListing['title']) . ' — ' : '' ?>Atelier Market</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="front-office.css">
-</head>
-<body class="storefront">
-  <header class="store-header">
-    <a class="store-brand" href="index.php?page=store" aria-label="Atelier Market storefront">
-      <span class="store-brand-mark">a<span>.</span></span>
-      <span>atelier<small>sports marketplace</small></span>
-    </a>
-    <nav class="store-nav" aria-label="Store navigation">
-      <a class="store-nav-active" href="index.php?page=store">Store</a>
-      <a href="#categories">Categories</a>
-    </nav>
-    <a class="store-admin-link" href="index.php?page=admin" aria-label="Switch to Back Office">Back Office <span>↗</span></a>
-  </header>
+global $currentUser;
 
-  <main>
-    <?php if (!empty($flashMessage)): ?>
-      <div class="store-flash store-flash-<?= $escape($flashMessage['type']) ?>" role="status"><?= $escape($flashMessage['text']) ?></div>
+$escape = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$storeFlashMessage = is_array($flashMessage ?? null) ? $flashMessage : null;
+$flashMessage = null;
+ob_start();
+?>
+<div class="store-page">
+    <?php if ($storeFlashMessage !== null): ?>
+      <div class="store-flash store-flash-<?= $escape($storeFlashMessage['type']) ?>" role="status"><?= $escape($storeFlashMessage['text']) ?></div>
     <?php endif; ?>
 
     <?php if (isset($selectedListing) && $selectedListing !== null): ?>
@@ -67,7 +47,7 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
     <?php else: ?>
       <section class="store-hero">
         <div class="hero-copy">
-          <span class="hero-kicker">MOVE · SHARE · REPEAT</span>
+          <span class="hero-kicker">HB FITNESS · TRAIN SMART. REUSE MORE.</span>
           <h1>Keep the sport going.<br><span>Give gear a new life.</span></h1>
           <p>Discover pre-loved sports equipment, selected by a community of enthusiasts.</p>
           <a class="store-button" href="#catalogue">Explore the store <span>↓</span></a>
@@ -78,7 +58,10 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
       <section class="store-content" id="catalogue">
         <div class="section-heading">
           <div><span class="section-kicker">OUR SELECTION</span><h2>Ready for your next challenge?</h2><p>Quality equipment, ready for a new life.</p></div>
-          <span class="product-count"><?= count($listings) ?> item<?= count($listings) === 1 ? '' : 's' ?></span>
+          <div class="section-heading-meta">
+            <span class="product-count"><?= count($listings) ?> item<?= count($listings) === 1 ? '' : 's' ?></span>
+            <a class="store-management-link" href="index.php?page=admin">Manage marketplace <span>↗</span></a>
+          </div>
         </div>
 
         <div class="catalogue-tools" id="categories">
@@ -118,8 +101,11 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
         <?php endif; ?>
       </section>
     <?php endif; ?>
-  </main>
-
-  <footer class="store-footer"><a class="store-brand" href="index.php?page=store"><span class="store-brand-mark">a<span>.</span></span><span>atelier<small>sports marketplace</small></span></a><span>Give your equipment a second life. <a href="index.php?page=admin">Marketplace management ↗</a></span></footer>
-</body>
-</html>
+</div>
+<?php
+$content = (string) ob_get_clean();
+$title = isset($selectedListing) && $selectedListing
+    ? $selectedListing['title'] . ' — Marketplace'
+    : 'Marketplace — HB FITNESS';
+$currentPage = 'store';
+require __DIR__ . '/../layout.php';

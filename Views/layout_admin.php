@@ -7,7 +7,7 @@
 $isAdminLayout = true;
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?= htmlspecialchars(current_language(), ENT_QUOTES, 'UTF-8') ?>" dir="<?= htmlspecialchars(current_direction(), ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <?php require __DIR__ . '/includes/head.php'; ?>
 </head>
@@ -22,7 +22,7 @@ $isAdminLayout = true;
                 <?php if (!empty($flashMessage)): ?>
                     <div class="hb-alert <?= ($flashType ?? 'success') === 'error' ? 'hb-alert-error' : 'hb-alert-success' ?> hb-flash-auto">
                         <i class="fa-solid <?= ($flashType ?? 'success') === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check' ?> mt-1"></i>
-                        <div><?= htmlspecialchars((string)$flashMessage, ENT_QUOTES, 'UTF-8') ?></div>
+                        <div><?= htmlspecialchars(tr((string) $flashMessage), ENT_QUOTES, 'UTF-8') ?></div>
                     </div>
                 <?php endif; ?>
 
