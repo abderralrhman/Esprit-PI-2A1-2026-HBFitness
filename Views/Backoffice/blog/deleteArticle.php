@@ -1,11 +1,12 @@
 <?php
 /**
- * Views/Backoffice/deleteArticle.php — CSRF-Protected Article Delete Confirmation
+ * Views/Backoffice/blog/deleteArticle.php — CSRF-Protected Soft Delete Confirmation
+ * Moves an article to the Recycle Bin (Trash) instead of permanently destroying it.
  * Uses layout_admin.php for Admin and Frontoffice layout.php for Coach.
  */
 $isAdmin      = ($currentUser['role'] ?? '') === 'admin';
-$title        = 'Delete Article #' . $article->getId() . ' — HB FITNESS Blog';
-$adminHeading = 'Delete Article #' . $article->getId();
+$title        = 'Move Article #' . $article->getId() . ' to Trash — HB FITNESS Blog';
+$pageHeading  = 'Move Article #' . $article->getId() . ' to Trash';
 $cancelAction = $isAdmin ? 'admin_articles' : 'article_details&id=' . $article->getId();
 ob_start();
 ?>
@@ -13,12 +14,12 @@ ob_start();
     <div class="mx-auto" style="max-width: 640px;">
         <div class="hb-card">
             <div class="d-flex align-items-center gap-3 mb-3">
-                <div class="hb-stat-icon" style="background:rgba(239,68,68,0.16);color:#f87171;">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
+                <div class="hb-stat-icon" style="background:rgba(245,158,11,0.16);color:#fbbf24;">
+                    <i class="fa-solid fa-trash-can-arrow-up"></i>
                 </div>
                 <div>
-                    <h1 class="h4 mb-0">Confirm Article Deletion</h1>
-                    <span class="small text-muted-hb">Article #<?= $article->getId() ?></span>
+                    <h1 class="h4 mb-0">Move Article to Trash</h1>
+                    <span class="small text-muted-hb">Article #<?= $article->getId() ?> · Soft Delete (Recoverable)</span>
                 </div>
             </div>
 
@@ -30,13 +31,14 @@ ob_start();
             <?php endif; ?>
 
             <p class="text-silver mb-3">
-                You are about to permanently delete the following article:
+                You are about to move the following article to the <strong>Recycle Bin (Trash)</strong>:
             </p>
 
             <div class="p-3 rounded-3 mb-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
                 <h5 class="mb-1"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></h5>
                 <div class="small text-muted-hb">
                     Author: <?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+                    · Status: <?= htmlspecialchars(ucfirst($article->getStatus()), ENT_QUOTES, 'UTF-8') ?>
                     · <?= $article->getCommentsCount() ?> attached comment<?= $article->getCommentsCount() === 1 ? '' : 's' ?>
                 </div>
             </div>
@@ -44,8 +46,8 @@ ob_start();
             <div class="hb-alert hb-alert-info mb-4">
                 <i class="fa-solid fa-circle-info mt-1"></i>
                 <span class="small">
-                    Deleting this article will also remove its associated comments via foreign-key cascade.
-                    User accounts are never affected or deleted.
+                    Soft-deleted articles are immediately hidden from public Blog listings, Featured sections, and Recommendations,
+                    but remain recoverable from the Recycle Bin (restored safely as a Draft). Only Administrators can permanently delete trashed articles.
                 </span>
             </div>
 
@@ -55,7 +57,7 @@ ob_start();
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-danger">
-                        <i class="fa-solid fa-trash me-1"></i>Yes, Delete Article
+                        <i class="fa-solid fa-trash-can me-1"></i>Move to Trash
                     </button>
                     <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline">Cancel</a>
                 </div>
