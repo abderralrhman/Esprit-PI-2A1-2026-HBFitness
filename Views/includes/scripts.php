@@ -9,3 +9,4 @@
 <script src="Views/assets/js/validation.js?v=3"></script>
 <script src="Views/assets/js/blog.js?v=3"></script>
 <script src="Views/assets/js/passkeys.js?v=1"></script>
+<script src="Views/assets/js/site-tour.js?v=2"></script>

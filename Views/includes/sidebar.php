@@ -48,12 +48,12 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
     <nav class="bo-sidebar-nav">
         <?php if ($isAdmin): ?>
             <div class="bo-nav-label bo-nav-overview"><span aria-hidden="true"></span><?= tr('Overview') ?></div>
-            <a href="index.php?action=admin_dashboard" class="bo-nav-link <?= $boActive('admin_dashboard') ?>">
+            <a href="index.php?action=admin_dashboard" class="bo-nav-link <?= $boActive('admin_dashboard') ?>" data-tour-target="admin-dashboard">
                 <i class="fa-solid fa-chart-line"></i> <?= tr('Dashboard') ?>
             </a>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles'], true) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-users">
                     <i class="fa-solid fa-users bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('User Management') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -70,7 +70,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_workouts', 'workouts']) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-workouts">
                     <i class="fa-solid fa-dumbbell bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Workout Programs') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -84,7 +84,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_recipes', 'recipes']) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-recipes">
                     <i class="fa-solid fa-utensils bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Nutrition & Recipes') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -98,7 +98,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['market_admin', 'store']) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-marketplace">
                     <i class="fa-solid fa-cart-shopping bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Marketplace') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -112,7 +112,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'blog']) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-blog">
                     <i class="fa-solid fa-file-lines bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Blog Management') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -138,7 +138,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 'admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations',
                 'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
             ]) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="admin-events">
                     <i class="fa-solid fa-calendar-days bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Events & Sponsors') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
@@ -158,26 +158,26 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
 
         <?php if (in_array($sideUserRole, ['admin', 'coach'], true)): ?>
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions']) ?>>
-                <summary class="bo-nav-label">
+                <summary class="bo-nav-label" data-tour-target="coach-sessions">
                     <i class="fa-solid fa-user-group bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Coaching Sessions') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
-                <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions'], true) ? 'active' : '' ?>">
+                <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions'], true) ? 'active' : '' ?>" data-tour-target="coach-manage-sessions">
                     <i class="fa-solid fa-calendar-plus"></i> <?= tr('Manage Sessions') ?>
                 </a>
             </details>
         <?php endif; ?>
         
         <?php if (!$isAdmin): ?>
-                <a href="index.php?action=coach_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>">
+                <a href="index.php?action=coach_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>" data-tour-target="coach-manage-recipes">
                     <i class="fa-solid fa-utensils"></i> <?= tr('Manage Recipes') ?>
                 </a>
         <?php endif; ?>
     </nav>
 
     <div class="bo-sidebar-footer">
-        <div class="language-switch bo-language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>">
+        <div class="language-switch bo-language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>" data-tour-target="backoffice-language">
             <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
                lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>"
                <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
@@ -185,7 +185,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                lang="ar" hreflang="ar" class="<?= current_language() === 'ar' ? 'active' : '' ?>"
                <?= current_language() === 'ar' ? 'aria-current="page"' : '' ?>><?= tr('Arabic') ?></a>
         </div>
-        <a href="index.php?action=<?= htmlspecialchars($profileAction, ENT_QUOTES, 'UTF-8') ?>" class="bo-sidebar-profile d-flex align-items-center gap-2 text-decoration-none text-white">
+        <a href="index.php?action=<?= htmlspecialchars($profileAction, ENT_QUOTES, 'UTF-8') ?>" class="bo-sidebar-profile d-flex align-items-center gap-2 text-decoration-none text-white" data-tour-target="backoffice-profile">
             <div class="bo-sidebar-avatar">
                 <div class="hb-avatar" style="font-size:0.85rem;">
                     <?= htmlspecialchars($sideUserInitials, ENT_QUOTES, 'UTF-8') ?>
