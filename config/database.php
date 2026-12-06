@@ -6,6 +6,8 @@ declare(strict_types=1);
  * Centralized Singleton PDO Database Connection (ESPRIT MVC Workshop)
  */
 
+require_once __DIR__ . '/SchemaInitializer.php';
+
 if (!defined('BASE_URL')) {
     $docRoot = isset($_SERVER['DOCUMENT_ROOT'])
         ? str_replace('\\', '/', (string)(realpath($_SERVER['DOCUMENT_ROOT']) ?: $_SERVER['DOCUMENT_ROOT']))
@@ -45,8 +47,9 @@ class Database
 
             try {
                 self::$pdo = new PDO($dsn, $username, $password, $options);
+                SchemaInitializer::ensureUpToDate(self::$pdo);
             } catch (PDOException $e) {
-                // If database does not exist yet (MySQL 1049), auto-initialize from root hbfitess.sql
+                // If database does not exist yet (MySQL 1049), auto-initialize from unified root hbfitess.sql
                 $sqlFile = dirname(__DIR__) . '/hbfitess.sql';
                 if (file_exists($sqlFile)) {
                     try {
@@ -59,12 +62,9 @@ class Database
                         $sql = (string)file_get_contents($sqlFile);
                         $bootstrapPdo->exec($sql);
                         self::$pdo = new PDO($dsn, $username, $password, $options);
-                        $blogSqlFile = dirname(__DIR__) . '/blog.sql';
-                        if (file_exists($blogSqlFile)) {
-                            self::$pdo->exec((string)file_get_contents($blogSqlFile));
-                        }
+                        SchemaInitializer::ensureUpToDate(self::$pdo);
                         return self::$pdo;
-                    } catch (PDOException $ex) {
+                    } catch (Throwable $ex) {
                         error_log('[HBfitess DB Bootstrap Error] ' . $ex->getMessage());
                     }
                 }
