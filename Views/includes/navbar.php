@@ -19,7 +19,7 @@ if (is_object($currentUser) && method_exists($currentUser, 'getRoleName')) {
 
 $isActive     = static fn(string $page): string => $currentPage === $page ? 'active' : '';
 $isHomeActive = in_array($currentPage, ['home', 'blog', 'blog_home'], true) ? 'active' : '';
-$isBlogActive = in_array($currentPage, ['articles', 'my_comments', 'create_article'], true) ? 'active' : '';
+$isBlogActive = in_array($currentPage, ['articles', 'saved_articles', 'my_comments', 'create_article'], true) ? 'active' : '';
 ?>
 <nav class="navbar navbar-expand-lg fo-navbar sticky-top">
     <div class="container">
@@ -67,8 +67,7 @@ $isBlogActive = in_array($currentPage, ['articles', 'my_comments', 'create_artic
                 <?php if ($navUserRole !== null): ?>
                     <span class="hb-badge hb-badge-<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-user-check"></i>
-                        <span class="navbar-user-name"><?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?></span>
-                        (<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>)
+                        <span class="navbar-user-name"><?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?></span><?php if ($navUserRole === 'admin'): ?> (ADMIN)<?php endif; ?>
                     </span>
                     <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm">
                         <i class="fa-solid fa-right-from-bracket me-1"></i> Logout

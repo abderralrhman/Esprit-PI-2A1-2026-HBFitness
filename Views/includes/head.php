@@ -18,8 +18,8 @@ $isAdminLayout = $isAdminLayout ?? false;
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
 <link href="Views/assets/css/style.css?v=3" rel="stylesheet">
 <?php if ($isAdminLayout): ?>
-<link href="Views/assets/css/backoffice.css?v=2" rel="stylesheet">
+<link href="Views/assets/css/backoffice.css?v=3" rel="stylesheet">
 <?php else: ?>
 <link href="Views/assets/css/frontoffice.css?v=2" rel="stylesheet">
 <?php endif; ?>
-<link href="Views/assets/css/blog.css?v=2" rel="stylesheet">
+<link href="Views/assets/css/blog.css?v=4" rel="stylesheet">
