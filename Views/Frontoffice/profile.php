@@ -61,6 +61,7 @@ ob_start();
                 <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Logout') ?>
             </a>
         </div>
+        <?php require __DIR__ . '/../includes/passkey-management.php'; ?>
     </div>
 </div>
 <?php

@@ -1,6 +1,7 @@
 {
     "require": {
         "php": ">=8.1",
-        "phpmailer/phpmailer": "^6.10"
+        "phpmailer/phpmailer": "^6.10",
+        "lbuchs/webauthn": "^2.2"
     }
 }
