@@ -9,29 +9,29 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">HB FITNESS Knowledge Hub</span>
-            <h1 class="h2 mb-1">All Fitness Articles</h1>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('HB FITNESS Knowledge Hub') ?></span>
+            <h1 class="h2 mb-1"><?= tr('All Fitness Articles') ?></h1>
             <p class="text-silver mb-0">
-                Showing <?= count($articles) ?> article<?= count($articles) === 1 ? '' : 's' ?>
-                <?= !empty($onlyMine) ? 'authored by you' : '' ?>
-                <?= $search !== '' ? 'matching "' . htmlspecialchars($search, ENT_QUOTES, 'UTF-8') . '"' : '' ?>.
+                <?= tr('Showing') ?> <?= count($articles) ?> <?= tr(count($articles) === 1 ? 'article' : 'articles') ?>
+                <?= !empty($onlyMine) ? tr('authored by you') : '' ?>
+                <?= $search !== '' ? tr('matching') . ' "' . htmlspecialchars($search, ENT_QUOTES, 'UTF-8') . '"' : '' ?>.
             </p>
         </div>
 
         <div class="d-flex flex-wrap gap-2">
             <?php if ($role === 'coach'): ?>
                 <a href="index.php?action=articles" class="btn btn-sm <?= empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>">
-                    All Articles
+                    <?= tr('All Articles') ?>
                 </a>
                 <a href="index.php?action=articles&mine=1" class="btn btn-sm <?= !empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>">
-                    <i class="fa-solid fa-medal me-1"></i>My Articles
+                    <i class="fa-solid fa-medal me-1"></i><?= tr('My Articles') ?>
                 </a>
                 <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm">
-                    <i class="fa-solid fa-pen-nib me-1"></i>Publish Article
+                    <i class="fa-solid fa-pen-nib me-1"></i><?= tr('Publish Article') ?>
                 </a>
             <?php elseif ($role === 'admin'): ?>
                 <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm">
-                    <i class="fa-solid fa-circle-plus me-1"></i>Publish Article
+                    <i class="fa-solid fa-circle-plus me-1"></i><?= tr('Publish Article') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -49,16 +49,16 @@ ob_start();
                     type="text"
                     name="search"
                     class="form-control hb-input"
-                    placeholder="Search articles by title, topic, or author..."
+                    placeholder="<?= htmlspecialchars(tr('Search articles by title, topic, or author...'), ENT_QUOTES, 'UTF-8') ?>"
                     value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
                 >
             </div>
             <div class="col-md-3 d-flex gap-2">
                 <button type="submit" class="btn btn-hb-primary flex-grow-1">
-                    <i class="fa-solid fa-magnifying-glass me-1"></i>Search
+                    <i class="fa-solid fa-magnifying-glass me-1"></i><?= tr('Search') ?>
                 </button>
                 <?php if ($search !== ''): ?>
-                    <a href="index.php?action=articles<?= !empty($onlyMine) ? '&mine=1' : '' ?>" class="btn btn-hb-outline" title="Clear search">
+                    <a href="index.php?action=articles<?= !empty($onlyMine) ? '&mine=1' : '' ?>" class="btn btn-hb-outline" title="<?= htmlspecialchars(tr('Clear search'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-xmark"></i>
                     </a>
                 <?php endif; ?>
@@ -69,9 +69,9 @@ ob_start();
     <?php if (empty($articles)): ?>
         <div class="hb-card hb-empty-state reveal">
             <i class="fa-solid fa-file-circle-question"></i>
-            <h4>No Matching Articles Found</h4>
-            <p class="mb-3">Try a different keyword or clear the search filter.</p>
-            <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">Reset Filters</a>
+            <h4><?= tr('No Matching Articles Found') ?></h4>
+            <p class="mb-3"><?= tr('Try a different keyword or clear the search filter.') ?></p>
+            <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm"><?= tr('Reset Filters') ?></a>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -88,7 +88,7 @@ ob_start();
                             <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
                             <?php if ($art->getRecipeId() !== null): ?>
                                 <span class="hb-badge hb-badge-recipe">
-                                    <i class="fa-solid fa-utensils"></i>Recipe #<?= $art->getRecipeId() ?>
+                                    <i class="fa-solid fa-utensils"></i><?= tr('Recipe #') ?><?= $art->getRecipeId() ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -105,7 +105,7 @@ ob_start();
 
                         <div class="small text-muted-hb mb-3">
                             <i class="fa-regular fa-clock me-1"></i>
-                            Published <?= htmlspecialchars(date('M d, Y · H:i', strtotime($art->getPublishedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?>
+                            <?= tr('Published') ?> <?= htmlspecialchars(date('M d, Y · H:i', strtotime($art->getPublishedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?>
                         </div>
 
                         <div class="hb-article-footer">
@@ -116,15 +116,15 @@ ob_start();
 
                             <div class="d-flex gap-2 align-items-center">
                                 <?php if ($canManage): ?>
-                                    <a href="index.php?action=update_article&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="Edit Article">
+                                    <a href="index.php?action=update_article&id=<?= $art->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit Article'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-pen"></i>
                                     </a>
-                                    <a href="index.php?action=delete_article&id=<?= $art->getId() ?>" class="btn btn-hb-danger btn-sm" title="Delete Article">
+                                    <a href="index.php?action=delete_article&id=<?= $art->getId() ?>" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete Article'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-trash"></i>
                                     </a>
                                 <?php endif; ?>
                                 <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm">
-                                    Read <i class="fa-solid fa-arrow-right ms-1"></i>
+                                    <?= tr('Read') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
                                 </a>
                             </div>
                         </div>

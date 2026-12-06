@@ -3,6 +3,7 @@
  * Client-side form validation (always paired with PHP server-side validation)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    const t = (text) => window.HBFitnessI18n?.[text] || text;
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     const nameRegex  = /^[\p{L}\s\-'\.]+$/u;
     const phoneRegex = /^\+?[0-9\s\-]{8,20}$/;
@@ -34,15 +35,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const levels = [
                 ['0%', '#27272a', ''],
-                ['25%', '#E8405E', 'Weak'],
-                ['50%', '#f59e0b', 'Fair'],
-                ['75%', '#B4B4B4', 'Good'],
-                ['100%', '#10b981', 'Strong']
+                ['25%', '#E8405E', t('Weak')],
+                ['50%', '#f59e0b', t('Fair')],
+                ['75%', '#B4B4B4', t('Good')],
+                ['100%', '#10b981', t('Strong')]
             ];
             const [w, color, text] = levels[v ? Math.max(score, 1) : 0];
             bar.style.width = w;
             bar.style.backgroundColor = color;
-            if (lbl) lbl.textContent = text ? `Password strength: ${text}` : '';
+            if (lbl) lbl.textContent = text ? `${t('Password strength:')} ${text}` : '';
         });
     });
 
@@ -58,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     fullName,
                     (v.length >= 3 && v.length <= 120 && nameRegex.test(v))
                         ? ''
-                        : 'Full name must contain only letters and spaces (3–120 characters).'
+                        : t('Full name must contain only letters and spaces (3–120 characters).')
                 );
                 if (!ok) valid = false;
             }
@@ -67,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (email) {
                 const ok = setFieldError(
                     email,
-                    emailRegex.test(email.value.trim()) ? '' : 'Please enter a valid email address.'
+                    emailRegex.test(email.value.trim()) ? '' : t('Please enter a valid email address.')
                 );
                 if (!ok) valid = false;
             }
@@ -77,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const v = phone.value.trim();
                 const ok = setFieldError(
                     phone,
-                    (v === '' || phoneRegex.test(v)) ? '' : 'Phone must contain 8 to 20 digits.'
+                    (v === '' || phoneRegex.test(v)) ? '' : t('Phone must contain 8 to 20 digits.')
                 );
                 if (!ok) valid = false;
             }
@@ -89,10 +90,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 const isLogin = form.dataset.formType === 'login';
                 let msg = '';
                 if (isLogin) {
-                    if (v === '') msg = 'Password is required.';
+                    if (v === '') msg = t('Password is required.');
                 } else if (isRequired || v !== '') {
                     if (v.length < 8 || !/[A-Za-z]/.test(v) || !/[0-9]/.test(v)) {
-                        msg = 'Password must be at least 8 characters and include letters and digits.';
+                        msg = t('Password must be at least 8 characters and include letters and digits.');
                     }
                 }
                 if (!setFieldError(password, msg)) valid = false;
@@ -101,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (confirm && (isRequired || v !== '')) {
                     const ok = setFieldError(
                         confirm,
-                        confirm.value === v ? '' : 'Passwords do not match.'
+                        confirm.value === v ? '' : t('Passwords do not match.')
                     );
                     if (!ok) valid = false;
                 }

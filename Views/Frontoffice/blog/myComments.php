@@ -8,23 +8,23 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Your Activity</span>
-            <h1 class="h2 mb-1">My Comments</h1>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Your Activity') ?></span>
+            <h1 class="h2 mb-1"><?= tr('My Comments') ?></h1>
             <p class="text-silver mb-0">
-                You have published <?= count($comments) ?> comment<?= count($comments) === 1 ? '' : 's' ?> across HB FITNESS articles.
+                <?= tr('You have published') ?> <?= count($comments) ?> <?= tr('comment') ?><?= count($comments) === 1 ? '' : 's' ?> <?= tr('across HB FITNESS articles.') ?>
             </p>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            <i class="fa-solid fa-newspaper me-1"></i>Browse Articles
+            <i class="fa-solid fa-newspaper me-1"></i><?= tr('Browse Articles') ?>
         </a>
     </div>
 
     <?php if (empty($comments)): ?>
         <div class="hb-card hb-empty-state reveal">
             <i class="fa-regular fa-comments"></i>
-            <h4>No Comments Yet</h4>
-            <p class="mb-3">Read an article and share your thoughts with the HB FITNESS community.</p>
-            <a href="index.php?action=articles" class="btn btn-hb-primary btn-sm">Explore Articles</a>
+            <h4><?= tr('No Comments Yet') ?></h4>
+            <p class="mb-3"><?= tr('Read an article and share your thoughts with the HB FITNESS community.') ?></p>
+            <a href="index.php?action=articles" class="btn btn-hb-primary btn-sm"><?= tr('Explore Articles') ?></a>
         </div>
     <?php else: ?>
         <div class="d-flex flex-column gap-3 reveal">
@@ -32,7 +32,7 @@ ob_start();
                 <div class="hb-card">
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                         <div>
-                            <span class="small text-muted-hb">On Article:</span>
+                            <span class="small text-muted-hb"><?= tr('On Article:') ?></span>
                             <a href="index.php?action=article_details&id=<?= $comment->getArticleId() ?>" class="fw-semibold ms-1">
                                 <?= htmlspecialchars($comment->getArticleTitle(), ENT_QUOTES, 'UTF-8') ?>
                             </a>
@@ -49,13 +49,13 @@ ob_start();
 
                     <div class="d-flex gap-2">
                         <a href="index.php?action=article_details&id=<?= $comment->getArticleId() ?>" class="btn btn-hb-outline btn-sm">
-                            <i class="fa-solid fa-eye me-1"></i>View Article
+                            <i class="fa-solid fa-eye me-1"></i><?= tr('View Article') ?>
                         </a>
                         <a href="index.php?action=update_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-outline btn-sm">
-                            <i class="fa-solid fa-pen me-1"></i>Edit
+                            <i class="fa-solid fa-pen me-1"></i><?= tr('Edit') ?>
                         </a>
                         <a href="index.php?action=delete_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-danger btn-sm">
-                            <i class="fa-solid fa-trash me-1"></i>Delete
+                            <i class="fa-solid fa-trash me-1"></i><?= tr('Delete') ?>
                         </a>
                     </div>
                 </div>

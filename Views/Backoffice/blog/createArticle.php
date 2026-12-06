@@ -13,19 +13,19 @@ ob_start();
     <div class="mx-auto" style="max-width: 820px;">
         <div class="mb-3">
             <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline btn-sm">
-                <i class="fa-solid fa-arrow-left me-1"></i>Back to Articles
+                <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Articles') ?>
             </a>
         </div>
 
         <div class="hb-card">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Article Authoring</span>
-                    <h1 class="h3 mb-0 mt-1">Publish New Fitness Article</h1>
+                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Article Authoring') ?></span>
+                    <h1 class="h3 mb-0 mt-1"><?= tr('Publish New Fitness Article') ?></h1>
                 </div>
                 <span class="hb-badge <?= $isAdmin ? 'hb-badge-admin' : 'hb-badge-coach' ?>">
                     <i class="fa-solid <?= $isAdmin ? 'fa-shield-halved' : 'fa-medal' ?>"></i>
-                    Author: <?= htmlspecialchars($currentUser['full_name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= tr('Author:') ?> <?= htmlspecialchars($currentUser['full_name'], ENT_QUOTES, 'UTF-8') ?>
                 </span>
             </div>
 
@@ -34,7 +34,7 @@ ob_start();
                     <i class="fa-solid fa-triangle-exclamation mt-1"></i>
                     <ul class="mb-0 ps-3">
                         <?php foreach ($errors as $err): ?>
-                            <li><?= htmlspecialchars((string)$err, ENT_QUOTES, 'UTF-8') ?></li>
+                            <li><?= htmlspecialchars(tr((string)$err), ENT_QUOTES, 'UTF-8') ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -44,13 +44,13 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
                 <div class="mb-3">
-                    <label for="article-title" class="form-label">Article Title <span class="text-coral">*</span></label>
+                    <label for="article-title" class="form-label"><?= tr('Article Title') ?> <span class="text-coral">*</span></label>
                     <input
                         type="text"
                         id="article-title"
                         name="title"
                         class="form-control hb-input"
-                        placeholder="e.g. Progressive Overload: Building Lean Muscle Safely"
+                        placeholder="<?= htmlspecialchars(tr('e.g. Progressive Overload: Building Lean Muscle Safely'), ENT_QUOTES, 'UTF-8') ?>"
                         value="<?= htmlspecialchars((string)($old['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                         maxlength="180"
                         required
@@ -58,38 +58,38 @@ ob_start();
                 </div>
 
                 <div class="mb-3">
-                    <label for="article-content" class="form-label">Article Content <span class="text-coral">*</span></label>
+                    <label for="article-content" class="form-label"><?= tr('Article Content') ?> <span class="text-coral">*</span></label>
                     <textarea
                         id="article-content"
                         name="content"
                         rows="9"
                         class="form-control hb-textarea"
-                        placeholder="Write the full training, nutrition, or recovery article..."
+                        placeholder="<?= htmlspecialchars(tr('Write the full training, nutrition, or recovery article...'), ENT_QUOTES, 'UTF-8') ?>"
                         required
                     ><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
 
                 <div class="mb-4">
-                    <label for="article-recipe" class="form-label">Optional Linked Recipe ID</label>
+                    <label for="article-recipe" class="form-label"><?= tr('Optional Linked Recipe ID') ?></label>
                     <input
                         type="number"
                         id="article-recipe"
                         name="recipe_id"
                         class="form-control hb-input"
-                        placeholder="Leave empty if not linked to a nutrition recipe"
+                        placeholder="<?= htmlspecialchars(tr('Leave empty if not linked to a nutrition recipe'), ENT_QUOTES, 'UTF-8') ?>"
                         min="1"
                         value="<?= htmlspecialchars((string)($old['recipe_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                     >
                     <div class="form-text text-muted-hb">
-                        Nullable reference field prepared for future integration with the team's Nutrition / Recipe module.
+                        <?= tr("Nullable reference field prepared for future integration with the team's Nutrition / Recipe module.") ?>
                     </div>
                 </div>
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-primary">
-                        <i class="fa-solid fa-paper-plane me-1"></i>Publish Article
+                        <i class="fa-solid fa-paper-plane me-1"></i><?= tr('Publish Article') ?>
                     </button>
-                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline">Cancel</a>
+                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>

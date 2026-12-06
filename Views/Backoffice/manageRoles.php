@@ -11,7 +11,7 @@ ob_start();
         <i class="fa-solid fa-triangle-exclamation mt-1"></i>
         <div>
             <?php foreach ($errors as $err): ?>
-                <div><?= htmlspecialchars((string)$err, ENT_QUOTES, 'UTF-8') ?></div>
+                <div><?= htmlspecialchars(tr((string)$err), ENT_QUOTES, 'UTF-8') ?></div>
             <?php endforeach; ?>
         </div>
     </div>
@@ -22,8 +22,8 @@ ob_start();
         <div class="col-md-4">
             <div class="bo-stat-card">
                 <div>
-                    <div class="eyebrow mb-1">Role &middot; <?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?></div>
-                    <div class="font-heading fs-2 fw-bold"><?= $r->getUsersCount() ?> User(s)</div>
+                    <div class="eyebrow mb-1"><?= tr('Role ·') ?> <?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="font-heading fs-2 fw-bold"><?= $r->getUsersCount() ?> <?= tr('User(s)') ?></div>
                 </div>
                 <span class="hb-badge hb-badge-<?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?>">
                     <?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?>
@@ -36,21 +36,21 @@ ob_start();
 <div class="hb-card">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
-            <div class="eyebrow mb-1">Access Governance</div>
-            <h2 class="h5 text-uppercase mb-0">Assign Roles &amp; Account Statuses</h2>
+            <div class="eyebrow mb-1"><?= tr('Access Governance') ?></div>
+            <h2 class="h5 text-uppercase mb-0"><?= tr('Assign Roles & Account Statuses') ?></h2>
         </div>
-        <a href="index.php?action=admin_users" class="btn btn-hb-dark btn-sm">Back to User Directory</a>
+        <a href="index.php?action=admin_users" class="btn btn-hb-dark btn-sm"><?= tr('Back to User Directory') ?></a>
     </div>
 
     <div class="table-responsive">
         <table class="hb-table">
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>User</th>
-                    <th>Assigned Role</th>
-                    <th>Account Status</th>
-                    <th>Apply</th>
+                    <th><?= tr('ID') ?></th>
+                    <th><?= tr('User') ?></th>
+                    <th><?= tr('Assigned Role') ?></th>
+                    <th><?= tr('Account Status') ?></th>
+                    <th><?= tr('Apply') ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -63,7 +63,7 @@ ob_start();
                             <div class="fw-bold">
                                 <?= htmlspecialchars($u->getFullName(), ENT_QUOTES, 'UTF-8') ?>
                                 <?php if ($isSelf): ?>
-                                    <span class="hb-badge hb-badge-admin ms-1" style="font-size:0.62rem;">YOU</span>
+                                    <span class="hb-badge hb-badge-admin ms-1" style="font-size:0.62rem;"><?= tr('YOU') ?></span>
                                 <?php endif; ?>
                             </div>
                             <small class="text-silver"><?= htmlspecialchars($u->getEmail(), ENT_QUOTES, 'UTF-8') ?></small>
@@ -95,7 +95,7 @@ ob_start();
 
                                 <div class="col-sm-4">
                                     <button type="submit" class="btn btn-hb-primary btn-sm w-100">
-                                        <i class="fa-solid fa-floppy-disk me-1"></i> Save
+                                        <i class="fa-solid fa-floppy-disk me-1"></i> <?= tr('Save') ?>
                                     </button>
                                 </div>
                             </form>
@@ -103,7 +103,7 @@ ob_start();
                     </tr>
                 <?php endforeach; ?>
                 <?php if (empty($users)): ?>
-                    <tr><td colspan="5" class="text-center text-silver py-4">No users available.</td></tr>
+                    <tr><td colspan="5" class="text-center text-silver py-4"><?= tr('No users available.') ?></td></tr>
                 <?php endif; ?>
             </tbody>
         </table>

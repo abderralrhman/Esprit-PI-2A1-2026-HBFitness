@@ -3,9 +3,9 @@ $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTE
 ob_start();
 ?>
 <div class="container py-5">
-    <h1 class="mb-4">Events</h1>
+    <h1 class="mb-4"><?= tr('Events') ?></h1>
     <?php if ($events === []): ?>
-        <p class="hb-card">No events have been added yet.</p>
+        <p class="hb-card"><?= tr('No events have been added yet.') ?></p>
     <?php else: ?>
         <div class="row g-3">
             <?php foreach ($events as $details): ?>
@@ -18,24 +18,24 @@ ob_start();
                         <h2 class="h5"><?= $escape($event->getTitle()) ?></h2>
                         <p class="mb-1">
                             <time datetime="<?= $escape(str_replace(' ', 'T', $event->getEventDate())) ?>">
-                                <?= $escape($event->getEventDate()) ?> (Tunis)
+                                <?= $escape($event->getEventDate()) ?> <?= tr('(Tunis)') ?>
                             </time>
                         </p>
                         <p><?= $escape($event->getLocation()) ?></p>
                         <?php if ($details['sponsorName'] !== null): ?>
-                            <p class="text-silver">Sponsored by <?= $escape($details['sponsorName']) ?></p>
+                            <p class="text-silver"><?= tr('Sponsored by') ?> <?= $escape($details['sponsorName']) ?></p>
                         <?php endif; ?>
                         <p class="text-silver">
                             <?php if ($event->hasStarted()): ?>
-                                Registration closed
+                                <?= tr('Registration closed') ?>
                             <?php elseif ($remaining === 0): ?>
-                                Full
+                                <?= tr('Full') ?>
                             <?php else: ?>
-                                <?= $remaining ?> <?= $remaining === 1 ? 'place' : 'places' ?> available
+                                <?= $remaining ?> <?= $remaining === 1 ? 'place' : 'places' ?> <?= tr('available') ?>
                             <?php endif; ?>
                         </p>
                         <a class="btn btn-hb-primary mt-auto align-self-start" href="index.php?action=event&amp;id=<?= $event->getId() ?>"
-                           aria-label="View event <?= $escape($event->getTitle()) ?>">View event</a>
+                           aria-label="<?= $escape(tr('View event')) ?> <?= $escape($event->getTitle()) ?>"><?= tr('View event') ?></a>
                     </article>
                 </div>
             <?php endforeach; ?>

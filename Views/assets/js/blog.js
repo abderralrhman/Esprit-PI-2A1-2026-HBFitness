@@ -3,6 +3,7 @@
  * ============================================================================ */
 
 document.addEventListener('DOMContentLoaded', () => {
+    const characterLabel = window.HBFitnessI18n?.characters || 'characters';
     // 1. Live character counter for textareas with data-max-chars
     document.querySelectorAll('textarea[data-max-chars]').forEach((textarea) => {
         const max = parseInt(textarea.getAttribute('data-max-chars') || '1000', 10);
@@ -12,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const update = () => {
             const len = textarea.value.trim().length;
-            counter.textContent = `${len} / ${max} characters`;
+            counter.textContent = `${len} / ${max} ${characterLabel}`;
             counter.classList.remove('near-limit', 'over-limit');
             if (len > max) {
                 counter.classList.add('over-limit');

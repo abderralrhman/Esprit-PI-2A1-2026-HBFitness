@@ -12,15 +12,15 @@ ob_start();
     <div class="mx-auto" style="max-width: 720px;">
         <div class="mb-3">
             <a href="index.php?action=<?= htmlspecialchars($backRoute, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline btn-sm">
-                <i class="fa-solid fa-arrow-left me-1"></i>Back
+                <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back') ?>
             </a>
         </div>
 
         <div class="hb-card reveal">
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Update Comment #<?= $comment->getId() ?></span>
-            <h1 class="h3 mt-1 mb-2">Edit Comment</h1>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Update Comment #') ?><?= $comment->getId() ?></span>
+            <h1 class="h3 mt-1 mb-2"><?= tr('Edit Comment') ?></h1>
             <p class="text-silver small mb-4">
-                Related Article: <strong class="text-white"><?= htmlspecialchars($comment->getArticleTitle(), ENT_QUOTES, 'UTF-8') ?></strong>
+                <?= tr('Related Article:') ?> <strong class="text-white"><?= htmlspecialchars($comment->getArticleTitle(), ENT_QUOTES, 'UTF-8') ?></strong>
             </p>
 
             <?php if (!empty($errors)): ?>
@@ -28,7 +28,7 @@ ob_start();
                     <i class="fa-solid fa-triangle-exclamation mt-1"></i>
                     <ul class="mb-0 ps-3">
                         <?php foreach ($errors as $err): ?>
-                            <li><?= htmlspecialchars((string)$err, ENT_QUOTES, 'UTF-8') ?></li>
+                            <li><?= htmlspecialchars(tr((string)$err), ENT_QUOTES, 'UTF-8') ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -42,7 +42,7 @@ ob_start();
                 <?php endif; ?>
 
                 <div class="mb-3">
-                    <label for="update-comment-content" class="form-label">Comment Content</label>
+                    <label for="update-comment-content" class="form-label"><?= tr('Comment Content') ?></label>
                     <textarea
                         id="update-comment-content"
                         name="content"
@@ -52,14 +52,14 @@ ob_start();
                         data-counter-target="update-comment-counter"
                         required
                     ><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
-                    <div id="update-comment-counter" class="hb-char-counter mt-1">0 / 1000 characters</div>
+                    <div id="update-comment-counter" class="hb-char-counter mt-1"><?= tr('0 / 1000 characters') ?></div>
                 </div>
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-primary">
-                        <i class="fa-solid fa-floppy-disk me-1"></i>Save Changes
+                        <i class="fa-solid fa-floppy-disk me-1"></i><?= tr('Save Changes') ?>
                     </button>
-                    <a href="index.php?action=<?= htmlspecialchars($backRoute, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline">Cancel</a>
+                    <a href="index.php?action=<?= htmlspecialchars($backRoute, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>

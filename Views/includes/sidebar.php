@@ -39,98 +39,98 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
         <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;">
         <div>
             <div class="font-heading fw-bold" style="font-size:1.15rem;line-height:1;">
-                <span class="text-silver">HB</span> <span class="text-coral"><?= $isAdmin ? 'ADMIN' : 'COACH' ?></span>
+                <span class="text-silver">HB</span> <span class="text-coral"><?= $isAdmin ? tr('ADMIN') : tr('COACH') ?></span>
             </div>
-            <small class="eyebrow bo-sidebar-kicker"><?= $isAdmin ? 'Access Panel' : 'Coaching Console' ?></small>
+            <small class="eyebrow bo-sidebar-kicker"><?= $isAdmin ? tr('Access Panel') : tr('Coaching Console') ?></small>
         </div>
     </div>
 
     <nav class="bo-sidebar-nav">
         <?php if ($isAdmin): ?>
-            <div class="bo-nav-label bo-nav-overview"><span aria-hidden="true"></span>Overview</div>
+            <div class="bo-nav-label bo-nav-overview"><span aria-hidden="true"></span><?= tr('Overview') ?></div>
             <a href="index.php?action=admin_dashboard" class="bo-nav-link <?= $boActive('admin_dashboard') ?>">
-                <i class="fa-solid fa-chart-line"></i> Dashboard
+                <i class="fa-solid fa-chart-line"></i> <?= tr('Dashboard') ?>
             </a>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles'], true) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-users bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>User Management</span>
+                    <span><?= tr('User Management') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=admin_users" class="bo-nav-link <?= $boActive('admin_users') ?>">
-                    <i class="fa-solid fa-users"></i> All Users
+                    <i class="fa-solid fa-users"></i> <?= tr('All Users') ?>
                 </a>
                 <a href="index.php?action=admin_create_user" class="bo-nav-link <?= $boActive('admin_create_user') ?>">
-                    <i class="fa-solid fa-user-plus"></i> Create User
+                    <i class="fa-solid fa-user-plus"></i> <?= tr('Create User') ?>
                 </a>
                 <a href="index.php?action=admin_roles" class="bo-nav-link <?= $boActive('admin_roles') ?>">
-                    <i class="fa-solid fa-user-shield"></i> Roles &amp; Statuses
+                    <i class="fa-solid fa-user-shield"></i> <?= tr('Roles & Statuses') ?>
                 </a>
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_workouts', 'workouts']) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-dumbbell bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Workout Programs</span>
+                    <span><?= tr('Workout Programs') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=admin_workouts" class="bo-nav-link <?= $boActive('admin_workouts') ?>">
-                    <i class="fa-solid fa-dumbbell"></i> Manage Workouts
+                    <i class="fa-solid fa-dumbbell"></i> <?= tr('Manage Workouts') ?>
                 </a>
                 <a href="index.php?action=workouts" class="bo-nav-link">
-                    <i class="fa-solid fa-list"></i> Browse Plans
+                    <i class="fa-solid fa-list"></i> <?= tr('Browse Plans') ?>
                 </a>
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_recipes', 'recipes']) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-utensils bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Nutrition &amp; Recipes</span>
+                    <span><?= tr('Nutrition & Recipes') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=admin_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>">
-                    <i class="fa-solid fa-utensils"></i> Manage Recipes
+                    <i class="fa-solid fa-utensils"></i> <?= tr('Manage Recipes') ?>
                 </a>
                 <a href="index.php?action=recipes" class="bo-nav-link">
-                    <i class="fa-solid fa-book-open"></i> Browse Recipes
+                    <i class="fa-solid fa-book-open"></i> <?= tr('Browse Recipes') ?>
                 </a>
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['market_admin', 'store']) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-cart-shopping bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Marketplace</span>
+                    <span><?= tr('Marketplace') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=market_admin" class="bo-nav-link <?= $boActive('market_admin') ?>">
-                    <i class="fa-solid fa-shop"></i> Market Admin
+                    <i class="fa-solid fa-shop"></i> <?= tr('Market Admin') ?>
                 </a>
                 <a href="index.php?action=store" class="bo-nav-link">
-                    <i class="fa-solid fa-bag-shopping"></i> View Storefront
+                    <i class="fa-solid fa-bag-shopping"></i> <?= tr('View Storefront') ?>
                 </a>
             </details>
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'blog']) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-file-lines bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Blog Management</span>
+                    <span><?= tr('Blog Management') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=admin_blog_dashboard" class="bo-nav-link <?= $boActive('admin_blog_dashboard') ?>">
-                    <i class="fa-solid fa-gauge-high"></i> Blog Overview
+                    <i class="fa-solid fa-gauge-high"></i> <?= tr('Blog Overview') ?>
                 </a>
                 <a href="index.php?action=admin_articles" class="bo-nav-link <?= $boActive('admin_articles') ?>">
-                    <i class="fa-solid fa-newspaper"></i> All Articles
+                    <i class="fa-solid fa-newspaper"></i> <?= tr('All Articles') ?>
                 </a>
                 <a href="index.php?action=create_article" class="bo-nav-link <?= $boActive('admin_create_article') ?>">
-                    <i class="fa-solid fa-pen-nib"></i> New Article
+                    <i class="fa-solid fa-pen-nib"></i> <?= tr('New Article') ?>
                 </a>
                 <a href="index.php?action=admin_comments" class="bo-nav-link <?= $boActive('admin_comments') ?>">
-                    <i class="fa-solid fa-comments"></i> Moderate Comments
+                    <i class="fa-solid fa-comments"></i> <?= tr('Moderate Comments') ?>
                 </a>
                 <a href="index.php?action=blog" class="bo-nav-link">
-                    <i class="fa-solid fa-globe"></i> View Public Blog
+                    <i class="fa-solid fa-globe"></i> <?= tr('View Public Blog') ?>
                 </a>
             </details>
 
@@ -140,18 +140,18 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             ]) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-calendar-days bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Events &amp; Sponsors</span>
+                    <span><?= tr('Events & Sponsors') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=admin_events" class="bo-nav-link <?= in_array(
                     $currentPage, ['admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations'], true
                 ) ? 'active' : '' ?>">
-                    <i class="fa-solid fa-calendar-days"></i> Events
+                    <i class="fa-solid fa-calendar-days"></i> <?= tr('Events') ?>
                 </a>
                 <a href="index.php?action=admin_sponsors" class="bo-nav-link <?= in_array(
                     $currentPage, ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor'], true
                 ) ? 'active' : '' ?>">
-                    <i class="fa-solid fa-handshake"></i> Sponsors
+                    <i class="fa-solid fa-handshake"></i> <?= tr('Sponsors') ?>
                 </a>
             </details>
         <?php endif; ?>
@@ -160,23 +160,31 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions']) ?>>
                 <summary class="bo-nav-label">
                     <i class="fa-solid fa-user-group bo-nav-section-icon" aria-hidden="true"></i>
-                    <span>Coaching Sessions</span>
+                    <span><?= tr('Coaching Sessions') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
                 <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions'], true) ? 'active' : '' ?>">
-                    <i class="fa-solid fa-calendar-plus"></i> Manage Sessions
+                    <i class="fa-solid fa-calendar-plus"></i> <?= tr('Manage Sessions') ?>
                 </a>
             </details>
         <?php endif; ?>
         
         <?php if (!$isAdmin): ?>
                 <a href="index.php?action=coach_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>">
-                    <i class="fa-solid fa-utensils"></i> Manage Recipes
+                    <i class="fa-solid fa-utensils"></i> <?= tr('Manage Recipes') ?>
                 </a>
         <?php endif; ?>
     </nav>
 
     <div class="bo-sidebar-footer">
+        <div class="language-switch bo-language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>">
+            <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
+               lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>"
+               <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
+            <a href="<?= htmlspecialchars(language_switch_url('ar'), ENT_QUOTES, 'UTF-8') ?>"
+               lang="ar" hreflang="ar" class="<?= current_language() === 'ar' ? 'active' : '' ?>"
+               <?= current_language() === 'ar' ? 'aria-current="page"' : '' ?>><?= tr('Arabic') ?></a>
+        </div>
         <a href="index.php?action=<?= htmlspecialchars($profileAction, ENT_QUOTES, 'UTF-8') ?>" class="bo-sidebar-profile d-flex align-items-center gap-2 text-decoration-none text-white">
             <div class="bo-sidebar-avatar">
                 <div class="hb-avatar" style="font-size:0.85rem;">
@@ -188,11 +196,11 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <div class="fw-bold text-truncate" style="font-size:0.86rem;">
                     <?= htmlspecialchars($sideUserName, ENT_QUOTES, 'UTF-8') ?>
                 </div>
-                <div class="eyebrow" style="font-size:0.65rem;"><?= htmlspecialchars(ucfirst($sideUserRole), ENT_QUOTES, 'UTF-8') ?></div>
+                <div class="eyebrow" style="font-size:0.65rem;"><?= htmlspecialchars(tr(ucfirst($sideUserRole)), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </a>
         <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm w-100">
-            <i class="fa-solid fa-right-from-bracket me-1"></i> Sign Out
+            <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Sign Out') ?>
         </a>
     </div>
 </aside>

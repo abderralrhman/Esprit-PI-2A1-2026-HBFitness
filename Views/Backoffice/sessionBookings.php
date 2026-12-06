@@ -3,18 +3,18 @@ ob_start();
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
     <div>
-        <div class="eyebrow mb-1">Session bookings</div>
+        <div class="eyebrow mb-1"><?= tr('Session bookings') ?></div>
         <h1 class="h3 text-uppercase mb-0"><?= htmlspecialchars($session->getTitle(), ENT_QUOTES, 'UTF-8') ?></h1>
     </div>
     <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions' ?>" class="btn btn-hb-outline">
-        <i class="fa-solid fa-arrow-left me-1"></i>Back to Sessions
+        <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Sessions') ?>
     </a>
 </div>
 
 <div class="hb-card">
     <div class="table-responsive">
         <table class="hb-table">
-            <thead><tr><th>Member</th><th>Status</th><th>Booked At</th></tr></thead>
+            <thead><tr><th><?= tr('Member') ?></th><th><?= tr('Status') ?></th><th><?= tr('Booked At') ?></th></tr></thead>
             <tbody>
             <?php foreach ($bookings as $booking): ?>
                 <tr>
@@ -24,7 +24,7 @@ ob_start();
                 </tr>
             <?php endforeach; ?>
             <?php if (empty($bookings)): ?>
-                <tr><td colspan="3" class="text-center text-silver py-4">No bookings yet.</td></tr>
+                <tr><td colspan="3" class="text-center text-silver py-4"><?= tr('No bookings yet.') ?></td></tr>
             <?php endif; ?>
             </tbody>
         </table>
