@@ -1,44 +1,16 @@
 <?php
 declare(strict_types=1);
 
-$escape = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-?>
-<!doctype html>
-<html lang="<?= htmlspecialchars(current_language(), ENT_QUOTES, 'UTF-8') ?>" dir="<?= current_direction() ?>">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111113">
-  <title><?= isset($selectedListing) && $selectedListing ? $escape($selectedListing['title']) . ' — ' : '' ?><?= tr('Atelier Market') ?></title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="front-office.css">
-</head>
-<body class="storefront">
-  <header class="store-header">
-    <a class="store-brand" href="index.php?page=store" aria-label="<?= htmlspecialchars(tr('Atelier Market storefront'), ENT_QUOTES, 'UTF-8') ?>">
-      <span class="store-brand-mark">a<span>.</span></span>
-      <span>atelier<small><?= tr('sports marketplace') ?></small></span>
-    </a>
-    <nav class="store-nav" aria-label="<?= htmlspecialchars(tr('Store navigation'), ENT_QUOTES, 'UTF-8') ?>">
-      <a class="store-nav-active" href="index.php?page=store"><?= tr('Store') ?></a>
-      <a href="#categories"><?= tr('Categories') ?></a>
-      <a href="index.php?action=home"><?= tr('Home') ?></a>
-    </nav>
-    <div style="display:flex;align-items:center;gap:8px;">
-      <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>">
-        <a href="<?= $escape(language_switch_url('en')) ?>" lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>">EN</a>
-        <a href="<?= $escape(language_switch_url('ar')) ?>" lang="ar" hreflang="ar" class="<?= current_language() === 'ar' ? 'active' : '' ?>"><?= tr('Arabic') ?></a>
-      </div>
-      <a class="store-admin-link" href="index.php?action=register" style="background:#E8405E;border-color:#E8405E;"><?= tr('Sign Up') ?></a>
-      <a class="store-admin-link" href="index.php?page=admin" aria-label="<?= htmlspecialchars(tr('Switch to Back Office'), ENT_QUOTES, 'UTF-8') ?>"><?= tr('Back Office') ?> <span>↗</span></a>
-    </div>
-  </header>
+global $currentUser;
 
-  <main>
-    <?php if (!empty($flashMessage)): ?>
-      <div class="store-flash store-flash-<?= $escape($flashMessage['type']) ?>" role="status"><?= $escape(tr($flashMessage['text'])) ?></div>
+$escape = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$storeFlashMessage = is_array($flashMessage ?? null) ? $flashMessage : null;
+$flashMessage = null;
+ob_start();
+?>
+<div class="store-page">
+    <?php if ($storeFlashMessage !== null): ?>
+      <div class="store-flash store-flash-<?= $escape($storeFlashMessage['type']) ?>" role="status"><?= $escape(tr($storeFlashMessage['text'])) ?></div>
     <?php endif; ?>
 
     <?php if (isset($selectedListing) && $selectedListing !== null): ?>
@@ -47,7 +19,7 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
         <div class="detail-grid">
           <div class="detail-visual"><span><?= $escape($selectedListing['icon']) ?></span></div>
           <div class="detail-copy">
-            <span class="product-category"><?= $escape($selectedListing['categoryLabel']) ?></span>
+            <span class="product-category"><?= $escape(tr($selectedListing['categoryLabel'])) ?></span>
             <h1><?= $escape($selectedListing['title']) ?></h1>
             <p class="detail-condition"><?= $escape(tr($selectedListing['condition'])) ?> · <?= tr('listed by') ?> <?= $escape($selectedListing['seller']) ?></p>
             <?php if ($selectedListing['description'] !== ''): ?>
@@ -75,7 +47,7 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
     <?php else: ?>
       <section class="store-hero">
         <div class="hero-copy">
-          <span class="hero-kicker"><?= tr('MOVE · SHARE · REPEAT') ?></span>
+          <span class="hero-kicker"><?= tr('HB FITNESS') ?> · <?= tr('Train smart. Reuse more.') ?></span>
           <h1><?= tr('Keep the sport going.') ?><br><span><?= tr('Give gear a new life.') ?></span></h1>
           <p><?= tr('Discover pre-loved sports equipment, selected by a community of enthusiasts.') ?></p>
           <a class="store-button" href="#catalogue"><?= tr('Explore the store') ?> <span>↓</span></a>
@@ -86,7 +58,10 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
       <section class="store-content" id="catalogue">
         <div class="section-heading">
           <div><span class="section-kicker"><?= tr('OUR SELECTION') ?></span><h2><?= tr('Ready for your next challenge?') ?></h2><p><?= tr('Quality equipment, ready for a new life.') ?></p></div>
-          <span class="product-count"><?= count($listings) ?> <?= count($listings) === 1 ? tr('item') : tr('items') ?></span>
+          <div class="section-heading-meta">
+            <span class="product-count"><?= count($listings) ?> <?= count($listings) === 1 ? tr('item') : tr('items') ?></span>
+            <a class="store-management-link" href="index.php?page=admin"><?= tr('Marketplace management') ?> <span>↗</span></a>
+          </div>
         </div>
 
         <div class="catalogue-tools" id="categories">
@@ -111,11 +86,11 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
           <div class="product-grid">
             <?php foreach ($listings as $index => $listing): ?>
               <article class="product-card">
-                <a class="product-art product-art-<?= $index % 5 ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="View <?= $escape($listing['title']) ?>">
-                  <span class="product-art-icon"><?= $escape($listing['icon']) ?></span><span class="product-art-tag"><?= $escape($listing['condition']) ?></span>
+                <a class="product-art product-art-<?= $index % 5 ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?> <?= $escape($listing['title']) ?>">
+                  <span class="product-art-icon"><?= $escape($listing['icon']) ?></span><span class="product-art-tag"><?= $escape(tr($listing['condition'])) ?></span>
                 </a>
                 <div class="product-card-body">
-                  <span class="product-category"><?= $escape($listing['categoryLabel']) ?></span>
+                  <span class="product-category"><?= $escape(tr($listing['categoryLabel'])) ?></span>
                   <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>
                   <div class="product-card-bottom"><strong>€<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= tr('View item') ?> <span>↗</span></a></div>
                   <div class="product-seller"><?= tr('Listed by') ?> <?= $escape($listing['seller']) ?></div>
@@ -126,8 +101,11 @@ $escape = static fn (mixed $value): string => htmlspecialchars((string) $value, 
         <?php endif; ?>
       </section>
     <?php endif; ?>
-  </main>
-
-  <footer class="store-footer"><a class="store-brand" href="index.php?page=store"><span class="store-brand-mark">a<span>.</span></span><span>atelier<small><?= tr('sports marketplace') ?></small></span></a><span><?= tr('Give your equipment a second life.') ?> <a href="index.php?page=admin"><?= tr('Marketplace management') ?> ↗</a></span></footer>
-</body>
-</html>
+</div>
+<?php
+$content = (string) ob_get_clean();
+$title = isset($selectedListing) && $selectedListing
+    ? $selectedListing['title'] . ' — ' . tr('Marketplace')
+    : tr('Marketplace') . ' — ' . tr('HB FITNESS');
+$currentPage = 'store';
+require __DIR__ . '/../layout.php';

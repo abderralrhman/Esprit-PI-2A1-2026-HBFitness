@@ -150,3 +150,6 @@ $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $cli
 <link href="Views/assets/css/frontoffice.css?v=3" rel="stylesheet">
 <?php endif; ?>
 <link href="Views/assets/css/blog.css?v=2" rel="stylesheet">
+<?php if (($currentPage ?? '') === 'store'): ?>
+<link href="Views/assets/css/store.css?v=1" rel="stylesheet">
+<?php endif; ?>

@@ -11,7 +11,7 @@ $isAdminLayout = false;
 <head>
     <?php require __DIR__ . '/includes/head.php'; ?>
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100<?= ($currentPage ?? '') === 'store' ? ' store-layout' : '' ?>">
     <canvas id="hb-canvas"></canvas>
     <div class="fo-app-layer d-flex flex-column min-vh-100">
     <?php require __DIR__ . '/includes/navbar.php'; ?>
