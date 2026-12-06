@@ -237,6 +237,7 @@ The Marketplace promotes sustainability by allowing users to buy and sell second
 - Equipment categories.
 - Product search and filtering.
 - Marketplace orders.
+- Public listing reviews; signed-in users can submit or update one review per listing.
 - Marketplace administration interfaces.
 - API endpoints.
 
@@ -587,7 +588,7 @@ For production, configure these Apache/PHP environment variables outside the pro
 
 The origin must match the URL users visit. Keep HTTPS enabled, and do not use a parent RP ID or a broad origin. The application stores passkey credentials in `passkey_credentials`; fresh imports of `hbfitess.sql` include this table. On an existing installation, import only the reviewed `passkey_credentials` table definition from that file or allow the application database account to create the table on first use. Never import the full schema over an existing database without a backup and review.
 
-The Marketplace currently has a separate setup file and may require additional configuration until database integration is completed.
+The Marketplace uses a separate `hb_fitness` database configured in `db.php`. Import `marketplace_setup.sql` for its categories, listings, orders, and listing reviews; review existing data before importing over an existing database.
 
 The Nutrition tables (`recipes`, `recipe_steps`) are created automatically the first time a recipe page is opened. `nutrition_setup.sql` contains the same schema if you prefer to import it manually. Uploaded step files are stored in the `uploads/recipes/` folder, which is created automatically.
 

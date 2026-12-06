@@ -69,6 +69,19 @@ CREATE TABLE IF NOT EXISTS market_order (
   FOREIGN KEY (buyer_id) REFERENCES `user`(id) ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS listing_review (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  listing_id INT NOT NULL,
+  user_id INT NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  comment TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_listing_review_listing_user (listing_id, user_id),
+  FOREIGN KEY (listing_id) REFERENCES listing(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
 INSERT INTO role (name)
 VALUES ('admin'), ('coach'), ('member')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
