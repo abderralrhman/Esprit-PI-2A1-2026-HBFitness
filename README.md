@@ -567,6 +567,17 @@ For a fresh local installation:
 
 Do not import SQL over an existing database without a backup and schema review.
 
+### Passkey sign-in (Windows Hello)
+
+Passkey sign-in is optional; the existing email-and-password login remains available. After a password sign-in, accounts without a passkey see an enrollment prompt with **Add passkey** and **Cancel** actions. The add action starts the authenticator directly without asking for a device name or password; passkeys can also be managed from the profile. Use a browser/device with WebAuthn support and serve the site over HTTPS in production. For local XAMPP testing, open the site consistently at `http://localhost/` (not a different hostname); the app derives the local RP ID and origin for `localhost` and `127.0.0.1`.
+
+For production, configure these Apache/PHP environment variables outside the project:
+
+- `HBFITESS_WEBAUTHN_RP_ID` — the exact host name, without scheme or port (for example, `fitness.example.com`).
+- `HBFITESS_WEBAUTHN_ORIGIN` — the exact HTTPS origin, with any non-default port and no path (for example, `https://fitness.example.com`).
+
+The origin must match the URL users visit. Keep HTTPS enabled, and do not use a parent RP ID or a broad origin. The application stores passkey credentials in `passkey_credentials`; fresh imports of `hbfitess.sql` include this table. On an existing installation, import only the reviewed `passkey_credentials` table definition from that file or allow the application database account to create the table on first use. Never import the full schema over an existing database without a backup and review.
+
 The Marketplace currently has a separate setup file and may require additional configuration until database integration is completed.
 
 The Nutrition tables (`recipes`, `recipe_steps`) are created automatically the first time a recipe page is opened. `nutrition_setup.sql` contains the same schema if you prefer to import it manually. Uploaded step files are stored in the `uploads/recipes/` folder, which is created automatically.

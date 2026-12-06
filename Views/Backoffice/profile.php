@@ -51,6 +51,7 @@ ob_start();
                 <div class="fw-bold"><?= htmlspecialchars($currentUser->getUpdatedAt(), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </div>
+        <?php require __DIR__ . '/../includes/passkey-management.php'; ?>
     </div>
 </div>
 <?php
