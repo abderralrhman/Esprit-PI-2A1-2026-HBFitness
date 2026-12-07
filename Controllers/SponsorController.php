@@ -40,11 +40,20 @@ final class SponsorController
         $csrfToken = $this->auth->getCsrfToken();
 
         switch ($action) {
-                case 'admin_sponsors':
-                    EventModuleRequest::allow('GET');
-                    $sponsors = $this->sponsors->listWithEventCounts();
-                    require __DIR__ . '/../Views/Backoffice/sponsors/index.php';
-                    return;
+               case 'admin_sponsors':
+    EventModuleRequest::allow('GET');
+
+    $sponsors = $this->sponsors->listWithEventCounts();
+
+    // Load events and registration details for each sponsor.
+    foreach ($sponsors as $index => $entry) {
+        $sponsors[$index]['events'] = $this->sponsors->eventsForSponsor(
+            $entry['sponsor']->getId()
+        );
+    }
+
+    require __DIR__ . '/../Views/Backoffice/sponsors/index.php';
+    return;
 
                     case 'admin_sponsor_qr':
     EventModuleRequest::allow('GET');
@@ -111,7 +120,75 @@ case 'admin_sponsor_qr_image':
                     $this->delete(EventModuleRequest::id());
 
                 case 'admin_create_sponsor':
-                case 'admin_update_sponsor':
+case 'admin_update_sponsor':
+
+    $method = EventModuleRequest::allow('GET', 'POST');
+
+    $sponsor = $action === 'admin_create_sponsor'
+        ? new Sponsor()
+        : $this->find(EventModuleRequest::id());
+
+    $errors = [];
+
+    $values = [
+        'name' => $sponsor->getName(),
+        'logo' => $sponsor->getLogo() ?? '',
+        'website' => $sponsor->getWebsite() ?? '',
+        'contact_email' => $sponsor->getContactEmail() ?? '',
+    ];
+
+    if ($method === 'POST') {
+
+        EventModuleRequest::requireCsrf($this->auth, $currentUser);
+
+        $values = EventModuleRequest::values($values, $errors);
+
+        // Remove the existing logo when requested,
+        // unless a replacement image was uploaded.
+        if (
+            ($_POST['remove_logo'] ?? '') === '1'
+            && !$this->hasSponsorLogoUpload()
+        ) {
+            $values['logo'] = '';
+        }
+
+        // Validate normal form fields.
+        $errors += $this->validate($values);
+
+        // Validate uploaded image.
+        $errors += $this->validateSponsorLogoUpload();
+
+        if ($errors === []) {
+
+            $newLogoPath = null;
+
+            // Store new uploaded image.
+            if ($this->hasSponsorLogoUpload()) {
+
+                $newLogoPath = $this->storeSponsorLogo($errors);
+
+                if ($newLogoPath !== null) {
+                    $values['logo'] = $newLogoPath;
+                }
+            }
+
+            if ($errors === []) {
+
+                $this->save(
+                    $sponsor->getId(),
+                    $values,
+                    $sponsor->getLogo(),
+                    $newLogoPath
+                );
+
+            }
+        }
+
+        http_response_code(422);
+    }
+
+    require __DIR__ . '/../Views/Backoffice/sponsors/form.php';
+    return;
                     $method = EventModuleRequest::allow('GET', 'POST');
                     $sponsor = $action === 'admin_create_sponsor' ? new Sponsor() : $this->find(EventModuleRequest::id());
                     $errors = [];
@@ -146,33 +223,20 @@ case 'admin_sponsor_qr_image':
     /**
  * Build the absolute public URL of a sponsor.
  */
+/**
+ * Build the absolute public URL of a sponsor.
+ */
 private function buildSponsorUrl(int $id): string
 {
-    $scheme = (
-        !empty($_SERVER['HTTPS'])
-        && $_SERVER['HTTPS'] !== 'off'
-    ) ? 'https' : 'http';
+    // LAN address of the computer running XAMPP.
+    $baseUrl = 'http://192.168.1.17/Esprit-PI-2A1-2026-HBFitness';
 
-    $host = (string) (
-        $_SERVER['HTTP_HOST']
-        ?? $_SERVER['SERVER_NAME']
-        ?? 'localhost'
-    );
-
-    if (!preg_match(
-        '/\A(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?\z/',
-        $host
-    )) {
-        throw new RuntimeException('Invalid application host.');
-    }
-
-    $basePath = defined('BASE_URL')
-        ? rtrim((string) BASE_URL, '/')
-        : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
-
-    return $scheme . '://' . $host . $basePath . '/index.php?' .
+    return $baseUrl . '/index.php?' .
         http_build_query(
-            ['action' => 'sponsor', 'id' => $id],
+            [
+                'action' => 'sponsor',
+                'id' => $id
+            ],
             '',
             '&',
             PHP_QUERY_RFC3986
@@ -200,15 +264,204 @@ private function qrEndpointUrl(
     return 'index.php?' . http_build_query($parameters);
 }
 
+/**
+ * Check whether a sponsor logo file was submitted.
+ */
+private function hasSponsorLogoUpload(): bool
+{
+    return isset($_FILES['logo_file'])
+        && is_array($_FILES['logo_file'])
+        && (int) ($_FILES['logo_file']['error'] ?? UPLOAD_ERR_NO_FILE)
+            !== UPLOAD_ERR_NO_FILE;
+}
+
+
+/**
+ * Validate uploaded sponsor logo.
+ *
+ * Accepted formats: PNG, JPEG and WEBP.
+ * Maximum file size: 3 MB.
+ */
+private function validateSponsorLogoUpload(): array
+{
+    $file = $_FILES['logo_file'] ?? null;
+
+    if (
+        !is_array($file)
+        || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE
+    ) {
+        return [];
+    }
+
+    if ((int) $file['error'] !== UPLOAD_ERR_OK) {
+        return [
+            'logo' => 'The image upload failed. Please try again.'
+        ];
+    }
+
+    $tmpPath = (string) ($file['tmp_name'] ?? '');
+    $fileSize = (int) ($file['size'] ?? 0);
+
+    if (!is_uploaded_file($tmpPath)) {
+        return [
+            'logo' => 'Invalid uploaded image.'
+        ];
+    }
+
+    if ($fileSize <= 0 || $fileSize > 3 * 1024 * 1024) {
+        return [
+            'logo' => 'The logo must not exceed 3 MB.'
+        ];
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($tmpPath);
+
+    $allowedTypes = [
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+    ];
+
+    if (!in_array($mime, $allowedTypes, true)) {
+        return [
+            'logo' => 'Choose a PNG, JPG or WEBP image.'
+        ];
+    }
+
+    $imageInfo = @getimagesize($tmpPath);
+
+    if (
+        $imageInfo === false
+        || ($imageInfo['mime'] ?? '') !== $mime
+        || $imageInfo[0] > 6000
+        || $imageInfo[1] > 6000
+        || ($imageInfo[0] * $imageInfo[1]) > 20000000
+    ) {
+        return [
+            'logo' => 'The uploaded image is invalid or too large.'
+        ];
+    }
+
+    return [];
+}
+
+
+/**
+ * Save a validated sponsor logo with a random filename.
+ */
+private function storeSponsorLogo(array &$errors): ?string
+{
+    $file = $_FILES['logo_file'] ?? [];
+
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file(
+        (string) ($file['tmp_name'] ?? '')
+    );
+
+    $extensions = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    ];
+
+    if (!isset($extensions[$mime])) {
+        $errors['logo'] = 'Unsupported image format.';
+        return null;
+    }
+
+    $directory = dirname(__DIR__) . '/uploads/sponsors';
+
+    if (
+        !is_dir($directory)
+        && !mkdir($directory, 0755, true)
+        && !is_dir($directory)
+    ) {
+        $errors['logo'] = 'Unable to create the image directory.';
+        return null;
+    }
+
+    if (!is_writable($directory)) {
+        $errors['logo'] = 'The image directory is not writable.';
+        return null;
+    }
+
+    try {
+        $filename = bin2hex(random_bytes(16))
+            . '.'
+            . $extensions[$mime];
+    } catch (Throwable $error) {
+        $errors['logo'] = 'Unable to generate a safe image filename.';
+        return null;
+    }
+
+    $destination = $directory . '/' . $filename;
+
+    if (!move_uploaded_file(
+        (string) $file['tmp_name'],
+        $destination
+    )) {
+        $errors['logo'] = 'Unable to save the uploaded image.';
+        return null;
+    }
+
+    return 'uploads/sponsors/' . $filename;
+}
+
+
+/**
+ * Validate both legacy and newly uploaded sponsor logo paths.
+ */
+private function validSponsorLogoPath(string $value): bool
+{
+    if (EventModuleRequest::validLogo($value)) {
+        return true;
+    }
+
+    return (bool) preg_match(
+        '~\Auploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp)\z~i',
+        $value
+    ) && is_file(dirname(__DIR__) . '/' . $value);
+}
+
+
+/**
+ * Delete only images managed by this sponsor upload system.
+ */
+private function deleteManagedSponsorLogo(?string $logo): void
+{
+    if (
+        $logo === null
+        || !preg_match(
+            '~\Auploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp)\z~i',
+            $logo
+        )
+    ) {
+        return;
+    }
+
+    $path = dirname(__DIR__) . '/' . $logo;
+
+    if (is_file($path) && !is_link($path)) {
+        unlink($path);
+    }
+}
+
     private function validate(array $values): array
     {
         $errors = [];
         if ($values['name'] === '' || mb_strlen($values['name'], 'UTF-8') > 120) {
             $errors['name'] = 'Enter a sponsor name of up to 120 characters.';
         }
-        if ($values['logo'] !== '' && (strlen($values['logo']) > 500 || !EventModuleRequest::validLogo($values['logo']))) {
-            $errors['logo'] = 'Choose an existing image under Views/assets/images/.';
-        }
+        if (
+    $values['logo'] !== ''
+    && (
+        strlen($values['logo']) > 500
+        || !$this->validSponsorLogoPath($values['logo'])
+    )
+) {
+    $errors['logo'] = 'Choose a valid sponsor logo.';
+}
+
         if ($values['website'] !== '' && (strlen($values['website']) > 500 || !EventModuleRequest::validWebsite($values['website']))) {
             $errors['website'] = 'Enter an HTTP or HTTPS URL of up to 500 characters.';
         }
@@ -219,24 +472,54 @@ private function qrEndpointUrl(
         return $errors;
     }
 
-    private function save(int $id, array $values): never
-    {
-        $sponsor = new Sponsor(
-            id: $id,
-            name: $values['name'],
-            logo: $values['logo'] !== '' ? $values['logo'] : null,
-            website: $values['website'] !== '' ? $values['website'] : null,
-            contactEmail: $values['contact_email'] !== '' ? $values['contact_email'] : null
-        );
+    private function save(
+    int $id,
+    array $values,
+    ?string $oldLogo = null,
+    ?string $newUploadedLogo = null
+): never {
+
+    $sponsor = new Sponsor(
+        id: $id,
+        name: $values['name'],
+        logo: $values['logo'] !== '' ? $values['logo'] : null,
+        website: $values['website'] !== '' ? $values['website'] : null,
+        contactEmail: $values['contact_email'] !== ''
+            ? $values['contact_email']
+            : null
+    );
+
+    try {
+
         if ($id === 0) {
+
             $this->sponsors->create($sponsor);
+
             AuthController::flash('Sponsor created.');
+
         } else {
+
             $this->sponsors->update($sponsor);
+
             AuthController::flash('Sponsor updated.');
+
         }
-        EventModuleRequest::redirect('admin_sponsors');
+
+    } catch (Throwable $error) {
+
+        // Remove the newly uploaded file if database saving fails.
+        $this->deleteManagedSponsorLogo($newUploadedLogo);
+
+        throw $error;
     }
+
+    // Delete the previous uploaded logo only after successful saving.
+    if ($id !== 0 && $oldLogo !== $values['logo']) {
+        $this->deleteManagedSponsorLogo($oldLogo);
+    }
+
+    EventModuleRequest::redirect('admin_sponsors');
+}
 
     private function delete(int $id): never
     {

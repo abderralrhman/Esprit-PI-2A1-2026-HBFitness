@@ -98,6 +98,19 @@ final class SponsorRepository
  *
  * @return list<array{id:int, title:string, location:string, event_date:string}>
  */
+/**
+ * Get all events linked to a sponsor,
+ * including registration counts and capacity.
+ *
+ * @return list<array{
+ *     id: int,
+ *     title: string,
+ *     location: string,
+ *     event_date: string,
+ *     capacity: int,
+ *     registrationsCount: int
+ * }>
+ */
 public function eventsForSponsor(int $sponsorId): array
 {
     if ($sponsorId <= 0) {
@@ -105,10 +118,24 @@ public function eventsForSponsor(int $sponsorId): array
     }
 
     $stmt = $this->db->prepare('
-        SELECT id, title, location, event_date
-        FROM events
-        WHERE sponsor_id = :sponsor_id
-        ORDER BY event_date ASC, id ASC
+        SELECT
+            e.id,
+            e.title,
+            e.location,
+            e.event_date,
+            e.capacity,
+
+            (
+                SELECT COUNT(*)
+                FROM event_registrations r
+                WHERE r.event_id = e.id
+            ) AS registrations_count
+
+        FROM events e
+
+        WHERE e.sponsor_id = :sponsor_id
+
+        ORDER BY e.event_date ASC, e.id ASC
     ');
 
     $stmt->execute([
@@ -121,6 +148,8 @@ public function eventsForSponsor(int $sponsorId): array
             'title' => (string) $row['title'],
             'location' => (string) $row['location'],
             'event_date' => (string) $row['event_date'],
+            'capacity' => (int) $row['capacity'],
+            'registrationsCount' => (int) $row['registrations_count'],
         ],
         $stmt->fetchAll()
     );
