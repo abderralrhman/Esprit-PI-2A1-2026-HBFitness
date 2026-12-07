@@ -8,6 +8,7 @@ ob_start();
 <div class="row g-4">
     <div class="col-xl-4">
         <div class="hb-card">
+            <!-- The same form creates a session or edits the selected session. -->
             <form method="post" action="index.php?action=<?= $editing ? ($currentUser->getRoleName() === 'admin' ? 'admin_edit_session&id=' : 'coach_edit_session&id=') . $editing->getId() : ($currentUser->getRoleName() === 'admin' ? 'admin_create_session' : 'coach_create_session') ?>">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="mb-3">
@@ -57,6 +58,7 @@ ob_start();
 
     <div class="col-xl-8">
         <div class="hb-card">
+            <!-- List sessions available to this admin or coach, with links to view, edit, or delete. -->
             <div class="table-responsive">
                 <table class="hb-table">
                     <thead><tr><th><?= tr('Session') ?></th><th><?= tr('Starts') ?></th><th><?= tr('Coach') ?></th><th><?= tr('Capacity') ?></th><th><?= tr('Actions') ?></th></tr></thead>

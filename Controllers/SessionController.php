@@ -7,6 +7,7 @@ final class SessionController
 {
     public function __construct(private SessionRepository $sessions) {}
 
+    // Check form input and return field-specific messages; an empty array means the input is valid.
     public function validate(array $data): array
     {
         $errors = [];
@@ -35,6 +36,7 @@ final class SessionController
 
     public function normalized(array $data): array
     {
+        // Trim text and convert the browser's datetime-local value to the database DATETIME format.
         return [
             'title' => trim((string)($data['title'] ?? '')),
             'mode' => (string)($data['mode'] ?? 'in-person'),
@@ -48,6 +50,7 @@ final class SessionController
 
     public function updatableFor(User $user, TrainingSession $session): bool
     {
+        // Admins may manage any session; coaches may manage only sessions assigned to themselves.
         return $user->getRoleName() === 'admin' || $session->getCoachId() === $user->getId();
     }
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 final class Booking
 {
+    // A booking links a member to a session, with extra display details supplied by repository queries.
     public function __construct(
         private int $id = 0,
         private int $sessionId = 0,
@@ -17,6 +18,7 @@ final class Booking
     ) {
     }
 
+    // Getters let pages read booking information while keeping the stored properties private.
     public function getId(): int { return $this->id; }
     public function getSessionId(): int { return $this->sessionId; }
     public function getUserId(): int { return $this->userId; }
@@ -28,6 +30,7 @@ final class Booking
     public function getCoachName(): string { return $this->coachName; }
     public function getUserName(): string { return $this->userName; }
 
+    // Map database column names to the booking object's properties, using defaults for absent joined fields.
     public static function fromArray(array $row): self
     {
         return new self(

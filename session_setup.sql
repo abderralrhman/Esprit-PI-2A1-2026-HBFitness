@@ -1,6 +1,7 @@
 SET NAMES utf8mb4;
 USE `hbfitess_db`;
 
+-- Stores each scheduled training session and the coach responsible for it.
 CREATE TABLE IF NOT EXISTS `training_session` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `title` VARCHAR(120) NOT NULL,
@@ -18,6 +19,7 @@ CREATE TABLE IF NOT EXISTS `training_session` (
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Stores member reservations; one member can have only one booking row per session.
 CREATE TABLE IF NOT EXISTS `booking` (
     `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `session_id` INT UNSIGNED NOT NULL,

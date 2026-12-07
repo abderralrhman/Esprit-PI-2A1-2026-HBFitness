@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 final class TrainingSession
 {
+    // This object represents one training session and keeps its data together.
     public function __construct(
         private int $id = 0,
         private string $title = '',
@@ -16,6 +17,7 @@ final class TrainingSession
     ) {
     }
 
+    // Getters expose session details without allowing other code to change them directly.
     public function getId(): int { return $this->id; }
     public function getTitle(): string { return $this->title; }
     public function getMode(): string { return $this->mode; }
@@ -26,6 +28,7 @@ final class TrainingSession
     public function getCoachId(): int { return $this->coachId; }
     public function getCoachName(): string { return $this->coachName; }
 
+    // Convert a database row into a typed TrainingSession object; defaults handle missing optional fields.
     public static function fromArray(array $row): self
     {
         return new self(
