@@ -112,7 +112,7 @@ One Article can contain multiple Comments.
 - Role-based access control.
 - Comment ownership verification.
 
-**Current Status:** Core functionality implemented. Shared authentication and integration testing remain in progress.
+**Current Status:** All 16 advanced Blog enhancements (Featured Articles, Categories & Tags, Likes/Bookmarks/Views, Threaded & Pinned Comments, Personalized Recommendations, Draft/Scheduled Publishing, Preview, Cover Images, Moderation Queue, Analytics, Soft Delete Trash, CSV & Printable Reports, Safe Markdown Toolbar, Verified Coach Badges, Interactive Blocks) plus Profile Blog Activity (Liked, Saved, and Coach/Admin My Articles) are integrated into `main` with non-destructive `BlogSchemaInitializer`.
 
 ---
 

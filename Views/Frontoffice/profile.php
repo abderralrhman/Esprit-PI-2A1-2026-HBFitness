@@ -15,9 +15,11 @@ ob_start();
                     <div class="eyebrow mb-1"><?= tr('Personal Profile') ?></div>
                     <h1 class="h2 text-uppercase mb-1"><?= htmlspecialchars($currentUser->getFullName(), ENT_QUOTES, 'UTF-8') ?></h1>
                     <div class="d-flex gap-2 flex-wrap">
-                        <span class="hb-badge hb-badge-<?= htmlspecialchars($currentUser->getRoleName(), ENT_QUOTES, 'UTF-8') ?>">
-                            <?= tr('Role:') ?> <?= htmlspecialchars(tr($currentUser->getRoleName()), ENT_QUOTES, 'UTF-8') ?>
-                        </span>
+                        <?php if ($currentUser->getRoleName() === 'admin'): ?>
+                            <span class="hb-badge hb-badge-admin">
+                                <?= tr('Role:') ?> <?= htmlspecialchars(tr($currentUser->getRoleName()), ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                        <?php endif; ?>
                         <span class="hb-badge hb-badge-<?= htmlspecialchars($currentUser->getStatusName(), ENT_QUOTES, 'UTF-8') ?>">
                             <?= tr('Status:') ?> <?= htmlspecialchars(tr($currentUser->getStatusName()), ENT_QUOTES, 'UTF-8') ?>
                         </span>
@@ -63,6 +65,10 @@ ob_start();
         </div>
         <?php require __DIR__ . '/../includes/passkey-management.php'; ?>
     </div>
+    <?php
+    $profileAction = 'profile';
+    require __DIR__ . '/blog/profileActivity.php';
+    ?>
 </div>
 <?php
 $content = (string)ob_get_clean();

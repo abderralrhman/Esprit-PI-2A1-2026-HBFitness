@@ -55,6 +55,10 @@ ob_start();
     </div>
 </div>
 <?php
+$profileAction = 'admin_profile';
+require __DIR__ . '/../Frontoffice/blog/profileActivity.php';
+?>
+<?php
 $content     = (string)ob_get_clean();
 $title       = 'Administrator Profile - HB FITNESS';
 $pageHeading = 'My Profile';

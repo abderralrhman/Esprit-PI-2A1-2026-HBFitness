@@ -1,93 +1,263 @@
 <?php
 /**
- * Views/Frontoffice/articleDetails.php — Full Article View + Comments Thread
+ * Views/Frontoffice/blog/articleDetails.php — Enhanced Article Reader + Preview Mode
+ * Features: Reading progress bar, Cover Image, Safe Markdown Rendering, Interactive Blocks,
+ * AJAX Like/Bookmark/Share, Author Card, Related Articles, Threaded Comments (Replies, Likes,
+ * Pinning, Edited badge, Report Comment).
  */
-$title            = $article->getTitle() . ' — HB FITNESS Blog';
+$isPreviewMode    = !empty($isPreviewMode);
+$title            = ($isPreviewMode ? '[Preview] ' : '') . $article->getTitle() . ' — HB FITNESS Blog';
 $aRole            = $article->getAuthorRole();
 $aBadgeClass      = $aRole === 'admin' ? 'hb-badge-admin' : ($aRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user');
 $canManageArticle = ArticleController::canManageArticle($article, $currentUser);
+$shareUrl         = (isset($_SERVER['HTTP_HOST']) ? ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . strtok($_SERVER['REQUEST_URI'] ?? '', '?')) : 'index.php') . '?action=article_details&id=' . $article->getId();
 ob_start();
 ?>
+<div id="hb-reading-progress" class="hb-reading-progress" aria-hidden="true"></div>
+
 <section class="container py-5">
+    <?php if ($isPreviewMode): ?>
+        <div class="hb-alert hb-alert-error mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2" role="status">
+            <div>
+                <i class="fa-solid fa-eye me-2"></i>
+                <strong>PREVIEW MODE</strong> — Status: <span class="text-uppercase"><?= htmlspecialchars($article->getStatus(), ENT_QUOTES, 'UTF-8') ?></span>.
+                Views are not incremented and engagement/comments are disabled during preview.
+            </div>
+            <a href="index.php?action=update_article&id=<?= $article->getId() ?>" class="btn btn-hb-primary btn-sm">
+                <i class="fa-solid fa-pen-to-square me-1"></i>Return to Editor
+            </a>
+        </div>
+    <?php endif; ?>
+
     <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Articles') ?>
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to Articles
         </a>
 
         <?php if ($canManageArticle): ?>
             <div class="d-flex gap-2">
                 <a href="index.php?action=update_article&id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
-                    <i class="fa-solid fa-pen me-1"></i><?= tr('Edit Article') ?>
+                    <i class="fa-solid fa-pen me-1"></i>Edit Article
                 </a>
                 <a href="index.php?action=delete_article&id=<?= $article->getId() ?>" class="btn btn-hb-danger btn-sm">
-                    <i class="fa-solid fa-trash me-1"></i><?= tr('Delete Article') ?>
+                    <i class="fa-solid fa-trash me-1"></i>Move to Trash
                 </a>
             </div>
         <?php endif; ?>
     </div>
 
     <!-- Article Body -->
-    <article class="hb-article-reader mb-5 reveal">
+    <article class="hb-article-reader mb-4 reveal">
+        <img src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
+             alt="<?= htmlspecialchars($article->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>"
+             class="hb-detail-cover">
+
         <div class="hb-article-meta mb-3">
-            <span class="hb-badge <?= $aBadgeClass ?>">
-                <?= htmlspecialchars($aRole, ENT_QUOTES, 'UTF-8') ?>
-            </span>
-            <span><i class="fa-regular fa-user me-1 text-coral"></i><?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+            <?php if ($article->isFeatured()): ?>
+                <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> Featured</span>
+            <?php endif; ?>
+            <?php if ($article->getCategoryName()): ?>
+                <a href="index.php?action=articles&category_id=<?= $article->getCategoryId() ?>"
+                   class="hb-badge text-decoration-none"
+                   style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid <?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                    <?= htmlspecialchars($article->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                </a>
+            <?php endif; ?>
+            <span class="hb-badge <?= $aBadgeClass ?>"><?= htmlspecialchars($aRole, ENT_QUOTES, 'UTF-8') ?></span>
+            <a href="index.php?action=articles&author_id=<?= $article->getAuthorId() ?>" class="text-silver text-decoration-none">
+                <i class="fa-regular fa-user me-1 text-coral"></i><?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+            </a>
             <span><i class="fa-regular fa-calendar me-1 text-coral"></i><?= htmlspecialchars(date('F d, Y · H:i', strtotime($article->getPublishedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?></span>
-            <span><i class="fa-regular fa-comments me-1 text-coral"></i><?= count($comments) ?> <?= tr('comment') ?><?= count($comments) === 1 ? '' : 's' ?></span>
+            <span><i class="fa-regular fa-clock me-1 text-coral"></i><?= $article->getReadingTimeMin() ?> min read</span>
+            <span><i class="fa-regular fa-eye me-1 text-coral"></i><?= $article->getViewsCount() ?> views</span>
             <?php if ($article->getRecipeId() !== null): ?>
-                <span class="hb-badge hb-badge-recipe">
-                    <i class="fa-solid fa-utensils"></i><?= tr('Linked Recipe #') ?><?= $article->getRecipeId() ?>
-                </span>
+                <span class="hb-badge hb-badge-recipe"><i class="fa-solid fa-utensils"></i>Linked Recipe #<?= $article->getRecipeId() ?></span>
             <?php endif; ?>
         </div>
 
-        <h1 class="mb-4"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></h1>
+        <h1 class="mb-3"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></h1>
 
-        <div class="hb-article-body">
-            <?= nl2br(htmlspecialchars($article->getContent(), ENT_QUOTES, 'UTF-8')) ?>
+        <?php if (!empty($article->getTags())): ?>
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                <?php foreach ($article->getTags() as $tg): ?>
+                    <a href="index.php?action=articles&tag_id=<?= $tg['id'] ?>" class="hb-tag-chip">
+                        #<?= htmlspecialchars($tg['name'], ENT_QUOTES, 'UTF-8') ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- Engagement Action Bar (Feature 03 — Disabled in Preview Mode) -->
+        <div class="d-flex flex-wrap align-items-center gap-2 pb-4 mb-4 border-bottom" style="border-color:var(--hb-border) !important;">
+            <?php if (!$isPreviewMode && $currentUser): ?>
+                <button type="button"
+                        class="hb-engage-btn <?= $article->isLiked() ? 'is-active' : '' ?>"
+                        data-ajax-action="ajax_toggle_like"
+                        data-article-id="<?= $article->getId() ?>"
+                        data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>"
+                        aria-pressed="<?= $article->isLiked() ? 'true' : 'false' ?>">
+                    <i class="fa-solid fa-heart"></i>
+                    <span>Like</span>
+                    <span class="hb-engage-count"><?= $article->getLikesCount() ?></span>
+                </button>
+                <button type="button"
+                        class="hb-engage-btn <?= $article->isBookmarked() ? 'is-active' : '' ?>"
+                        data-ajax-action="ajax_toggle_bookmark"
+                        data-article-id="<?= $article->getId() ?>"
+                        data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>"
+                        aria-pressed="<?= $article->isBookmarked() ? 'true' : 'false' ?>">
+                    <i class="fa-solid fa-bookmark"></i>
+                    <span class="hb-engage-label"><?= $article->isBookmarked() ? 'Saved' : 'Save' ?></span>
+                </button>
+            <?php elseif (!$isPreviewMode): ?>
+                <a href="index.php?action=login" class="hb-engage-btn text-decoration-none">
+                    <i class="fa-regular fa-heart"></i> Sign in to Like (<?= $article->getLikesCount() ?>)
+                </a>
+                <a href="index.php?action=login" class="hb-engage-btn text-decoration-none">
+                    <i class="fa-regular fa-bookmark"></i> Save
+                </a>
+            <?php endif; ?>
+
+            <button type="button" class="hb-engage-btn" data-share-url="<?= htmlspecialchars($shareUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-share-nodes"></i> Share
+            </button>
+            <?php if (!$isPreviewMode): ?>
+                <button type="button" class="hb-engage-btn" data-scroll-to="#comments-section">
+                    <i class="fa-regular fa-comments"></i> <?= $article->getCommentsCount() ?> Comments
+                </button>
+            <?php endif; ?>
         </div>
+
+        <!-- Safely Rendered Article Body (Plain or Markdown) -->
+        <div class="hb-article-body">
+            <?= BlogContentService::renderContent($article->getContent(), $article->getContentFormat()) ?>
+        </div>
+
+        <!-- Structured Interactive Content Blocks (Feature 16) -->
+        <?php foreach ($article->getInteractiveBlocks() as $bIdx => $blk): ?>
+            <?php $bType = $blk['block_type']; $p = $blk['payload']; ?>
+            <?php if ($bType === 'tip' && !empty($p['body'])): ?>
+                <details class="hb-interactive-block" open>
+                    <summary class="fw-bold text-white" style="cursor:pointer;">
+                        <i class="fa-solid fa-lightbulb text-warning me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?>
+                    </summary>
+                    <p class="text-silver mb-0 mt-2"><?= nl2br(htmlspecialchars((string)$p['body'], ENT_QUOTES, 'UTF-8')) ?></p>
+                </details>
+            <?php elseif ($bType === 'takeaways' && !empty($p['items'])): ?>
+                <div class="hb-interactive-block">
+                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-bullseye text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <ul class="hb-md-list mb-0 text-silver">
+                        <?php foreach ($p['items'] as $it): ?>
+                            <li><?= htmlspecialchars((string)$it, ENT_QUOTES, 'UTF-8') ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php elseif ($bType === 'checklist' && !empty($p['items'])): ?>
+                <div class="hb-interactive-block hb-checklist-block">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h3 class="h5 text-white mb-0"><i class="fa-solid fa-list-check text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <span class="badge bg-dark border border-secondary hb-checklist-progress">0 / <?= count($p['items']) ?> completed</span>
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        <?php foreach ($p['items'] as $ci => $item): ?>
+                            <label class="d-flex align-items-center gap-2 text-silver" style="cursor:pointer;">
+                                <input type="checkbox" class="form-check-input mt-0">
+                                <span><?= htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php elseif ($bType === 'quiz' && !empty($p['question']) && !empty($p['options'])): ?>
+                <div class="hb-interactive-block hb-quiz-block" data-answer="<?= (int)($p['answer'] ?? 0) ?>">
+                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-circle-question text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <p class="text-silver mb-3"><?= htmlspecialchars((string)$p['question'], ENT_QUOTES, 'UTF-8') ?></p>
+                    <?php foreach ($p['options'] as $oi => $opt): ?>
+                        <button type="button" class="hb-quiz-option"><?= htmlspecialchars((string)$opt, ENT_QUOTES, 'UTF-8') ?></button>
+                    <?php endforeach; ?>
+                    <div class="hb-quiz-feedback small fw-semibold text-white mt-2 d-none" role="status"></div>
+                </div>
+            <?php elseif ($bType === 'cta' && !empty($p['url'])): ?>
+                <div class="hb-interactive-block d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="fw-semibold text-white"><i class="fa-solid fa-bolt text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></div>
+                    <a href="<?= htmlspecialchars((string)$p['url'], ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-primary btn-sm">Continue <i class="fa-solid fa-arrow-right ms-1"></i></a>
+                </div>
+            <?php endif; ?>
+        <?php endforeach; ?>
     </article>
 
-    <!-- Comments Section -->
+    <!-- Author Card (Feature 15) -->
+    <?php if (!empty($authorSummary)): ?>
+        <div class="hb-card mb-5 reveal">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="hb-avatar" style="width:52px;height:52px;font-size:1.25rem;"><?= htmlspecialchars(strtoupper(mb_substr($authorSummary['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <strong class="text-white fs-5"><?= htmlspecialchars($authorSummary['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <span class="hb-badge hb-badge-<?= htmlspecialchars($authorSummary['role'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($authorSummary['role'], ENT_QUOTES, 'UTF-8') ?></span>
+                        </div>
+                        <div class="small text-silver">
+                            <?= $authorSummary['published_count'] ?> published articles &middot; <?= $authorSummary['total_views'] ?> views &middot; <?= $authorSummary['total_likes'] ?> likes
+                        </div>
+                    </div>
+                </div>
+                <a href="index.php?action=articles&author_id=<?= $authorSummary['id'] ?>" class="btn btn-hb-outline btn-sm">
+                    More by <?= htmlspecialchars($authorSummary['full_name'], ENT_QUOTES, 'UTF-8') ?>
+                </a>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <!-- Related Articles (Feature 05) -->
+    <?php if (!empty($relatedArticles)): ?>
+        <section class="mb-5 reveal">
+            <h2 class="h4 mb-3"><i class="fa-solid fa-layer-group text-coral me-2"></i>Related Articles</h2>
+            <div class="row g-3">
+                <?php foreach ($relatedArticles as $rel): ?>
+                    <div class="col-md-4">
+                        <div class="hb-card h-100 d-flex flex-column">
+                            <div class="small text-coral fw-semibold mb-1"><?= htmlspecialchars($rel->getCategoryName() ?? 'HB Fitness', ENT_QUOTES, 'UTF-8') ?></div>
+                            <h3 class="h6 mb-2"><a href="index.php?action=article_details&id=<?= $rel->getId() ?>" class="text-white text-decoration-none"><?= htmlspecialchars($rel->getTitle(), ENT_QUOTES, 'UTF-8') ?></a></h3>
+                            <p class="small text-silver flex-grow-1 mb-2"><?= htmlspecialchars($rel->getExcerpt(95), ENT_QUOTES, 'UTF-8') ?></p>
+                            <div class="small text-muted-hb"><?= $rel->getReadingTimeMin() ?> min read &middot; <?= $rel->getViewsCount() ?> views</div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <!-- Advanced Threaded Comments Section (Feature 04 — Hidden in Preview Mode) -->
+    <?php if (!$isPreviewMode): ?>
     <div id="comments-section" class="reveal">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
             <h2 class="h4 mb-0">
                 <i class="fa-solid fa-comments text-coral me-2"></i>
-                <?= tr('Community Discussion') ?> (<?= count($comments) ?>)
+                Community Discussion (<?= $article->getCommentsCount() ?>)
             </h2>
-            <?php if ($currentUser): ?>
-                <a href="index.php?action=create_comment&article_id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
-                    <i class="fa-solid fa-plus me-1"></i><?= tr('Dedicated Comment Form') ?>
-                </a>
-            <?php endif; ?>
+            <div class="d-flex align-items-center gap-2">
+                <a href="index.php?action=article_details&id=<?= $article->getId() ?>&comment_sort=oldest#comments-section" class="hb-tag-chip <?= $commentSort === 'oldest' ? 'active' : '' ?>">Oldest</a>
+                <a href="index.php?action=article_details&id=<?= $article->getId() ?>&comment_sort=newest#comments-section" class="hb-tag-chip <?= $commentSort === 'newest' ? 'active' : '' ?>">Newest</a>
+                <a href="index.php?action=article_details&id=<?= $article->getId() ?>&comment_sort=most_liked#comments-section" class="hb-tag-chip <?= $commentSort === 'most_liked' ? 'active' : '' ?>">Most Liked</a>
+            </div>
         </div>
 
-        <!-- Inline Add Comment Form (Authenticated Users) OR Login CTA (Visitors) -->
         <?php if ($currentUser): ?>
             <div class="hb-card mb-4">
-                <h3 class="h6 mb-3"><?= tr('Add Your Comment') ?></h3>
-                <form method="POST" action="index.php?action=create_comment" data-validate="comment" novalidate>
+                <h3 class="h6 mb-3">Add Your Comment</h3>
+                <form method="POST" action="index.php?action=create_comment" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
-
                     <div class="mb-2">
-                        <label for="inline-comment-content" class="form-label"><?= tr('Comment') ?></label>
-                        <textarea
-                            id="inline-comment-content"
-                            name="content"
-                            rows="3"
-                            class="form-control hb-textarea"
-                            placeholder="<?= htmlspecialchars(tr('Share your feedback, workout result, or question...'), ENT_QUOTES, 'UTF-8') ?>"
-                            data-max-chars="1000"
-                            data-counter-target="inline-comment-counter"
-                            required
-                        ></textarea>
+                        <label for="inline-comment-content" class="form-label">Comment</label>
+                        <textarea id="inline-comment-content" name="content" rows="3" class="form-control hb-textarea"
+                                  placeholder="Share your feedback, workout result, or question..."
+                                  data-max-chars="2000" data-counter-target="inline-comment-counter" required></textarea>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-2">
-                        <span id="inline-comment-counter" class="hb-char-counter"><?= tr('0 / 1000 characters') ?></span>
+                        <span id="inline-comment-counter" class="hb-char-counter">0 / 2000 characters</span>
                         <button type="submit" class="btn btn-hb-primary btn-sm">
-                            <i class="fa-solid fa-paper-plane me-1"></i><?= tr('Post Comment') ?>
+                            <i class="fa-solid fa-paper-plane me-1"></i>Post Comment
                         </button>
                     </div>
                 </form>
@@ -95,42 +265,43 @@ ob_start();
         <?php else: ?>
             <div class="hb-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div>
-                    <h3 class="h6 mb-1"><?= tr('Join the Conversation') ?></h3>
-                    <p class="small text-silver mb-0">
-                        <?= tr('Sign in through the shared HB FITNESS User Management module to post, edit, or delete your comments.') ?>
-                    </p>
+                    <h3 class="h6 mb-1">Join the Conversation</h3>
+                    <p class="small text-silver mb-0">Sign in to post comments, reply to discussions, like, or bookmark articles.</p>
                 </div>
-                <span class="hb-badge hb-badge-user">
-                    <i class="fa-solid fa-lock"></i><?= tr('Auth Required') ?>
-                </span>
+                <a href="index.php?action=login" class="btn btn-hb-primary btn-sm">Sign In</a>
             </div>
         <?php endif; ?>
 
-        <!-- Comments List -->
         <?php if (empty($comments)): ?>
             <div class="hb-card hb-empty-state">
                 <i class="fa-regular fa-comment-dots"></i>
-                <h5><?= tr('No Comments Yet') ?></h5>
-                <p class="mb-0"><?= tr('Be the first to start a discussion on this article.') ?></p>
+                <h5>No Comments Yet</h5>
+                <p class="mb-0">Be the first to start a discussion on this article.</p>
             </div>
         <?php else: ?>
             <div class="d-flex flex-column gap-3">
-                <?php foreach ($comments as $comment): ?>
-                    <?php
+                <?php
+                $renderComment = static function (Comment $comment, bool $isReply = false) use ($currentUser, $csrfToken, $article, &$renderComment): void {
                     $cRole      = $comment->getAuthorRole();
                     $cBadge     = $cRole === 'admin' ? 'hb-badge-admin' : ($cRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user');
-                    $itemClass  = $cRole === 'admin' ? 'is-admin' : ($cRole === 'coach' ? 'is-coach' : '');
-                    $canManageC = CommentController::canManageComment($comment, $currentUser);
+                    $itemClass  = ($cRole === 'admin' ? 'is-admin' : ($cRole === 'coach' ? 'is-coach' : '')) . ($comment->isPinned() ? ' is-pinned' : '');
+                    $canManageC = !$comment->isDeleted() && CommentController::canManageComment($comment, $currentUser);
                     $initials   = strtoupper(mb_substr($comment->getAuthorName(), 0, 1));
                     ?>
                     <div class="hb-comment-item <?= $itemClass ?>">
-                        <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="hb-avatar"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
                                 <div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
                                         <strong class="text-white"><?= htmlspecialchars($comment->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></strong>
                                         <span class="hb-badge <?= $cBadge ?>"><?= htmlspecialchars($cRole, ENT_QUOTES, 'UTF-8') ?></span>
+                                        <?php if ($comment->isPinned()): ?>
+                                            <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-thumbtack"></i> Pinned</span>
+                                        <?php endif; ?>
+                                        <?php if ($comment->isEdited() && !$comment->isDeleted()): ?>
+                                            <span class="small text-muted-hb">(edited)</span>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="small text-muted-hb">
                                         <?= htmlspecialchars(date('M d, Y · H:i', strtotime($comment->getCreatedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?>
@@ -139,25 +310,101 @@ ob_start();
                             </div>
 
                             <?php if ($canManageC): ?>
-                                <div class="d-flex gap-2">
-                                    <a href="index.php?action=update_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit Comment'), ENT_QUOTES, 'UTF-8') ?>">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </a>
-                                    <a href="index.php?action=delete_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete Comment'), ENT_QUOTES, 'UTF-8') ?>">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </a>
+                                <div class="d-flex gap-1">
+                                    <a href="index.php?action=update_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-outline btn-sm" title="Edit"><i class="fa-solid fa-pen"></i></a>
+                                    <a href="index.php?action=delete_comment&id=<?= $comment->getId() ?>" class="btn btn-hb-danger btn-sm" title="Delete"><i class="fa-solid fa-trash"></i></a>
                                 </div>
                             <?php endif; ?>
                         </div>
 
-                        <p class="mb-0 text-silver" style="white-space:pre-line;">
-                            <?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?>
-                        </p>
+                        <?php if ($comment->isDeleted()): ?>
+                            <p class="mb-2 text-muted-hb fst-italic">[Comment removed by author or moderator]</p>
+                        <?php else: ?>
+                            <p class="mb-2 text-silver" style="white-space:pre-line;"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                <?php if ($currentUser): ?>
+                                    <button type="button"
+                                            class="hb-engage-btn py-1 px-2 <?= $comment->isLiked() ? 'is-active' : '' ?>"
+                                            style="font-size:0.76rem;"
+                                            data-ajax-action="ajax_toggle_comment_like"
+                                            data-comment-id="<?= $comment->getId() ?>"
+                                            data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-regular fa-thumbs-up"></i>
+                                        <span class="hb-engage-count"><?= $comment->getLikesCount() ?></span>
+                                    </button>
+                                    <?php if (!$isReply): ?>
+                                        <button type="button" class="hb-engage-btn py-1 px-2" style="font-size:0.76rem;" data-toggle-panel="reply-panel-<?= $comment->getId() ?>">
+                                            <i class="fa-solid fa-reply"></i> Reply
+                                        </button>
+                                    <?php endif; ?>
+                                    <?php if ($comment->getUserId() !== (int)$currentUser['id']): ?>
+                                        <button type="button" class="hb-engage-btn py-1 px-2" style="font-size:0.76rem;" data-toggle-panel="report-panel-<?= $comment->getId() ?>">
+                                            <i class="fa-regular fa-flag"></i> Report
+                                        </button>
+                                    <?php endif; ?>
+                                <?php else: ?>
+                                    <span class="small text-muted-hb"><i class="fa-regular fa-thumbs-up me-1"></i><?= $comment->getLikesCount() ?></span>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if ($currentUser && !$isReply): ?>
+                                <div id="reply-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
+                                    <form method="POST" action="index.php?action=create_comment">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
+                                        <input type="hidden" name="parent_id" value="<?= $comment->getId() ?>">
+                                        <textarea name="content" rows="2" class="form-control hb-textarea mb-2" placeholder="Write a reply..." required></textarea>
+                                        <button type="submit" class="btn btn-hb-primary btn-sm">Post Reply</button>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($currentUser && $comment->getUserId() !== (int)$currentUser['id']): ?>
+                                <div id="report-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
+                                    <form method="POST" action="index.php?action=report_comment">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="comment_id" value="<?= $comment->getId() ?>">
+                                        <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
+                                        <div class="row g-2 align-items-center">
+                                            <div class="col-md-5">
+                                                <select name="reason" class="form-select hb-input form-select-sm" required>
+                                                    <option value="">Select reason...</option>
+                                                    <?php foreach (CommentController::VALID_REPORT_REASONS as $rk => $rl): ?>
+                                                        <option value="<?= $rk ?>"><?= htmlspecialchars($rl, ENT_QUOTES, 'UTF-8') ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-5">
+                                                <input type="text" name="details" class="form-control hb-input form-control-sm" placeholder="Optional details..." maxlength="400">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <button type="submit" class="btn btn-hb-danger btn-sm w-100">Report</button>
+                                            </div>
+                                        </div>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+
+                        <?php if (!empty($comment->getReplies())): ?>
+                            <div class="hb-comment-replies d-flex flex-column gap-2">
+                                <?php foreach ($comment->getReplies() as $reply): ?>
+                                    <?php $renderComment($reply, true); ?>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
-                <?php endforeach; ?>
+                    <?php
+                };
+                foreach ($comments as $rootComment) {
+                    $renderComment($rootComment, false);
+                }
+                ?>
             </div>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </section>
 <?php
 $content = (string)ob_get_clean();

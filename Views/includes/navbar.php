@@ -19,7 +19,7 @@ if (is_object($currentUser) && method_exists($currentUser, 'getRoleName')) {
 
 $isAuthenticated = $currentUser !== null;
 $isActive        = static fn(string $page): string => $currentPage === $page ? 'active' : '';
-$isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'create_article'], true) ? 'active' : '';
+$isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'saved_articles', 'create_article'], true) ? 'active' : '';
 ?>
 <nav class="navbar navbar-expand-lg fo-navbar sticky-top">
     <div class="container">
@@ -100,10 +100,12 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'c
 
             <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
                 <?php if ($navUserRole !== null): ?>
-                    <span class="hb-badge hb-badge-<?= htmlspecialchars($navUserRole, ENT_QUOTES, 'UTF-8') ?>">
+                    <span class="hb-badge <?= $navUserRole === 'admin' ? 'hb-badge-admin' : 'hb-badge-user' ?>">
                         <i class="fa-solid fa-user-check"></i>
                         <?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?>
-                        (<?= htmlspecialchars(tr(ucfirst($navUserRole)), ENT_QUOTES, 'UTF-8') ?>)
+                        <?php if ($navUserRole === 'admin'): ?>
+                            (<?= htmlspecialchars(tr('Admin'), ENT_QUOTES, 'UTF-8') ?>)
+                        <?php endif; ?>
                     </span>
                 <?php endif; ?>
                 <?php if ($isAuthenticated): ?>
