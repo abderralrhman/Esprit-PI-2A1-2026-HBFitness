@@ -108,6 +108,29 @@ final class RecipeController
             }
         }
 
+        // Check calorie consistency only after each input has passed its basic validation.
+        $protein = $this->toFloat($data['protein_g'] ?? null);
+        $carbs = $this->toFloat($data['carbs_g'] ?? null);
+        $fat = $this->toFloat($data['fat_g'] ?? null);
+        if (
+            !isset($errors['calories'])
+            && !isset($errors['protein_g'])
+            && !isset($errors['carbs_g'])
+            && !isset($errors['fat_g'])
+        ) {
+            $estimatedCalories = (4 * $protein) + (4 * $carbs) + (9 * $fat);
+            $enteredCalories = (int)$data['calories'];
+            // Allow a minimum 20 kcal or 15% margin for label rounding and natural variation.
+            $tolerance = max(20, $estimatedCalories * 0.15);
+
+            if (abs($enteredCalories - $estimatedCalories) > $tolerance) {
+                $errors['calories'] = sprintf(
+                    'Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).',
+                    (int)round($estimatedCalories)
+                );
+            }
+        }
+
         return $errors;
     }
 
