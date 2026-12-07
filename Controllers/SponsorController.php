@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/EventModuleRequest.php';
 require_once __DIR__ . '/../Models/SponsorRepository.php';
+require_once __DIR__ . '/../Services/SponsorQrCodeService.php';
 
 /** Handles the Backoffice sponsor list, editor, and delete action. */
 final class SponsorController
@@ -12,18 +13,97 @@ final class SponsorController
     }
 
     public function handle(string $action, ?string $flashMessage, string $flashType): void
-    {
+{
+    $currentUser = null;
+
+    try {
+        // Public sponsor profile (opened through the QR code)
+        if ($action === 'sponsor') {
+            EventModuleRequest::allow('GET');
+
+            $currentUser = $this->auth->getCurrentUser();
+
+            $sponsorId = EventModuleRequest::id();
+            $sponsor = $this->find($sponsorId);
+
+            $events = $this->sponsors->eventsForSponsor($sponsorId);
+
+            $currentPage = 'sponsor';
+
+            require __DIR__ . '/../Views/Frontoffice/sponsors/show.php';
+            return;
+        }
+
+        // All remaining sponsor actions require administrator access.
         $currentUser = $this->auth->requireRole('admin');
         $currentPage = $action;
         $csrfToken = $this->auth->getCsrfToken();
 
-        try {
-            switch ($action) {
+        switch ($action) {
                 case 'admin_sponsors':
                     EventModuleRequest::allow('GET');
                     $sponsors = $this->sponsors->listWithEventCounts();
                     require __DIR__ . '/../Views/Backoffice/sponsors/index.php';
                     return;
+
+                    case 'admin_sponsor_qr':
+    EventModuleRequest::allow('GET');
+
+    $sponsorId = EventModuleRequest::id();
+    $sponsor = $this->find($sponsorId);
+
+    $sponsorUrl = $this->buildSponsorUrl($sponsorId);
+
+    $qrImageUrl = $this->qrEndpointUrl($sponsorId, 'png');
+    $pngDownloadUrl = $this->qrEndpointUrl($sponsorId, 'png', true);
+    $svgDownloadUrl = $this->qrEndpointUrl($sponsorId, 'svg', true);
+
+    require __DIR__ . '/../Views/Backoffice/sponsors/qr.php';
+    return;
+
+
+case 'admin_sponsor_qr_image':
+    EventModuleRequest::allow('GET');
+
+    $sponsorId = EventModuleRequest::id();
+    $this->find($sponsorId);
+
+    $sponsorUrl = $this->buildSponsorUrl($sponsorId);
+
+    $format = strtolower((string) ($_GET['format'] ?? 'png'));
+    $download = ($_GET['download'] ?? '') === '1';
+
+    $qrService = new SponsorQrCodeService();
+
+    if ($format === 'png') {
+        $image = $qrService->generatePng($sponsorUrl);
+        $contentType = 'image/png';
+        $extension = 'png';
+
+    } elseif ($format === 'svg') {
+        $image = $qrService->generateSvg($sponsorUrl);
+        $contentType = 'image/svg+xml';
+        $extension = 'svg';
+
+    } else {
+        EventModuleRequest::fail(400, 'Unsupported QR format.', $currentUser);
+    }
+
+    header('Content-Type: ' . $contentType);
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, no-store');
+
+    if ($download) {
+        header(
+            'Content-Disposition: attachment; filename="sponsor-' .
+            $sponsorId . '-qr.' . $extension . '"'
+        );
+    }
+
+    header('Content-Length: ' . strlen($image));
+
+    echo $image;
+    exit;
 
                 case 'admin_delete_sponsor':
                     EventModuleRequest::allow('POST');
@@ -62,6 +142,63 @@ final class SponsorController
     {
         return $this->sponsors->find($id) ?? throw new OutOfBoundsException('Sponsor not found.');
     }
+
+    /**
+ * Build the absolute public URL of a sponsor.
+ */
+private function buildSponsorUrl(int $id): string
+{
+    $scheme = (
+        !empty($_SERVER['HTTPS'])
+        && $_SERVER['HTTPS'] !== 'off'
+    ) ? 'https' : 'http';
+
+    $host = (string) (
+        $_SERVER['HTTP_HOST']
+        ?? $_SERVER['SERVER_NAME']
+        ?? 'localhost'
+    );
+
+    if (!preg_match(
+        '/\A(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]{1,5})?\z/',
+        $host
+    )) {
+        throw new RuntimeException('Invalid application host.');
+    }
+
+    $basePath = defined('BASE_URL')
+        ? rtrim((string) BASE_URL, '/')
+        : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+
+    return $scheme . '://' . $host . $basePath . '/index.php?' .
+        http_build_query(
+            ['action' => 'sponsor', 'id' => $id],
+            '',
+            '&',
+            PHP_QUERY_RFC3986
+        );
+}
+
+/**
+ * Build the internal QR image endpoint URL.
+ */
+private function qrEndpointUrl(
+    int $id,
+    string $format,
+    bool $download = false
+): string {
+    $parameters = [
+        'action' => 'admin_sponsor_qr_image',
+        'id' => $id,
+        'format' => $format,
+    ];
+
+    if ($download) {
+        $parameters['download'] = '1';
+    }
+
+    return 'index.php?' . http_build_query($parameters);
+}
 
     private function validate(array $values): array
     {

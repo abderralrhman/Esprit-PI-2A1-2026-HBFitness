@@ -24,14 +24,16 @@ ob_start();
                             <td><?= $escape($sponsor->getContactEmail() ?? '—') ?></td>
                             <td><?= $entry['eventsCount'] ?></td>
                             <td>
-                                <a class="btn btn-hb-dark btn-sm" href="index.php?action=admin_update_sponsor&amp;id=<?= $sponsor->getId() ?>"><?= tr('Edit') ?></a>
+                               
                                 <?php if ($entry['eventsCount'] === 0): ?>
                                     <details class="mt-2">
                                         <summary><?= tr('Delete') ?></summary>
                                         <form class="mt-2" method="post" action="index.php?action=admin_delete_sponsor&amp;id=<?= $sponsor->getId() ?>">
                                             <p class="mb-1"><?= tr('Delete') ?> <?= $escape($sponsor->getName()) ?>?</p>
                                             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-                                            <button class="btn btn-outline-danger btn-sm" type="submit"><?= tr('Confirm deletion') ?></button>
+                                            <button class= <a class="btn btn-hb-primary btn-sm" href="index.php?action=admin_sponsor_qr&amp;id=<?= $sponsor->getId() ?>"><?= tr('View QR') ?></a>
+
+<a class="btn btn-hb-dark btn-sm" href="index.php?action=admin_update_sponsor&amp;id=<?= $sponsor->getId() ?>"><?= tr('Edit') ?></a>
                                         </form>
                                     </details>
                                 <?php else: ?>

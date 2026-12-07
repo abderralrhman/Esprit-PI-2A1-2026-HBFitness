@@ -93,7 +93,38 @@ final class SponsorRepository
             throw new OutOfBoundsException('Sponsor not found.');
         }
     }
+/**
+ * Get all events linked to a sponsor.
+ *
+ * @return list<array{id:int, title:string, location:string, event_date:string}>
+ */
+public function eventsForSponsor(int $sponsorId): array
+{
+    if ($sponsorId <= 0) {
+        return [];
+    }
 
+    $stmt = $this->db->prepare('
+        SELECT id, title, location, event_date
+        FROM events
+        WHERE sponsor_id = :sponsor_id
+        ORDER BY event_date ASC, id ASC
+    ');
+
+    $stmt->execute([
+        'sponsor_id' => $sponsorId
+    ]);
+
+    return array_map(
+        static fn(array $row): array => [
+            'id' => (int) $row['id'],
+            'title' => (string) $row['title'],
+            'location' => (string) $row['location'],
+            'event_date' => (string) $row['event_date'],
+        ],
+        $stmt->fetchAll()
+    );
+}
     private function parameters(Sponsor $sponsor): array
     {
         return [
