@@ -34,7 +34,7 @@ ob_start();
     <div class="col-lg-7">
         <div class="hb-card mb-4">
             <h3 class="h5 mb-3"><i class="fa-solid fa-folder-plus me-2 text-coral"></i>Add New Category</h3>
-            <form method="POST" action="index.php?action=admin_blog_taxonomy">
+            <form method="POST" action="index.php?action=admin_blog_taxonomy" data-validate="category" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="op" value="create_category">
                 <div class="row g-2 align-items-end">
@@ -79,7 +79,7 @@ ob_start();
                             <?php foreach ($categories as $cat): ?>
                                 <tr>
                                     <td>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex flex-wrap gap-2 align-items-center" data-validate="category" novalidate>
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="update_category">
                                             <input type="hidden" name="id" value="<?= $cat->getId() ?>">
@@ -113,7 +113,7 @@ ob_start();
     <div class="col-lg-5">
         <div class="hb-card mb-4">
             <h3 class="h5 mb-3"><i class="fa-solid fa-hashtag me-2 text-coral"></i>Add New Tag</h3>
-            <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-2">
+            <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-2" data-validate="tag" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="op" value="create_tag">
                 <input type="text" name="name" class="form-control hb-input" placeholder="e.g. Protein, HIIT, Beginner" required maxlength="60">
@@ -143,7 +143,7 @@ ob_start();
                             <?php foreach ($tags as $tag): ?>
                                 <tr>
                                     <td>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-1 align-items-center">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-1 align-items-center" data-validate="tag" novalidate>
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="update_tag">
                                             <input type="hidden" name="id" value="<?= $tag->getId() ?>">

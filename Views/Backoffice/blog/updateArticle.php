@@ -57,7 +57,7 @@ ob_start();
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="index.php?action=update_article&id=<?= $article->getId() ?>" enctype="multipart/form-data" novalidate>
+            <form method="POST" action="index.php?action=update_article&id=<?= $article->getId() ?>" enctype="multipart/form-data" data-validate="article" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= $article->getId() ?>">
                 <input type="hidden" name="content_format" value="markdown">

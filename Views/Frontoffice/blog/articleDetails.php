@@ -245,14 +245,15 @@ ob_start();
         <?php if ($currentUser): ?>
             <div class="hb-card mb-4">
                 <h3 class="h6 mb-3">Add Your Comment</h3>
-                <form method="POST" action="index.php?action=create_comment" novalidate>
+                <form method="POST" action="index.php?action=create_comment" data-validate="comment" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
                     <div class="mb-2">
                         <label for="inline-comment-content" class="form-label">Comment</label>
                         <textarea id="inline-comment-content" name="content" rows="3" class="form-control hb-textarea"
                                   placeholder="Share your feedback, workout result, or question..."
-                                  data-max-chars="2000" data-counter-target="inline-comment-counter" required></textarea>
+                                  data-max-chars="2000" data-counter-target="inline-comment-counter" maxlength="2000" required></textarea>
+                        <div class="field-error" data-for="content" role="alert"></div>
                     </div>
                     <div class="d-flex justify-content-between align-items-center mt-2">
                         <span id="inline-comment-counter" class="hb-char-counter">0 / 2000 characters</span>
@@ -350,11 +351,11 @@ ob_start();
 
                             <?php if ($currentUser && !$isReply): ?>
                                 <div id="reply-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                                    <form method="POST" action="index.php?action=create_comment">
+                                    <form method="POST" action="index.php?action=create_comment" data-validate="comment" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
                                         <input type="hidden" name="parent_id" value="<?= $comment->getId() ?>">
-                                        <textarea name="content" rows="2" class="form-control hb-textarea mb-2" placeholder="Write a reply..." required></textarea>
+                                        <textarea name="content" rows="2" class="form-control hb-textarea mb-2" placeholder="Write a reply..." maxlength="2000" required></textarea>
                                         <button type="submit" class="btn btn-hb-primary btn-sm">Post Reply</button>
                                     </form>
                                 </div>
@@ -362,7 +363,7 @@ ob_start();
 
                             <?php if ($currentUser && $comment->getUserId() !== (int)$currentUser['id']): ?>
                                 <div id="report-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                                    <form method="POST" action="index.php?action=report_comment">
+                                    <form method="POST" action="index.php?action=report_comment" data-validate="report" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="comment_id" value="<?= $comment->getId() ?>">
                                         <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
@@ -376,7 +377,7 @@ ob_start();
                                                 </select>
                                             </div>
                                             <div class="col-md-5">
-                                                <input type="text" name="details" class="form-control hb-input form-control-sm" placeholder="Optional details..." maxlength="400">
+                                                <input type="text" name="details" class="form-control hb-input form-control-sm" placeholder="Optional details..." maxlength="500">
                                             </div>
                                             <div class="col-md-2">
                                                 <button type="submit" class="btn btn-hb-danger btn-sm w-100">Report</button>

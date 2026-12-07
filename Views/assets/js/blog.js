@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initInteractiveQuizzesAndChecklists();
     initMarkdownEditor();
     initCoverImagePreview();
+    initBlogFormValidation();
     initDoubleSubmitGuard();
     initProfileBlogActivity();
 });
@@ -326,10 +327,263 @@ function initCoverImagePreview() {
 
 function initDoubleSubmitGuard() {
     document.querySelectorAll('form[method="POST"], form[method="post"]').forEach((form) => {
-        form.addEventListener('submit', () => {
-            if (form.dataset.submitting === '1') return;
+        form.addEventListener('submit', (e) => {
+            if (e.defaultPrevented) return;
+            if (form.dataset.submitting === '1') {
+                e.preventDefault();
+                return;
+            }
             form.dataset.submitting = '1';
             setTimeout(() => { form.dataset.submitting = '0'; }, 4000);
+        });
+    });
+}
+
+function initBlogFormValidation() {
+    const ALLOWED_COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    const MAX_COVER_BYTES = 3 * 1024 * 1024;
+    const VALID_REPORT_REASONS = ['spam', 'harassment', 'misinformation', 'off_topic', 'inappropriate'];
+    const POS_INT_RE = /^[1-9]\d*$/;
+    const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+    const TITLE_LETTERS_RE = /\p{L}{2,}/u;
+    const CONTENT_LETTERS_RE = /\p{L}{5,}/u;
+    const COMMENT_MEANINGFUL_RE = /[\p{L}0-9]{2,}/u;
+
+    function getOrCreateErrorEl(input) {
+        if (!input || !input.parentElement) return null;
+        let errEl = input.parentElement.querySelector(':scope > .field-error');
+        if (!errEl && input.closest('.mb-3, .mb-2, .col-md-5, .col-md-6, .col-md-8, .col-md-4')) {
+            const box = input.closest('.mb-3, .mb-2, .col-md-5, .col-md-6, .col-md-8, .col-md-4');
+            errEl = box.querySelector('.field-error[data-for="' + (input.name || '') + '"]') || box.querySelector(':scope > .field-error');
+        }
+        if (!errEl) {
+            errEl = document.createElement('div');
+            errEl.className = 'field-error';
+            errEl.setAttribute('role', 'alert');
+            if (input.name) errEl.setAttribute('data-for', input.name);
+            input.insertAdjacentElement('afterend', errEl);
+        }
+        return errEl;
+    }
+
+    function setFieldError(input, message) {
+        if (!input) return true;
+        const errEl = getOrCreateErrorEl(input);
+        if (errEl) errEl.textContent = message || '';
+        input.classList.toggle('is-invalid', Boolean(message));
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        return !message;
+    }
+
+    function attachClearOnEdit(form) {
+        form.querySelectorAll('input, textarea, select').forEach((el) => {
+            const evt = (el.tagName === 'SELECT' || el.type === 'file' || el.type === 'checkbox') ? 'change' : 'input';
+            el.addEventListener(evt, () => {
+                if (el.classList.contains('is-invalid')) {
+                    setFieldError(el, '');
+                }
+            });
+        });
+    }
+
+    function validateArticleForm(form, submitter) {
+        let firstInvalid = null;
+        const record = (input, msg) => {
+            if (!setFieldError(input, msg) && !firstInvalid) firstInvalid = input;
+        };
+
+        const action = (submitter && submitter.name === 'publish_action' && submitter.value)
+            ? submitter.value
+            : 'published';
+        const isDraft = action === 'draft';
+
+        // 1. Title (matches ArticleController::validateArticleInput)
+        const titleEl = form.querySelector('[name="title"]');
+        if (titleEl) {
+            const title = titleEl.value.trim();
+            let msg = '';
+            if (isDraft) {
+                if (title === '' || title.length < 3 || title.length > 200) {
+                    msg = 'Draft title is required (3 to 200 characters).';
+                }
+            } else {
+                if (title === '' || title.length < 5 || title.length > 200) {
+                    msg = 'Article title is required and must be between 5 and 200 characters.';
+                } else if (!TITLE_LETTERS_RE.test(title)) {
+                    msg = 'Article title must contain meaningful text.';
+                }
+            }
+            record(titleEl, msg);
+        }
+
+        // 2. Content (matches ArticleController::validateArticleInput)
+        const contentEl = form.querySelector('[name="content"]');
+        if (contentEl) {
+            const content = contentEl.value.trim();
+            let msg = '';
+            if (isDraft) {
+                if (content.length > 15000) {
+                    msg = 'Article content cannot exceed 15,000 characters.';
+                }
+            } else {
+                if (content === '' || content.length < 20 || content.length > 15000) {
+                    msg = 'Article content is required and must be between 20 and 15,000 characters.';
+                } else if (!CONTENT_LETTERS_RE.test(content)) {
+                    msg = 'Article content must contain meaningful text.';
+                }
+            }
+            record(contentEl, msg);
+        }
+
+        // 3. Optional category_id format
+        const catEl = form.querySelector('[name="category_id"]');
+        if (catEl) {
+            const v = catEl.value.trim();
+            record(catEl, (v !== '' && !POS_INT_RE.test(v)) ? 'Selected category is invalid.' : '');
+        }
+
+        // 4. Optional tag_ids[] format
+        const tagInputs = Array.from(form.querySelectorAll('input[name="tag_ids[]"]:checked'));
+        const badTag = tagInputs.find((t) => !POS_INT_RE.test(t.value.trim()));
+        if (badTag) {
+            record(badTag, 'Invalid tag selection.');
+        }
+
+        // 5. Optional recipe_id positive integer
+        const recipeEl = form.querySelector('[name="recipe_id"]');
+        if (recipeEl) {
+            const v = recipeEl.value.trim();
+            record(recipeEl, (v !== '' && !POS_INT_RE.test(v)) ? 'Optional Recipe ID must be a positive integer.' : '');
+        }
+
+        // 6. Scheduled publication date (only when scheduling)
+        const schedEl = form.querySelector('[name="scheduled_at"]');
+        if (schedEl) {
+            let msg = '';
+            if (action === 'scheduled') {
+                const raw = schedEl.value.trim();
+                const parsed = raw ? Date.parse(raw) : NaN;
+                if (!raw || Number.isNaN(parsed)) {
+                    msg = 'Please provide a valid future publication date and time.';
+                } else if (parsed <= Date.now() + 30000) {
+                    msg = 'Scheduled publication date and time must be in the future.';
+                }
+            }
+            record(schedEl, msg);
+        }
+
+        // 7. Cover image MIME & size
+        const coverEl = form.querySelector('[name="cover_image"]');
+        if (coverEl && coverEl.files && coverEl.files[0]) {
+            const file = coverEl.files[0];
+            let msg = '';
+            if (!ALLOWED_COVER_TYPES.includes(file.type)) {
+                msg = 'Only JPEG, PNG, and WebP cover images are allowed.';
+            } else if (file.size <= 0 || file.size > MAX_COVER_BYTES) {
+                msg = 'Cover image must be smaller than 3 MB.';
+            }
+            record(coverEl, msg);
+        } else if (coverEl) {
+            setFieldError(coverEl, '');
+        }
+
+        // Clean up any stale redirect_preview hidden input if validation fails
+        if (firstInvalid) {
+            form.querySelectorAll('input[name="redirect_preview"]').forEach((el) => el.remove());
+        }
+        return firstInvalid;
+    }
+
+    function validateCommentForm(form) {
+        const contentEl = form.querySelector('[name="content"]');
+        if (!contentEl) return null;
+        const val = contentEl.value.trim();
+        let msg = '';
+        if (val === '' || val.length < 3 || val.length > 2000) {
+            msg = 'Comment content is required and must be between 3 and 2,000 characters.';
+        } else if (!COMMENT_MEANINGFUL_RE.test(val)) {
+            msg = 'Comment must contain meaningful text.';
+        }
+        return setFieldError(contentEl, msg) ? null : contentEl;
+    }
+
+    function validateReportForm(form) {
+        let firstInvalid = null;
+        const reasonEl = form.querySelector('[name="reason"]');
+        if (reasonEl) {
+            const v = reasonEl.value.trim();
+            if (!setFieldError(reasonEl, VALID_REPORT_REASONS.includes(v) ? '' : 'Please select a valid report reason.') && !firstInvalid) {
+                firstInvalid = reasonEl;
+            }
+        }
+        const detailsEl = form.querySelector('[name="details"]');
+        if (detailsEl) {
+            const v = detailsEl.value.trim();
+            if (!setFieldError(detailsEl, v.length <= 500 ? '' : 'Report details cannot exceed 500 characters.') && !firstInvalid) {
+                firstInvalid = detailsEl;
+            }
+        }
+        return firstInvalid;
+    }
+
+    function validateCategoryForm(form) {
+        let firstInvalid = null;
+        const nameEl = form.querySelector('[name="name"]');
+        if (nameEl) {
+            const v = nameEl.value.trim();
+            const msg = (v === '' || v.length < 2 || v.length > 80)
+                ? 'Category name must be between 2 and 80 characters.'
+                : '';
+            if (!setFieldError(nameEl, msg) && !firstInvalid) firstInvalid = nameEl;
+        }
+        const descEl = form.querySelector('[name="description"]');
+        if (descEl) {
+            const v = descEl.value.trim();
+            if (!setFieldError(descEl, v.length <= 255 ? '' : 'Description cannot exceed 255 characters.') && !firstInvalid) {
+                firstInvalid = descEl;
+            }
+        }
+        const colorEl = form.querySelector('[name="color"]');
+        if (colorEl && colorEl.value.trim() !== '') {
+            if (!setFieldError(colorEl, HEX_COLOR_RE.test(colorEl.value.trim()) ? '' : 'Please choose a valid hex color.') && !firstInvalid) {
+                firstInvalid = colorEl;
+            }
+        }
+        return firstInvalid;
+    }
+
+    function validateTagForm(form) {
+        const nameEl = form.querySelector('[name="name"]');
+        if (!nameEl) return null;
+        const v = nameEl.value.trim();
+        const msg = (v === '' || v.length < 2 || v.length > 60)
+            ? 'Tag name must be between 2 and 60 characters.'
+            : '';
+        return setFieldError(nameEl, msg) ? null : nameEl;
+    }
+
+    document.querySelectorAll('form[data-validate="article"], form[data-validate="comment"], form[data-validate="report"], form[data-validate="category"], form[data-validate="tag"]').forEach((form) => {
+        let lastSubmitter = null;
+        form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+            btn.addEventListener('click', () => { lastSubmitter = btn; });
+        });
+        attachClearOnEdit(form);
+
+        form.addEventListener('submit', (e) => {
+            const type = form.getAttribute('data-validate');
+            const submitter = e.submitter || lastSubmitter;
+            let firstInvalid = null;
+
+            if (type === 'article') firstInvalid = validateArticleForm(form, submitter);
+            else if (type === 'comment') firstInvalid = validateCommentForm(form);
+            else if (type === 'report') firstInvalid = validateReportForm(form);
+            else if (type === 'category') firstInvalid = validateCategoryForm(form);
+            else if (type === 'tag') firstInvalid = validateTagForm(form);
+
+            if (firstInvalid) {
+                e.preventDefault();
+                firstInvalid.focus();
+            }
         });
     });
 }

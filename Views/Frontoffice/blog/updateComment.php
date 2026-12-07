@@ -48,11 +48,13 @@ ob_start();
                         name="content"
                         rows="5"
                         class="form-control hb-textarea"
-                        data-max-chars="1000"
+                        data-max-chars="2000"
                         data-counter-target="update-comment-counter"
+                        maxlength="2000"
                         required
                     ><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
-                    <div id="update-comment-counter" class="hb-char-counter mt-1">0 / 1000 characters</div>
+                    <div class="field-error" data-for="content" role="alert"></div>
+                    <div id="update-comment-counter" class="hb-char-counter mt-1">0 / 2000 characters</div>
                 </div>
 
                 <div class="d-flex gap-2">
