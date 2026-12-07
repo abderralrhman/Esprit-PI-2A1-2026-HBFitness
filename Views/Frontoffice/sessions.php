@@ -2,6 +2,7 @@
 ob_start();
 ?>
 <div class="container py-4">
+    <!-- Introductory banner and shortcut to the signed-in member's bookings. -->
     <div class="fo-banner d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <div class="eyebrow mb-1"><?= tr('Coaching schedule') ?></div>
@@ -16,6 +17,7 @@ ob_start();
     </div>
 
     <div class="row g-4">
+        <!-- Each card shows one upcoming session and its current booking availability. -->
         <?php foreach ($upcoming as $item): /** @var TrainingSession $session */ ?>
             <?php $session = $item['session']; $confirmed = $item['confirmed_count']; $full = $confirmed >= $session->getMaxParticipants(); ?>
             <div class="col-md-6 col-xl-4">
@@ -36,6 +38,7 @@ ob_start();
                     <p class="text-silver mb-2"><i class="fa-solid fa-user-tie me-2 text-coral"></i><?= htmlspecialchars($session->getCoachName(), ENT_QUOTES, 'UTF-8') ?></p>
                     <p class="text-silver mb-4"><i class="fa-solid fa-map-pin me-2 text-coral"></i><?= htmlspecialchars($session->getLocation(), ENT_QUOTES, 'UTF-8') ?></p>
                     <div class="mt-auto">
+                        <!-- Booking is offered only to signed-in members while places remain. -->
                         <?php if (!$currentUser): ?>
                             <a href="index.php?action=login" class="btn btn-hb-primary w-100"><?= tr('Log in to Book') ?></a>
                         <?php elseif ($full): ?>

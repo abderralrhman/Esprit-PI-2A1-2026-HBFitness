@@ -12,6 +12,7 @@ ob_start();
 </div>
 
 <div class="hb-card">
+    <!-- Show every booking record for the selected session, including its current status. -->
     <div class="table-responsive">
         <table class="hb-table">
             <thead><tr><th><?= tr('Member') ?></th><th><?= tr('Status') ?></th><th><?= tr('Booked At') ?></th></tr></thead>

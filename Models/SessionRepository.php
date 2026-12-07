@@ -8,6 +8,7 @@ final class SessionRepository
 {
     public function __construct(private PDO $pdo)
     {
+        // Ensure the session and booking tables exist before this repository uses them.
         $this->pdo->exec(
             'CREATE TABLE IF NOT EXISTS training_session (
                 id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -46,6 +47,7 @@ final class SessionRepository
 
     public function upcoming(): array
     {
+        // Fetch future sessions with the coach name and number of confirmed places for each one.
         $rows = $this->pdo->query(
             'SELECT ts.*, u.full_name AS coach_name,
                     (SELECT COUNT(*) FROM booking b WHERE b.session_id = ts.id AND b.status = \'confirmed\') AS confirmed_count
@@ -63,6 +65,7 @@ final class SessionRepository
 
     public function allSessions(?int $coachId = null): array
     {
+        // Admins can request every session; a coach can pass an ID to see only their sessions.
         $sql = 'SELECT ts.*, u.full_name AS coach_name
                 FROM training_session ts
                 JOIN users u ON u.id = ts.coach_id';
@@ -79,6 +82,7 @@ final class SessionRepository
 
     public function find(int $id): ?TrainingSession
     {
+        // Return one session with its coach's name, or null when the ID does not exist.
         $stmt = $this->pdo->prepare(
             'SELECT ts.*, u.full_name AS coach_name
              FROM training_session ts JOIN users u ON u.id = ts.coach_id
@@ -91,6 +95,7 @@ final class SessionRepository
 
     public function create(array $data): int
     {
+        // Insert the validated session fields and return the new row's ID.
         $stmt = $this->pdo->prepare(
             'INSERT INTO training_session (title, mode, start_at, duration_min, max_participants, location, coach_id)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -104,6 +109,7 @@ final class SessionRepository
 
     public function update(int $id, array $data): bool
     {
+        // Replace the editable fields for an existing session.
         $stmt = $this->pdo->prepare(
             'UPDATE training_session
              SET title=?, mode=?, start_at=?, duration_min=?, max_participants=?, location=?, coach_id=?
@@ -118,6 +124,7 @@ final class SessionRepository
 
     public function delete(int $id): bool
     {
+        // Delete one session; its related bookings are removed by the database foreign-key rule.
         $stmt = $this->pdo->prepare('DELETE FROM training_session WHERE id=?');
         $stmt->execute([$id]);
         return $stmt->rowCount() === 1;
@@ -125,6 +132,7 @@ final class SessionRepository
 
     public function coaches(): array
     {
+        // Only active coaches and admins can be assigned to a session.
         return $this->pdo->query(
             'SELECT u.id, u.full_name
              FROM users u JOIN roles r ON r.id=u.role_id
@@ -135,8 +143,10 @@ final class SessionRepository
 
     public function book(int $sessionId, int $userId): void
     {
+        // Keep the capacity check and booking write in one transaction so concurrent requests cannot overbook.
         $this->pdo->beginTransaction();
         try {
+            // Lock the session row while checking its start time and available capacity.
             $stmt = $this->pdo->prepare('SELECT max_participants, start_at FROM training_session WHERE id=? FOR UPDATE');
             $stmt->execute([$sessionId]);
             $session = $stmt->fetch();
@@ -148,6 +158,7 @@ final class SessionRepository
             );
             $exists->execute([$sessionId, $userId]);
             $booking = $exists->fetch();
+            // A cancelled booking can be reactivated, but an already confirmed one is a duplicate.
             if ($booking && $booking['status'] === 'confirmed') {
                 throw new DomainException('You already have a place in this session.');
             }
@@ -161,11 +172,13 @@ final class SessionRepository
             }
 
             if ($booking) {
+                // Reuse the existing unique session/member row when restoring a cancelled booking.
                 $update = $this->pdo->prepare(
                     'UPDATE booking SET status=\'confirmed\', booked_at=CURRENT_TIMESTAMP WHERE id=?'
                 );
                 $update->execute([(int)$booking['id']]);
             } else {
+                // Create a new confirmed booking when the member has never booked this session.
                 $insert = $this->pdo->prepare(
                     'INSERT INTO booking (session_id, user_id, status, booked_at) VALUES (?, ?, \'confirmed\', CURRENT_TIMESTAMP)'
                 );
@@ -173,6 +186,7 @@ final class SessionRepository
             }
             $this->pdo->commit();
         } catch (Throwable $error) {
+            // Undo partial work on any validation or database error, then let the caller handle the error.
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
             throw $error;
         }
@@ -180,6 +194,7 @@ final class SessionRepository
 
     public function cancel(int $sessionId, int $userId): bool
     {
+        // Only an active booking is cancellable; true means one row changed.
         $stmt = $this->pdo->prepare(
             'UPDATE booking SET status=\'cancelled\' WHERE session_id=? AND user_id=? AND status=\'confirmed\''
         );
@@ -189,6 +204,7 @@ final class SessionRepository
 
     public function bookingsForUser(int $userId): array
     {
+        // Load a member's confirmed bookings, ordered by the session start time.
         $stmt = $this->pdo->prepare(
             'SELECT b.*, ts.title AS session_title, ts.start_at, ts.location,
                     u.full_name AS coach_name
@@ -204,6 +220,7 @@ final class SessionRepository
 
     public function bookingsForSession(int $sessionId): array
     {
+        // Include both coach and member names so the management page can list attendees.
         $stmt = $this->pdo->prepare(
             'SELECT b.*, ts.title AS session_title, ts.start_at, ts.location,
                     coach.full_name AS coach_name, member.full_name AS user_name
@@ -220,6 +237,7 @@ final class SessionRepository
 
     public function stats(?int $coachId = null): array
     {
+        // Count sessions and confirmed bookings overall, or only for one coach when an ID is supplied.
         $where = $coachId === null ? '' : ' WHERE ts.coach_id=?';
         $params = $coachId === null ? [] : [$coachId];
         $stmt = $this->pdo->prepare(
