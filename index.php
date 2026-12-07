@@ -74,7 +74,15 @@ $roleController    = new RoleController($authController);
 
 // Module 4 routes share User Management's session and development database.
 $module4Action = $_GET['action'] ?? null;
-$module4SponsorActions = ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor', 'admin_delete_sponsor'];
+$module4SponsorActions = [
+    'sponsor',
+    'admin_sponsors',
+    'admin_create_sponsor',
+    'admin_update_sponsor',
+    'admin_delete_sponsor',
+    'admin_sponsor_qr',
+    'admin_sponsor_qr_image'
+];
 $module4EventActions = [
     'events', 'event', 'event_register', 'event_cancel', 'admin_events',
     'admin_create_event', 'admin_update_event', 'admin_delete_event', 'admin_event_registrations',
