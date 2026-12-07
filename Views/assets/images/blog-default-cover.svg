@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09090B"/>
+      <stop offset="55%" stop-color="#1A1A1D"/>
+      <stop offset="100%" stop-color="#2B0712"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="75%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#E8405E" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#910329" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#E8405E"/>
+  <circle cx="960" cy="220" r="170" stroke="#910329" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="960" cy="220" r="240" stroke="#E8405E" stroke-opacity="0.22" stroke-width="1.5"/>
+  <text x="90" y="290" fill="#B4B4B4" font-family="Oswald, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="6">HB FITNESS KNOWLEDGE HUB</text>
+  <text x="90" y="385" fill="#FFFFFF" font-family="Oswald, Arial, sans-serif" font-size="74" font-weight="700" letter-spacing="2">TRAIN SMART.</text>
+  <text x="90" y="468" fill="#E8405E" font-family="Oswald, Arial, sans-serif" font-size="74" font-weight="700" letter-spacing="2">REUSE MORE.</text>
+</svg>

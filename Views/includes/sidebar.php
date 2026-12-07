@@ -111,7 +111,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 </a>
             </details>
 
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'blog']) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'admin_blog_taxonomy', 'admin_blog_analytics', 'admin_blog_trash', 'blog']) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-blog">
                     <i class="fa-solid fa-file-lines bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Blog Management') ?></span>
@@ -126,8 +126,17 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <a href="index.php?action=create_article" class="bo-nav-link <?= $boActive('admin_create_article') ?>">
                     <i class="fa-solid fa-pen-nib"></i> <?= tr('New Article') ?>
                 </a>
+                <a href="index.php?action=admin_blog_taxonomy" class="bo-nav-link <?= $boActive('admin_blog_taxonomy') ?>">
+                    <i class="fa-solid fa-tags"></i> <?= tr('Categories & Tags') ?>
+                </a>
                 <a href="index.php?action=admin_comments" class="bo-nav-link <?= $boActive('admin_comments') ?>">
                     <i class="fa-solid fa-comments"></i> <?= tr('Moderate Comments') ?>
+                </a>
+                <a href="index.php?action=admin_blog_analytics" class="bo-nav-link <?= $boActive('admin_blog_analytics') ?>">
+                    <i class="fa-solid fa-chart-column"></i> <?= tr('Blog Analytics') ?>
+                </a>
+                <a href="index.php?action=admin_blog_trash" class="bo-nav-link <?= $boActive('admin_blog_trash') ?>">
+                    <i class="fa-solid fa-trash-can-arrow-up"></i> <?= tr('Recycle Bin') ?>
                 </a>
                 <a href="index.php?action=blog" class="bo-nav-link">
                     <i class="fa-solid fa-globe"></i> <?= tr('View Public Blog') ?>
