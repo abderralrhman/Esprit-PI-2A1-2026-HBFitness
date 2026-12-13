@@ -48,5 +48,5 @@ ob_start();
 <?php
 $content = (string) ob_get_clean();
 $pageHeading = 'Sponsors';
-$title = $pageHeading . ' — HB FITNESS';
+$title = tr($pageHeading) . ' — ' . tr('HB FITNESS');
 require __DIR__ . '/../../layout_admin.php';
