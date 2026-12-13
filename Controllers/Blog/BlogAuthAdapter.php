@@ -143,7 +143,7 @@ class BlogAuthAdapter
         }
 
         try {
-            require_once __DIR__ . '/../../Models/UserRepository.php';
+            require_once __DIR__ . '/../../Models/User/UserRepository.php';
             $userRepo = new UserRepository(Database::getConnexion());
             $row = $userRepo->findLiveAuthRow($id);
             $sessionAuthVersion = $_SESSION['auth_version'] ?? null;

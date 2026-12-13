@@ -227,7 +227,7 @@ class BlogContentService
             return ['filename' => null, 'error' => 'The uploaded file is not a valid image.'];
         }
 
-        $uploadDir = dirname(__DIR__, 2) . '/Views/assets/uploads/blog';
+        $uploadDir = __DIR__ . '/../../Views/assets/uploads/blog';
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
             return ['filename' => null, 'error' => 'Unable to prepare upload directory.'];
         }
@@ -252,7 +252,7 @@ class BlogContentService
         if ($safe !== $filename || str_contains($safe, '..')) {
             return;
         }
-        $path = dirname(__DIR__, 2) . '/Views/assets/uploads/blog/' . $safe;
+        $path = __DIR__ . '/../../Views/assets/uploads/blog/' . $safe;
         if (is_file($path)) {
             @unlink($path);
         }
