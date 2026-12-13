@@ -35,7 +35,11 @@ final class FitnessAssistantController
 
         $apiKey = trim((string)(getenv('OPENAI_API_KEY') ?: ''));
         if ($apiKey === '') {
-            $this->respond(['error' => 'The AI assistant is not configured yet. Add OPENAI_API_KEY to the server environment.'], 503);
+            $suggestions = $this->findVerifiedCatalogLinks($message);
+            $this->respond([
+                'error' => 'The AI assistant is not configured yet. Add OPENAI_API_KEY to the server environment.',
+                'suggestions' => $suggestions,
+            ], 503);
         }
         if (!function_exists('curl_init')) {
             $this->respond(['error' => 'The AI assistant is unavailable because the PHP cURL extension is disabled.'], 503);
@@ -176,6 +180,36 @@ final class FitnessAssistantController
             }
         }
         return trim(implode("\n", $parts));
+    }
+
+    private function findVerifiedCatalogLinks(string $message): array
+    {
+        $suggestions = [];
+        try {
+            $pdo = Database::getConnexion();
+            $lower = mb_strtolower($message);
+            if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين/', $lower)) {
+                $rows = $pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($rows as $r) {
+                    $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts'];
+                }
+            }
+            if (preg_match('/recipe|meal|protein|eat|nutrition|diet|وصفة|تغذية/', $lower)) {
+                $rows = $pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($rows as $r) {
+                    $suggestions[] = ['type' => 'recipe', 'title' => (string)$r['title'], 'url' => 'index.php?action=recipe_details&id=' . (int)$r['id']];
+                }
+            }
+            if (count($suggestions) < 3) {
+                $rows = $pdo->query("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($rows as $r) {
+                    $suggestions[] = ['type' => 'article', 'title' => (string)$r['title'], 'url' => 'index.php?action=article_details&id=' . (int)$r['id']];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[FitnessAssistant suggestions] ' . $e->getMessage());
+        }
+        return array_slice($suggestions, 0, 3);
     }
 
     private function respond(array $body, int $status = 200): never

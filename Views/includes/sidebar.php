@@ -52,7 +52,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <i class="fa-solid fa-chart-line"></i> <?= tr('Dashboard') ?>
             </a>
 
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles'], true) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles', 'admin_verified_coaches'], true) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-users">
                     <i class="fa-solid fa-users bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('User Management') ?></span>
@@ -66,6 +66,9 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 </a>
                 <a href="index.php?action=admin_roles" class="bo-nav-link <?= $boActive('admin_roles') ?>">
                     <i class="fa-solid fa-user-shield"></i> <?= tr('Roles & Statuses') ?>
+                </a>
+                <a href="index.php?action=admin_verified_coaches" class="bo-nav-link <?= $boActive('admin_verified_coaches') ?>">
+                    <i class="fa-solid fa-certificate"></i> <?= tr('Verified Coaches') ?>
                 </a>
             </details>
 
@@ -111,7 +114,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 </a>
             </details>
 
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'admin_blog_taxonomy', 'admin_blog_analytics', 'admin_blog_trash', 'blog']) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_article_details', 'admin_article_preview', 'admin_create_article', 'admin_comments', 'admin_comment_details', 'admin_blog_taxonomy', 'admin_blog_analytics', 'admin_blog_trash', 'blog']) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-blog">
                     <i class="fa-solid fa-file-lines bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Blog Management') ?></span>
@@ -120,7 +123,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <a href="index.php?action=admin_blog_dashboard" class="bo-nav-link <?= $boActive('admin_blog_dashboard') ?>">
                     <i class="fa-solid fa-gauge-high"></i> <?= tr('Blog Overview') ?>
                 </a>
-                <a href="index.php?action=admin_articles" class="bo-nav-link <?= $boActive('admin_articles') ?>">
+                <a href="index.php?action=admin_articles" class="bo-nav-link <?= in_array($currentPage, ['admin_articles', 'admin_article_details', 'admin_article_preview'], true) ? 'active' : '' ?>">
                     <i class="fa-solid fa-newspaper"></i> <?= tr('All Articles') ?>
                 </a>
                 <a href="index.php?action=create_article" class="bo-nav-link <?= $boActive('admin_create_article') ?>">
@@ -129,7 +132,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <a href="index.php?action=admin_blog_taxonomy" class="bo-nav-link <?= $boActive('admin_blog_taxonomy') ?>">
                     <i class="fa-solid fa-tags"></i> <?= tr('Categories & Tags') ?>
                 </a>
-                <a href="index.php?action=admin_comments" class="bo-nav-link <?= $boActive('admin_comments') ?>">
+                <a href="index.php?action=admin_comments" class="bo-nav-link <?= in_array($currentPage, ['admin_comments', 'admin_comment_details'], true) ? 'active' : '' ?>">
                     <i class="fa-solid fa-comments"></i> <?= tr('Moderate Comments') ?>
                 </a>
                 <a href="index.php?action=admin_blog_analytics" class="bo-nav-link <?= $boActive('admin_blog_analytics') ?>">
@@ -166,7 +169,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
         <?php endif; ?>
 
         <?php if (in_array($sideUserRole, ['admin', 'coach'], true)): ?>
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions']) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions', 'admin_qr_checkin']) ?>>
                 <summary class="bo-nav-label" data-tour-target="coach-sessions">
                     <i class="fa-solid fa-user-group bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Coaching Sessions') ?></span>
@@ -174,6 +177,9 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 </summary>
                 <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions'], true) ? 'active' : '' ?>" data-tour-target="coach-manage-sessions">
                     <i class="fa-solid fa-calendar-plus"></i> <?= tr('Manage Sessions') ?>
+                </a>
+                <a href="index.php?action=admin_qr_checkin" class="bo-nav-link <?= $boActive('admin_qr_checkin') ?>">
+                    <i class="fa-solid fa-qrcode"></i> <?= tr('QR Check-in') ?>
                 </a>
             </details>
         <?php endif; ?>
@@ -208,8 +214,17 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 <div class="eyebrow" style="font-size:0.65rem;"><?= htmlspecialchars(tr(ucfirst($sideUserRole)), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </a>
-        <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm w-100">
-            <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Sign Out') ?>
-        </a>
+        <?php
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+        $sideLogoutCsrf = (string)$_SESSION['csrf_token'];
+        ?>
+        <form method="POST" action="index.php?action=logout" class="m-0">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($sideLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit" class="btn btn-hb-outline btn-sm w-100">
+                <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Sign Out') ?>
+            </button>
+        </form>
     </div>
 </aside>

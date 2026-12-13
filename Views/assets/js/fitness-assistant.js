@@ -78,7 +78,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 })
             });
             const result = await response.json();
-            if (!response.ok) throw new Error(result.error || 'The assistant could not reply. Please try again.');
+            if (!response.ok) {
+                const errObj = new Error(result.error || 'The assistant could not reply. Please try again.');
+                errObj.suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
+                throw errObj;
+            }
 
             pending.textContent = result.answer;
             history.push({ role: 'assistant', content: result.answer });
@@ -87,6 +91,20 @@ document.addEventListener('DOMContentLoaded', () => {
             pending.closest('.hb-assistant-message').remove();
             history.pop();
             error.textContent = requestError.message || root.dataset.labelNetworkError;
+            if (Array.isArray(requestError.suggestions) && requestError.suggestions.length > 0) {
+                const list = document.createElement('div');
+                list.className = 'mt-2 d-flex flex-column gap-1';
+                requestError.suggestions.forEach((item) => {
+                    if (item && typeof item.url === 'string' && item.url.startsWith('index.php?')) {
+                        const link = document.createElement('a');
+                        link.href = item.url;
+                        link.className = 'small text-coral text-decoration-underline';
+                        link.textContent = '→ ' + String(item.title || item.url);
+                        list.appendChild(link);
+                    }
+                });
+                if (list.childElementCount > 0) error.appendChild(list);
+            }
             error.hidden = false;
         } finally {
             sendButton.disabled = false;

@@ -1,0 +1,57 @@
+/* Views/assets/css/accessibility.css — Non-destructive user accessibility modes */
+html.hb-a11y-text-large { font-size: 112%; }
+html.hb-a11y-text-xlarge { font-size: 125%; }
+
+/* Prevent navbar horizontal overflow when 112% or 125% text scaling is active */
+html.hb-a11y-text-large .fo-navbar .navbar-collapse,
+html.hb-a11y-text-xlarge .fo-navbar .navbar-collapse {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+}
+html.hb-a11y-text-large .fo-navbar .navbar-nav,
+html.hb-a11y-text-xlarge .fo-navbar .navbar-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+html.hb-a11y-high-contrast body {
+    background-color: #000000 !important;
+    color: #ffffff !important;
+}
+html.hb-a11y-high-contrast .hb-card,
+html.hb-a11y-high-contrast .fo-navbar,
+html.hb-a11y-high-contrast .bo-sidebar {
+    background-color: #0a0a0a !important;
+    border-color: #ffffff !important;
+}
+html.hb-a11y-high-contrast .text-silver {
+    color: #e5e5e5 !important;
+}
+
+html.hb-a11y-reduced-motion *,
+html.hb-a11y-reduced-motion *::before,
+html.hb-a11y-reduced-motion *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+}
+html.hb-a11y-reduced-motion #hb-canvas,
+html.hb-a11y-reduced-motion .pulse-ring {
+    display: none !important;
+}
+
+html.hb-a11y-extra-spacing body {
+    line-height: 1.75 !important;
+    letter-spacing: 0.02em !important;
+}
+
+html.hb-a11y-strong-focus :focus-visible,
+html.hb-a11y-strong-focus a:focus,
+html.hb-a11y-strong-focus button:focus,
+html.hb-a11y-strong-focus input:focus,
+html.hb-a11y-strong-focus select:focus,
+html.hb-a11y-strong-focus textarea:focus {
+    outline: 3px solid #E8405E !important;
+    outline-offset: 2px !important;
+}
