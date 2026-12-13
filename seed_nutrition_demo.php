@@ -15,17 +15,20 @@ declare(strict_types=1);
  * or from a terminal:    C:\xampp\php\php.exe seed_nutrition_demo.php
  */
 
-if (PHP_SAPI !== 'cli' && !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+if (PHP_SAPI !== 'cli') {
     http_response_code(403);
-    exit('This seeder can only be run locally.');
+    exit('This seeder can only be run from the command line.');
+}
+
+$targetDb = getenv('HBFITESS_DB_NAME') ?: '';
+$protectedDbs = ['hbfitess_db', 'hbfitess_team_preview', 'hb_fitness_team_preview', 'hbfitess_unified_dev'];
+if ($targetDb === '' || in_array(strtolower($targetDb), $protectedDbs, true)) {
+    fwrite(STDERR, "Refusing to seed: set HBFITESS_DB_NAME to a disposable non-protected database.\n");
+    exit(1);
 }
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/Models/RecipeRepository.php';
-
-if (PHP_SAPI !== 'cli') {
-    header('Content-Type: text/plain; charset=utf-8');
-}
 
 $pdo        = Database::getConnexion();
 $repository = new RecipeRepository($pdo);
