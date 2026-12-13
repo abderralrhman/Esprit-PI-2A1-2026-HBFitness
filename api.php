@@ -1,15 +1,38 @@
 <?php
 declare(strict_types=1);
 
+if (session_status() === PHP_SESSION_NONE) {
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    ini_set('session.use_strict_mode', '1');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'secure'   => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+// Enforce the same 30-minute inactivity timeout as index.php
+if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activity']) > 1800) {
+    $_SESSION = [];
+    session_destroy();
+    session_start();
+}
+$_SESSION['last_activity'] = time();
+
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/Controllers/AuthController.php';
 require_once __DIR__ . '/Models/MarketplaceRepository.php';
 require_once __DIR__ . '/Controllers/ApiController.php';
 
 try {
-    (new ApiController(new MarketplaceRepository(database())))->handle();
+    $authController = new AuthController();
+    (new ApiController(new MarketplaceRepository(database()), $authController))->handle();
 } catch (Throwable $error) {
     error_log(sprintf('[Atelier Market API] %s: %s', get_class($error), $error->getMessage()));
     header('Content-Type: application/json; charset=utf-8');
     http_response_code(500);
-    echo json_encode(['error' => 'Unable to connect to the database.'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'Service temporarily unavailable.'], JSON_UNESCAPED_UNICODE);
 }
