@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Models/MarketplaceRepository.php';
 require_once __DIR__ . '/AuthController.php';
 
@@ -20,7 +20,7 @@ final class PageController
         if ($page === 'admin') {
             $currentUser = $this->auth->requireRole('admin');
             $csrfToken   = $this->auth->getCsrfToken();
-            require __DIR__ . '/../Views/admin/dashboard.php';
+            require __DIR__ . '/../Views/Backoffice/marketplace/dashboard.php';
             return;
         }
         if ($page !== 'store') {
@@ -197,6 +197,6 @@ final class PageController
         }
         $listings = $this->marketplace->listings(true, $activeCategory, $search);
         $csrfToken = $_SESSION['csrf_token'];
-        require __DIR__ . '/../Views/front/store.php';
+        require __DIR__ . '/../Views/Frontoffice/marketplace/store.php';
     }
 }
