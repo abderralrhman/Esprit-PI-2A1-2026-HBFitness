@@ -13,7 +13,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
 
 <section class="hb-card mb-4">
     <h2 class="h5 text-uppercase mb-3"><i class="fa-solid fa-plus text-coral me-2"></i><?= tr('Create a workout plan') ?></h2>
-    <form method="post" action="index.php?action=admin_workouts" class="row g-3">
+    <form method="post" action="index.php?action=admin_workouts" class="row g-3" data-validate-form="workout_plan" novalidate>
         <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
         <input type="hidden" name="workout_action" value="plan_create">
         <div class="col-md-6">
@@ -70,7 +70,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
             </form>
         </div>
 
-        <form method="post" action="index.php?action=admin_workouts" class="row g-3 border-top border-secondary pt-3">
+        <form method="post" action="index.php?action=admin_workouts" class="row g-3 border-top border-secondary pt-3" data-validate-form="workout_plan" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
             <input type="hidden" name="workout_action" value="plan_update">
             <input type="hidden" name="plan_id" value="<?= $planId ?>">
@@ -106,7 +106,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
         <h3 class="h6 text-uppercase text-coral mt-4 mb-3"><?= tr('Exercises') ?></h3>
         <?php foreach ($exercisesByPlan[$planId] as $exercise): ?>
             <div class="border-top border-secondary py-3">
-                <form method="post" action="index.php?action=admin_workouts" class="row g-3 align-items-end">
+                <form method="post" action="index.php?action=admin_workouts" class="row g-3 align-items-end" data-validate-form="workout_exercise" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                     <input type="hidden" name="workout_action" value="exercise_update">
                     <input type="hidden" name="plan_id" value="<?= $planId ?>">
@@ -149,7 +149,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
             </div>
         <?php endforeach; ?>
 
-        <form method="post" action="index.php?action=admin_workouts" class="row g-3 border-top border-secondary pt-3 mt-2">
+        <form method="post" action="index.php?action=admin_workouts" class="row g-3 border-top border-secondary pt-3 mt-2" data-validate-form="workout_exercise" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
             <input type="hidden" name="workout_action" value="exercise_create">
             <input type="hidden" name="plan_id" value="<?= $planId ?>">
