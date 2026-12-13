@@ -2,14 +2,25 @@
 /**
  * Views/Frontoffice/deleteComment.php — CSRF-Protected Comment Delete Confirmation
  */
-$title     = 'Delete Comment — HB FITNESS Blog';
-$backRoute = ($currentUser['role'] === 'admin' && !empty($fromAdmin))
+$isAdminContext = !empty($isAdminContext) && ($currentUser['role'] ?? '') === 'admin';
+$title          = tr('Confirm Comment Deletion') . ' — ' . ($isAdminContext ? tr('HB FITNESS Backoffice') : tr('HB FITNESS Blog'));
+$pageHeading    = tr('Confirm Comment Deletion');
+$backRoute      = $isAdminContext
     ? 'admin_comments'
     : 'article_details&id=' . $comment->getArticleId();
 ob_start();
 ?>
-<section class="container py-5">
+<section class="<?= $isAdminContext ? '' : 'container py-5' ?>">
     <div class="mx-auto" style="max-width: 620px;">
+        <?php if ($isAdminContext): ?>
+            <nav aria-label="<?= htmlspecialchars(tr('Breadcrumb'), ENT_QUOTES, 'UTF-8') ?>" class="mb-3">
+                <ol class="breadcrumb small mb-0" style="--bs-breadcrumb-divider-color:var(--hb-muted);">
+                    <li class="breadcrumb-item"><a href="index.php?action=admin_blog_dashboard" class="text-silver text-decoration-none"><?= tr('Blog Overview') ?></a></li>
+                    <li class="breadcrumb-item"><a href="index.php?action=admin_comments" class="text-silver text-decoration-none"><?= tr('Moderate Comments') ?></a></li>
+                    <li class="breadcrumb-item active text-white" aria-current="page"><?= tr('Delete Comment') ?> #<?= $comment->getId() ?></li>
+                </ol>
+            </nav>
+        <?php endif; ?>
         <div class="hb-card reveal">
             <div class="d-flex align-items-center gap-3 mb-3">
                 <div class="hb-stat-icon" style="background:rgba(239,68,68,0.16);color:#f87171;">
@@ -40,7 +51,7 @@ ob_start();
             <form method="POST" action="index.php?action=delete_comment&id=<?= $comment->getId() ?>">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= $comment->getId() ?>">
-                <?php if (!empty($fromAdmin)): ?>
+                <?php if ($isAdminContext): ?>
                     <input type="hidden" name="from_admin" value="1">
                 <?php endif; ?>
 
@@ -56,4 +67,4 @@ ob_start();
 </section>
 <?php
 $content = (string)ob_get_clean();
-require __DIR__ . '/../../layout.php';
+require __DIR__ . ($isAdminContext ? '/../../layout_admin.php' : '/../../layout.php');

@@ -627,8 +627,16 @@ class ArticleController
             }
         }
 
-        if ($recipeIn !== '' && (!ctype_digit($recipeIn) || (int)$recipeIn <= 0)) {
-            $errors[] = 'Optional Recipe ID must be a positive integer.';
+        if ($recipeIn !== '') {
+            if (!ctype_digit($recipeIn) || (int)$recipeIn <= 0) {
+                $errors[] = 'Optional Recipe ID must be a positive integer.';
+            } else {
+                $recStmt = $this->db->prepare('SELECT 1 FROM recipes WHERE id = :id LIMIT 1');
+                $recStmt->execute(['id' => (int)$recipeIn]);
+                if ($recStmt->fetchColumn() === false) {
+                    $errors[] = 'Selected recipe does not exist.';
+                }
+            }
         }
         if ($catIn !== '' && (!ctype_digit($catIn) || (int)$catIn <= 0 || !$this->taxonomy->getCategoryById((int)$catIn))) {
             $errors[] = 'Selected category is invalid.';

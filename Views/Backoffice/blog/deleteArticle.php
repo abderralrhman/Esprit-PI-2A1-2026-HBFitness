@@ -18,8 +18,8 @@ ob_start();
                     <i class="fa-solid fa-trash-can-arrow-up"></i>
                 </div>
                 <div>
-                    <h1 class="h4 mb-0">Move Article to Trash</h1>
-                    <span class="small text-muted-hb">Article #<?= $article->getId() ?> · Soft Delete (Recoverable)</span>
+                    <h1 class="h4 mb-0"><?= tr('Move Article to Trash') ?></h1>
+                    <span class="small text-muted-hb"><?= tr('Article') ?> #<?= $article->getId() ?> · <?= tr('Soft Delete (Recoverable)') ?></span>
                 </div>
             </div>
 
@@ -31,7 +31,7 @@ ob_start();
             <?php endif; ?>
 
             <p class="text-silver mb-3">
-                You are about to move the following article to the <strong>Recycle Bin (Trash)</strong>:
+                <?= tr('You are about to move the following article to the Recycle Bin (Trash):') ?>
             </p>
 
             <div class="p-3 rounded-3 mb-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
@@ -57,9 +57,9 @@ ob_start();
 
                 <div class="d-flex gap-2">
                     <button type="submit" class="btn btn-hb-danger">
-                        <i class="fa-solid fa-trash-can me-1"></i>Move to Trash
+                        <i class="fa-solid fa-trash-can me-1"></i><?= tr('Move to Trash') ?>
                     </button>
-                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline">Cancel</a>
+                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>
