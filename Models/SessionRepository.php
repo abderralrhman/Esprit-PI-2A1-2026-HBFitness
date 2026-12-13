@@ -8,41 +8,7 @@ final class SessionRepository
 {
     public function __construct(private PDO $pdo)
     {
-        // Ensure the session and booking tables exist before this repository uses them.
-        $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS training_session (
-                id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                title VARCHAR(120) NOT NULL,
-                mode ENUM(\'in-person\', \'online\') NOT NULL DEFAULT \'in-person\',
-                start_at DATETIME NOT NULL,
-                duration_min INT UNSIGNED NOT NULL,
-                max_participants INT UNSIGNED NOT NULL,
-                location VARCHAR(150) NOT NULL,
-                coach_id INT UNSIGNED NOT NULL,
-                PRIMARY KEY (id),
-                KEY idx_training_session_start (start_at),
-                KEY idx_training_session_coach (coach_id),
-                CONSTRAINT fk_training_session_coach FOREIGN KEY (coach_id) REFERENCES users(id)
-                    ON DELETE RESTRICT ON UPDATE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
-        );
-        $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS booking (
-                id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                session_id INT UNSIGNED NOT NULL,
-                user_id INT UNSIGNED NOT NULL,
-                status ENUM(\'confirmed\', \'cancelled\', \'completed\') NOT NULL DEFAULT \'confirmed\',
-                booked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (id),
-                UNIQUE KEY uk_booking_session_user (session_id, user_id),
-                KEY idx_booking_user (user_id),
-                KEY idx_booking_status (status),
-                CONSTRAINT fk_booking_session FOREIGN KEY (session_id) REFERENCES training_session(id)
-                    ON DELETE CASCADE ON UPDATE CASCADE,
-                CONSTRAINT fk_booking_user FOREIGN KEY (user_id) REFERENCES users(id)
-                    ON DELETE CASCADE ON UPDATE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
-        );
+        // Schema is managed canonically by hbfitess.sql; no per-request DDL.
     }
 
     public function upcoming(): array
@@ -107,27 +73,73 @@ final class SessionRepository
         return (int)$this->pdo->lastInsertId();
     }
 
+    public function isEligibleCoach(int $coachId): bool
+    {
+        if ($coachId < 1) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare(
+            "SELECT 1
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             INNER JOIN user_statuses s ON s.id = u.status_id
+             WHERE u.id = ? AND r.name IN ('coach', 'admin') AND s.name = 'active'
+             LIMIT 1"
+        );
+        $stmt->execute([$coachId]);
+        return (bool)$stmt->fetchColumn();
+    }
+
     public function update(int $id, array $data): bool
     {
-        // Replace the editable fields for an existing session.
-        $stmt = $this->pdo->prepare(
-            'UPDATE training_session
-             SET title=?, mode=?, start_at=?, duration_min=?, max_participants=?, location=?, coach_id=?
-             WHERE id=?'
-        );
-        $stmt->execute([
-            $data['title'], $data['mode'], $data['start_at'], $data['duration_min'],
-            $data['max_participants'], $data['location'], $data['coach_id'], $id
-        ]);
-        return $stmt->rowCount() >= 0;
+        // Replace the editable fields for an existing session with transactional capacity validation.
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM training_session WHERE id=? FOR UPDATE');
+            $lock->execute([$id]);
+            if (!$lock->fetch()) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $confirmedStmt = $this->pdo->prepare("SELECT COUNT(*) FROM booking WHERE session_id=? AND status='confirmed'");
+            $confirmedStmt->execute([$id]);
+            $confirmedCount = (int)$confirmedStmt->fetchColumn();
+            if ((int)$data['max_participants'] < $confirmedCount) {
+                throw new DomainException("Capacity cannot be lower than the number of confirmed bookings ({$confirmedCount}).");
+            }
+
+            $stmt = $this->pdo->prepare(
+                'UPDATE training_session
+                 SET title=?, mode=?, start_at=?, duration_min=?, max_participants=?, location=?, coach_id=?
+                 WHERE id=?'
+            );
+            $stmt->execute([
+                $data['title'], $data['mode'], $data['start_at'], $data['duration_min'],
+                $data['max_participants'], $data['location'], $data['coach_id'], $id
+            ]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
     }
 
     public function delete(int $id): bool
     {
-        // Delete one session; its related bookings are removed by the database foreign-key rule.
-        $stmt = $this->pdo->prepare('DELETE FROM training_session WHERE id=?');
-        $stmt->execute([$id]);
-        return $stmt->rowCount() === 1;
+        // Delete one session; restricted by foreign key when existing bookings are present.
+        try {
+            $stmt = $this->pdo->prepare('DELETE FROM training_session WHERE id=?');
+            $stmt->execute([$id]);
+            return $stmt->rowCount() === 1;
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000' || (int)($e->errorInfo[1] ?? 0) === 1451) {
+                throw new DomainException('This session cannot be deleted because it has existing bookings.');
+            }
+            throw $e;
+        }
     }
 
     public function coaches(): array
@@ -196,7 +208,10 @@ final class SessionRepository
     {
         // Only an active booking is cancellable; true means one row changed.
         $stmt = $this->pdo->prepare(
-            'UPDATE booking SET status=\'cancelled\' WHERE session_id=? AND user_id=? AND status=\'confirmed\''
+            "UPDATE booking b
+             INNER JOIN training_session ts ON ts.id = b.session_id
+             SET b.status = 'cancelled'
+             WHERE b.session_id = ? AND b.user_id = ? AND b.status = 'confirmed' AND ts.start_at > NOW()"
         );
         $stmt->execute([$sessionId, $userId]);
         return $stmt->rowCount() === 1;

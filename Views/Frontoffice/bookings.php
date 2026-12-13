@@ -22,11 +22,16 @@ ob_start();
                         <td><?= htmlspecialchars($booking->getCoachName(), ENT_QUOTES, 'UTF-8') ?></td>
                         <td><span class="hb-badge hb-badge-active"><?= htmlspecialchars(ucfirst($booking->getStatus()), ENT_QUOTES, 'UTF-8') ?></span></td>
                         <td>
-                            <form method="post" action="index.php?action=cancel_booking" onsubmit="return confirm(<?= htmlspecialchars(json_encode(tr('Cancel this booking?')), ENT_QUOTES, 'UTF-8') ?>);">
-                                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
-                                <input type="hidden" name="session_id" value="<?= $booking->getSessionId() ?>">
-                                <button class="btn btn-hb-danger btn-sm"><i class="fa-solid fa-xmark me-1"></i><?= tr('Cancel') ?></button>
-                            </form>
+                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                <a href="index.php?action=my_qr_ticket&amp;scope=session&amp;id=<?= $booking->getSessionId() ?>" class="btn btn-hb-outline btn-sm">
+                                    <i class="fa-solid fa-qrcode me-1"></i><?= tr('My QR Pass') ?>
+                                </a>
+                                <form method="post" action="index.php?action=cancel_booking" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(tr('Cancel this booking?')), ENT_QUOTES, 'UTF-8') ?>);">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="session_id" value="<?= $booking->getSessionId() ?>">
+                                    <button class="btn btn-hb-danger btn-sm"><i class="fa-solid fa-xmark me-1"></i><?= tr('Cancel') ?></button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>
