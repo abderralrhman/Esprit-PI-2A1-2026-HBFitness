@@ -7,75 +7,12 @@ declare(strict_types=1);
  *   - recipes       (the category is a simple attribute of the recipe)
  *   - recipe_steps  (each step is one uploaded file: video, image or document)
  * Same pattern as SessionRepository: constructor-injected PDO,
- * prepared statements only, tables created if missing.
+ * prepared statements only. Schema is managed canonically by hbfitess.sql.
  */
 final class RecipeRepository
 {
     public function __construct(private PDO $pdo)
     {
-        // Schema is managed canonically by hbfitess.sql; no per-request DDL.
-    }
-
-    private function ensureTables(): void
-    {
-        $this->assertNoLegacySchema();
-
-        $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS recipes (
-                id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                title VARCHAR(150) NOT NULL,
-                description TEXT NOT NULL,
-                category VARCHAR(40) NOT NULL,
-                author_id INT UNSIGNED NOT NULL,
-                prep_minutes SMALLINT UNSIGNED NOT NULL,
-                servings TINYINT UNSIGNED NOT NULL DEFAULT 1,
-                calories SMALLINT UNSIGNED NOT NULL,
-                protein_g DECIMAL(5,1) NOT NULL DEFAULT 0,
-                carbs_g DECIMAL(5,1) NOT NULL DEFAULT 0,
-                fat_g DECIMAL(5,1) NOT NULL DEFAULT 0,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                PRIMARY KEY (id),
-                KEY idx_recipes_category (category),
-                KEY idx_recipes_author (author_id),
-                CONSTRAINT fk_recipes_author FOREIGN KEY (author_id) REFERENCES users(id)
-                    ON DELETE CASCADE ON UPDATE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
-        );
-        $this->pdo->exec(
-            'CREATE TABLE IF NOT EXISTS recipe_steps (
-                id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                recipe_id INT UNSIGNED NOT NULL,
-                `file` VARCHAR(255) NOT NULL,
-                PRIMARY KEY (id),
-                KEY idx_recipe_steps_recipe (recipe_id),
-                CONSTRAINT fk_recipe_steps_recipe FOREIGN KEY (recipe_id) REFERENCES recipes(id)
-                    ON DELETE CASCADE ON UPDATE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
-        );
-    }
-
-    /**
-     * Tables from the previous version (separate categories table, text steps)
-     * cannot be upgraded automatically. Stop with a clear message instead of failing later.
-     */
-    private function assertNoLegacySchema(): void
-    {
-        $legacy = $this->pdo->query("SHOW TABLES LIKE 'recipe_categories'")->fetchColumn() !== false;
-
-        if (!$legacy && $this->pdo->query("SHOW TABLES LIKE 'recipes'")->fetchColumn() !== false) {
-            $legacy = $this->pdo->query("SHOW COLUMNS FROM recipes LIKE 'category_id'")->fetchColumn() !== false;
-        }
-        if (!$legacy && $this->pdo->query("SHOW TABLES LIKE 'recipe_steps'")->fetchColumn() !== false) {
-            $legacy = $this->pdo->query("SHOW COLUMNS FROM recipe_steps LIKE 'instruction'")->fetchColumn() !== false;
-        }
-
-        if ($legacy) {
-            throw new RuntimeException(
-                'Old nutrition tables detected. In phpMyAdmin, run nutrition_reset.sql '
-                . '(or drop recipe_ingredients, recipe_steps, recipes and recipe_categories), then reload this page.'
-            );
-        }
     }
 
     // =========================================================================
@@ -300,6 +237,13 @@ final class RecipeRepository
             'avg_calories' => (int)round((float)$row['avg_calories']),
             'steps' => (int)$steps->fetchColumn(),
         ];
+    }
+
+    public function countStepFileReferences(string $filePath): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM recipe_steps WHERE `file` = ?');
+        $stmt->execute([$filePath]);
+        return (int)$stmt->fetchColumn();
     }
 
     private function formatRecipe(array $row): array

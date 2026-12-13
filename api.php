@@ -22,14 +22,14 @@ if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activit
 }
 $_SESSION['last_activity'] = time();
 
-require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/Controllers/AuthController.php';
 require_once __DIR__ . '/Models/MarketplaceRepository.php';
 require_once __DIR__ . '/Controllers/ApiController.php';
 
 try {
     $authController = new AuthController();
-    (new ApiController(new MarketplaceRepository(database()), $authController))->handle();
+    (new ApiController(new MarketplaceRepository(Database::getConnexion()), $authController))->handle();
 } catch (Throwable $error) {
     error_log(sprintf('[Atelier Market API] %s: %s', get_class($error), $error->getMessage()));
     header('Content-Type: application/json; charset=utf-8');
