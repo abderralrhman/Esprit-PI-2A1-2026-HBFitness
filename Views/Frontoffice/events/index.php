@@ -31,7 +31,7 @@ ob_start();
                             <?php elseif ($remaining === 0): ?>
                                 <?= tr('Full') ?>
                             <?php else: ?>
-                                <?= $remaining ?> <?= $remaining === 1 ? 'place' : 'places' ?> <?= tr('available') ?>
+                                <?= $remaining ?> <?= tr($remaining === 1 ? 'place' : 'places') ?> <?= tr('available') ?>
                             <?php endif; ?>
                         </p>
                         <a class="btn btn-hb-primary mt-auto align-self-start" href="index.php?action=event&amp;id=<?= $event->getId() ?>"
@@ -44,5 +44,5 @@ ob_start();
 </div>
 <?php
 $content = (string) ob_get_clean();
-$title = 'Events — HB FITNESS';
+$title = tr('Events') . ' — ' . tr('HB FITNESS');
 require __DIR__ . '/../../layout.php';

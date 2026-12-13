@@ -35,7 +35,12 @@ ob_start();
         <section aria-labelledby="registration-heading">
             <h2 id="registration-heading" class="h5"><?= tr('Registration') ?></h2>
             <?php if ($registered): ?>
-                <p><?= tr('You are registered for this event.') ?></p>
+                <p class="mb-2"><?= tr('You are registered for this event.') ?></p>
+                <div class="mb-3">
+                    <a class="btn btn-hb-outline btn-sm" href="index.php?action=my_qr_ticket&amp;scope=event&amp;id=<?= $event->getId() ?>">
+                        <i class="fa-solid fa-qrcode me-1"></i><?= tr('My QR Pass') ?>
+                    </a>
+                </div>
             <?php endif; ?>
 
             <?php if ($closed): ?>
