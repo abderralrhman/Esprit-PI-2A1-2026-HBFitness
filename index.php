@@ -6,6 +6,23 @@ declare(strict_types=1);
  * ESPRIT School of Engineering — Web Technologies 2A (2026-2027)
  */
 
+// 0. Global fail-safe exception handler — prevents leaking SQL errors, paths, or stack traces
+ini_set('display_errors', '0');
+set_exception_handler(static function (Throwable $e): void {
+    error_log(sprintf('[HB FITNESS] Uncaught %s: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+    if (!headers_sent()) {
+        $status = ($e instanceof PDOException) ? 503 : 500;
+        http_response_code($status);
+        header('Content-Type: text/html; charset=utf-8');
+    }
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Service Unavailable — HB FITNESS</title></head>'
+       . '<body style="font-family:sans-serif;max-width:540px;margin:60px auto;padding:20px;text-align:center;">'
+       . '<h1>Service Temporarily Unavailable</h1>'
+       . '<p>An unexpected application or database error occurred. Please try again later or contact an administrator.</p>'
+       . '</body></html>';
+    exit;
+});
+
 // 1. Secure session configuration (MUST precede session_start)
 $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
@@ -32,6 +49,7 @@ if (isset($_SESSION['last_activity']) && (time() - (int)$_SESSION['last_activity
 $_SESSION['last_activity'] = time();
 
 require_once __DIR__ . '/includes/i18n.php';
+require_once __DIR__ . '/includes/HttpHelper.php';
 initialize_language($isHttps);
 
 // 3. HTTP security headers
@@ -72,7 +90,7 @@ $authController    = new AuthController();
 $userController    = new UserController($authController);
 $roleController    = new RoleController($authController);
 
-// Module 4 routes share User Management's session and development database.
+// Module 4 routes share User Management's session and unified database.
 $module4Action = $_GET['action'] ?? null;
 $module4SponsorActions = ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor', 'admin_delete_sponsor'];
 $module4EventActions = [
@@ -82,10 +100,6 @@ $module4EventActions = [
 $isSponsorAction = in_array($module4Action, $module4SponsorActions, true);
 if ($isSponsorAction || in_array($module4Action, $module4EventActions, true)) {
     require_once __DIR__ . '/Controllers/EventModuleRequest.php';
-    if (getenv('HBFITESS_DB_NAME') !== 'hbfitess_muadh_dev') {
-        EventModuleRequest::fail(503, 'Events & Sponsors requires the configured development database.');
-    }
-
     require_once __DIR__ . '/Controllers/SponsorController.php';
     require_once __DIR__ . '/Controllers/EventController.php';
     [$flashMessage, $flashType] = AuthController::pullFlash();
@@ -102,7 +116,7 @@ if ($isSponsorAction || in_array($module4Action, $module4EventActions, true)) {
         }
     } catch (PDOException $error) {
         error_log('[HB FITNESS Events & Sponsors] ' . $error->getMessage());
-        EventModuleRequest::fail(500, 'Events & Sponsors is temporarily unavailable.');
+        EventModuleRequest::fail(503, 'Events & Sponsors is temporarily unavailable.');
     }
     return;
 }
@@ -119,6 +133,24 @@ $action = (string)($_GET['action'] ?? ($_GET['page'] ?? 'home'));
 
 // 5. Route requests to Controllers & Views
 switch ($action) {
+    case 'smart_dashboard':
+    case 'green_impact':
+    case 'hb_life':
+    case 'hb_points':
+    case 'transformation_journey':
+    case 'notifications':
+    case 'accessibility':
+    case 'admin_verified_coaches':
+        require_once __DIR__ . '/Controllers/AdvancedFeaturesController.php';
+        (new AdvancedFeaturesController($authController, Database::getConnexion()))->handle($action);
+        break;
+
+    case 'my_qr_ticket':
+    case 'admin_qr_checkin':
+        require_once __DIR__ . '/Controllers/QrCheckinController.php';
+        (new QrCheckinController($authController, Database::getConnexion()))->handle($action);
+        break;
+
     case 'passkey_register_options':
     case 'passkey_register_verify':
     case 'passkey_onboarding_cancel':
@@ -146,7 +178,7 @@ switch ($action) {
         $currentUser  = $authController->getCurrentUser();
         $currentPage  = 'store';
         try {
-            (new PageController(new MarketplaceRepository(database())))->handle();
+            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
         } catch (Throwable $error) {
             error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
             http_response_code(500);
@@ -156,11 +188,11 @@ switch ($action) {
 
     case 'market_admin':
     case 'admin_market':
+        $currentUser  = $authController->requireRole('admin');
         $_GET['page'] = 'admin';
-        $currentUser  = $authController->getCurrentUser();
         $currentPage  = 'market_admin';
         try {
-            (new PageController(new MarketplaceRepository(database())))->handle();
+            (new PageController(new MarketplaceRepository(database()), $authController))->handle();
         } catch (Throwable $error) {
             error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
             http_response_code(500);
@@ -197,9 +229,13 @@ switch ($action) {
         (new FitnessAssistantController())->handle($authController);
 
     case 'setup':
-        if (!AuthController::isLocalhost() || $authController->hasAnyAdmin()) {
-            AuthController::flash('Local demo setup is unavailable.', 'error');
-            header('Location: index.php?action=login');
+        // Prefer secure CLI-only provisioning (scripts/create_admin.php).
+        // Web-based setup is disabled by default and never permitted on initialized or non-loopback instances.
+        $allowWebSetup = getenv('HBFITESS_ALLOW_WEB_SETUP') === '1';
+        if (!$allowWebSetup || !AuthController::isLocalhost() || $authController->hasAnyAdmin()) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo '403 Forbidden: Web-based administrator setup is disabled. Use CLI scripts/create_admin.php on a fresh installation.';
             exit;
         }
         $errors = [];
@@ -297,7 +333,7 @@ switch ($action) {
         break;
 
     case 'register':
-        if (AuthController::isAuthenticated()) {
+        if ($authController->getCurrentUser() !== null) {
             header('Location: index.php?action=profile');
             exit;
         }
@@ -323,6 +359,21 @@ switch ($action) {
         break;
 
     case 'logout':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            $activeUser = $authController->getCurrentUser();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                http_response_code(405);
+                header('Allow: POST');
+            } else {
+                http_response_code(403);
+            }
+            AuthController::flash('Invalid logout request. Please use the Logout button.', 'error');
+            $dest = $activeUser
+                ? ($activeUser->getRoleName() === 'admin' ? 'admin_dashboard' : 'profile')
+                : 'login';
+            header('Location: index.php?action=' . $dest, true, 303);
+            exit;
+        }
         $authController->logout();
         if (session_status() !== PHP_SESSION_ACTIVE) {
             session_start();
@@ -338,6 +389,8 @@ switch ($action) {
         $currentUser = $authController->getCurrentUser();
         $sessionRepository = new SessionRepository(Database::getConnexion());
         $upcoming = $sessionRepository->upcoming();
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
         $csrfToken = $authController->getCsrfToken();
         $currentPage = 'sessions';
         require __DIR__ . '/Views/Frontoffice/sessions.php';
@@ -354,12 +407,18 @@ switch ($action) {
 
     case 'book_session':
         $currentUser = $authController->requireAuth();
+        HttpHelper::requirePost();
         if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             AuthController::flash('Your form has expired. Please try again.', 'error');
         } else {
             try {
+                $bookedSessionId = (int)($_POST['session_id'] ?? 0);
                 $sessionRepository = new SessionRepository(Database::getConnexion());
-                $sessionRepository->book((int)($_POST['session_id'] ?? 0), $currentUser->getId());
+                $sessionRepository->book($bookedSessionId, $currentUser->getId());
+                require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+                $advRepo = new AdvancedFeaturesRepository(Database::getConnexion());
+                $advRepo->awardPoints($currentUser->getId(), 'session_booking', 'training_session', $bookedSessionId, $currentUser->getId());
+                $advRepo->notify($currentUser->getId(), 'booking', 'Booking Confirmed', 'Your coaching session booking is confirmed.', 'index.php?action=my_bookings', 'bk_' . $currentUser->getId() . '_' . $bookedSessionId);
                 AuthController::flash('Your place has been booked successfully.');
             } catch (DomainException $error) {
                 AuthController::flash($error->getMessage(), 'error');
@@ -373,12 +432,22 @@ switch ($action) {
 
     case 'cancel_booking':
         $currentUser = $authController->requireAuth();
+        HttpHelper::requirePost();
         if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             AuthController::flash('Your form has expired. Please try again.', 'error');
         } else {
+            $cancelledSessionId = (int)($_POST['session_id'] ?? 0);
             $sessionRepository = new SessionRepository(Database::getConnexion());
-            $cancelled = $sessionRepository->cancel((int)($_POST['session_id'] ?? 0), $currentUser->getId());
-            AuthController::flash($cancelled ? 'Your booking has been cancelled.' : 'No active booking was found.', $cancelled ? 'success' : 'error');
+            $cancelled = $sessionRepository->cancel($cancelledSessionId, $currentUser->getId());
+            if ($cancelled) {
+                require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+                $advRepo = new AdvancedFeaturesRepository(Database::getConnexion());
+                $advRepo->reversePoints($currentUser->getId(), 'session_booking', 'training_session', $cancelledSessionId, $currentUser->getId());
+                $advRepo->notify($currentUser->getId(), 'booking', 'Booking Cancelled', 'Your coaching session booking has been cancelled.', 'index.php?action=my_bookings', 'bk_can_' . $currentUser->getId() . '_' . $cancelledSessionId);
+                require_once __DIR__ . '/Models/QrCheckinRepository.php';
+                (new QrCheckinRepository(Database::getConnexion()))->revokeToken('session', $cancelledSessionId, $currentUser->getId());
+            }
+            AuthController::flash($cancelled ? 'Your booking has been cancelled.' : 'No cancellable upcoming booking was found.', $cancelled ? 'success' : 'error');
         }
         header('Location: index.php?action=my_bookings');
         exit;
@@ -405,6 +474,19 @@ switch ($action) {
         $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());
         $likedActivity     = $engagementController->getLikedArticlesWithDates($currentUser->getId(), 12);
         $savedActivity     = $engagementController->getSavedArticlesWithDates($currentUser->getId(), 12);
+        $myBookings        = (new SessionRepository(Database::getConnexion()))->bookingsForUser($currentUser->getId());
+        $evRegStmt         = Database::getConnexion()->prepare('SELECT er.event_id, e.title, e.event_date FROM event_registrations er INNER JOIN events e ON e.id = er.event_id WHERE er.user_id = :uid ORDER BY e.event_date DESC LIMIT 5');
+        $evRegStmt->execute(['uid' => $currentUser->getId()]);
+        $myEventRegs       = $evRegStmt->fetchAll(PDO::FETCH_ASSOC);
+        $myMarketOrders    = (new MarketplaceRepository(Database::getConnexion()))->ordersForBuyer($currentUser->getId(), 5);
+        $myCoachRecipeCount = 0;
+        $myCoachSessionCount = 0;
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
+        if ($currentUser->getRoleName() === 'coach') {
+            $myCoachRecipeCount  = count((new RecipeRepository(Database::getConnexion()))->recipes(null, null, $currentUser->getId()));
+            $myCoachSessionCount = count((new SessionRepository(Database::getConnexion()))->allSessions($currentUser->getId()));
+        }
         $canAuthorArticles = in_array($currentUser->getRoleName(), ['coach', 'admin'], true);
         $myArticlesTotal   = $canAuthorArticles ? $articleController->countAuthorArticles($currentUser->getId()) : 0;
         $myStatusFilter    = in_array((string)($_GET['my_status'] ?? ''), ['published', 'draft', 'scheduled'], true)
@@ -478,6 +560,8 @@ switch ($action) {
         }
         $search      = trim((string)($_GET['q'] ?? ''));
         $recipes     = $recipeRepository->recipes($activeCategory !== '' ? $activeCategory : null, $search);
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
         $currentPage = 'recipes';
         require __DIR__ . '/Views/Frontoffice/nutrition/recipes.php';
         break;
@@ -626,7 +710,7 @@ switch ($action) {
                         $recipeController->deleteFiles($newFiles);
                         AuthController::flash('Recipe not found.', 'error');
                     } else {
-                        $recipeController->deleteFiles($removedFiles);
+                        $recipeController->deleteFiles($removedFiles, Database::getConnexion());
                         AuthController::flash('Recipe updated successfully.');
                     }
                     header('Location: index.php?action=' . ($isAdmin ? 'admin_recipes' : 'coach_recipes'));
@@ -641,6 +725,28 @@ switch ($action) {
         require __DIR__ . '/Views/Backoffice/nutrition/recipes.php';
         break;
  
+    case 'admin_recipe_details':
+    case 'coach_recipe_details':
+        $currentUser = $authController->requireAuth();
+        $isAdmin = $currentUser->getRoleName() === 'admin';
+        $back = $isAdmin ? 'index.php?action=admin_recipes' : 'index.php?action=coach_recipes';
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $recipeRepository = new RecipeRepository(Database::getConnexion());
+        $recipeController = new RecipeController();
+        $recipe = $recipeRepository->find((int)($_GET['id'] ?? 0));
+        if (!$recipe || !$recipeController->canManage($currentUser, $recipe)) {
+            AuthController::flash('Recipe not found or access denied.', 'error');
+            header('Location: ' . $back);
+            exit;
+        }
+        $csrfToken = $authController->getCsrfToken();
+        require __DIR__ . '/Views/Backoffice/nutrition/recipeDetails.php';
+        break;
+
     case 'admin_delete_recipe':
     case 'coach_delete_recipe':
         $currentUser = $authController->requireAuth();
@@ -651,7 +757,8 @@ switch ($action) {
             echo '403 Access Denied';
             break;
         }
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             AuthController::flash('Your form has expired. Please try again.', 'error');
             header('Location: ' . $back);
             exit;
@@ -664,7 +771,7 @@ switch ($action) {
         } else {
             $removedFiles = $recipeRepository->delete($target['id']);
             if ($removedFiles !== null) {
-                $recipeController->deleteFiles($removedFiles);
+                $recipeController->deleteFiles($removedFiles, Database::getConnexion());
             }
             AuthController::flash('Recipe deleted.');
         }
@@ -780,10 +887,14 @@ switch ($action) {
                     $errors['coach_id'] = 'Coaches can only manage their own sessions.';
                 }
                 if (empty($errors)) {
-                    $sessionRepository->update($editing->getId(), $sessionController->normalized($old));
-                    AuthController::flash('Training session updated successfully.');
-                    header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
-                    exit;
+                    try {
+                        $sessionRepository->update($editing->getId(), $sessionController->normalized($old));
+                        AuthController::flash('Training session updated successfully.');
+                        header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
+                        exit;
+                    } catch (DomainException $error) {
+                        $errors['max_participants'] = $error->getMessage();
+                    }
                 }
             }
         }
@@ -797,12 +908,17 @@ switch ($action) {
 
     case 'admin_delete_session':
         $currentUser = $authController->requireRole('admin');
+        HttpHelper::requirePost();
         if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
             AuthController::flash('Your form has expired. Please try again.', 'error');
         } else {
-            $sessionRepository = new SessionRepository(Database::getConnexion());
-            $sessionRepository->delete((int)($_POST['id'] ?? 0));
-            AuthController::flash('Training session deleted.');
+            try {
+                $sessionRepository = new SessionRepository(Database::getConnexion());
+                $sessionRepository->delete((int)($_POST['id'] ?? 0));
+                AuthController::flash('Training session deleted.');
+            } catch (DomainException $error) {
+                AuthController::flash($error->getMessage(), 'error');
+            }
         }
         header('Location: index.php?action=admin_sessions');
         exit;
@@ -830,11 +946,11 @@ switch ($action) {
     case 'admin':
         // If ?page=admin was requested without specific user action, delegate to Marketplace admin
         if (($_GET['page'] ?? '') === 'admin') {
+            $currentUser  = $authController->requireRole('admin');
             $_GET['page'] = 'admin';
-            $currentUser  = $authController->getCurrentUser();
             $currentPage  = 'market_admin';
             try {
-                (new PageController(new MarketplaceRepository(database())))->handle();
+                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
             } catch (Throwable $error) {
                 error_log(sprintf('[Atelier Market pages] %s: %s', get_class($error), $error->getMessage()));
                 http_response_code(500);
@@ -855,6 +971,19 @@ switch ($action) {
         $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());
         $likedActivity     = $engagementController->getLikedArticlesWithDates($currentUser->getId(), 12);
         $savedActivity     = $engagementController->getSavedArticlesWithDates($currentUser->getId(), 12);
+        $myBookings        = (new SessionRepository(Database::getConnexion()))->bookingsForUser($currentUser->getId());
+        $evRegStmt         = Database::getConnexion()->prepare('SELECT er.event_id, e.title, e.event_date FROM event_registrations er INNER JOIN events e ON e.id = er.event_id WHERE er.user_id = :uid ORDER BY e.event_date DESC LIMIT 5');
+        $evRegStmt->execute(['uid' => $currentUser->getId()]);
+        $myEventRegs       = $evRegStmt->fetchAll(PDO::FETCH_ASSOC);
+        $myMarketOrders    = (new MarketplaceRepository(Database::getConnexion()))->ordersForBuyer($currentUser->getId(), 5);
+        $myCoachRecipeCount = 0;
+        $myCoachSessionCount = 0;
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
+        if ($currentUser->getRoleName() === 'coach') {
+            $myCoachRecipeCount  = count((new RecipeRepository(Database::getConnexion()))->recipes(null, null, $currentUser->getId()));
+            $myCoachSessionCount = count((new SessionRepository(Database::getConnexion()))->allSessions($currentUser->getId()));
+        }
         $canAuthorArticles = true;
         $myArticlesTotal   = $articleController->countAuthorArticles($currentUser->getId());
         $myStatusFilter    = in_array((string)($_GET['my_status'] ?? ''), ['published', 'draft', 'scheduled'], true)
@@ -910,13 +1039,27 @@ switch ($action) {
         require __DIR__ . '/Views/Backoffice/editProfile.php';
         break;
 
-    case 'admin_dashboard':
+    case 'admin_user_details':
         $currentUser = $authController->requireRole('admin');
-        $stats       = $userController->getStats();
-        $recentUsers = array_slice($userController->getAllUsers(), 0, 6);
-        $roles       = $roleController->getAllRoles();
-        $statuses    = $roleController->getAllStatuses();
-        $currentPage = 'admin_dashboard';
+        $targetId    = (int)($_GET['id'] ?? 0);
+        $targetUser  = $userController->getUserById($targetId);
+        if (!$targetUser) {
+            AuthController::flash('User account not found.', 'error');
+            header('Location: index.php?action=admin_users');
+            exit;
+        }
+        $userSummary = $userController->getUserCrossModuleSummary($targetId);
+        require __DIR__ . '/Views/Backoffice/userDetails.php';
+        break;
+
+    case 'admin_dashboard':
+        $currentUser   = $authController->requireRole('admin');
+        $stats         = $userController->getStats();
+        $platformStats = $userController->getPlatformOverviewStats();
+        $recentUsers   = array_slice($userController->getAllUsers(), 0, 6);
+        $roles         = $roleController->getAllRoles();
+        $statuses      = $roleController->getAllStatuses();
+        $currentPage   = 'admin_dashboard';
         require __DIR__ . '/Views/Backoffice/dashboard.php';
         break;
 
@@ -1152,6 +1295,11 @@ switch ($action) {
         $authorMore      = $articleController->queryArticles(['author_id' => $article->getAuthorId(), 'per_page' => 4, 'current_user_id' => $uid])['items'];
         $authorMore      = array_values(array_filter($authorMore, static fn(Article $a): bool => $a->getId() !== $article->getId()));
         $crossModuleInfo = BlogContentService::getCrossModuleIntegrationStatus($article->getRecipeId());
+        $linkedRecipe    = $article->getRecipeId() !== null
+            ? (new RecipeRepository(Database::getConnexion()))->find($article->getRecipeId())
+            : null;
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
         $csrfToken       = $blogAuth->getCsrfToken();
         $currentPage     = 'articles';
         require __DIR__ . '/Views/Frontoffice/blog/articleDetails.php';
@@ -1246,12 +1394,18 @@ switch ($action) {
         break;
 
     case 'update_comment':
-        $currentUser = $blogAuth->requireAuth();
-        $commentId   = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
-        $comment     = $commentController->getCommentById($commentId);
+        $currentUser    = $blogAuth->requireAuth();
+        $commentId      = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $fromAdmin      = ($currentUser['role'] === 'admin') && (!empty($_GET['from_admin']) || !empty($_POST['from_admin']));
+        $isAdminContext = $fromAdmin;
+        $returnTo       = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
+        if (!$isAdminContext || !in_array($returnTo, ['admin_comments', 'admin_comment_details'], true)) {
+            $returnTo = '';
+        }
+        $comment = $commentController->getCommentById($commentId);
         if (!$comment || $comment->isDeleted()) {
             BlogAuthAdapter::flash('Comment not found.', 'error');
-            header('Location: index.php?action=my_comments');
+            header('Location: index.php?action=' . ($isAdminContext ? 'admin_comments' : 'my_comments'));
             exit;
         }
         if (!CommentController::canManageComment($comment, $currentUser)) {
@@ -1264,39 +1418,44 @@ switch ($action) {
             $errors         = $commentController->updateComment($commentId, $_POST, $currentUser);
             if (empty($errors)) {
                 BlogAuthAdapter::flash('Comment updated successfully.');
-                $redirect = ($currentUser['role'] === 'admin' && !empty($_POST['from_admin']))
-                    ? 'admin_comments'
-                    : 'article_details&id=' . $comment->getArticleId() . '#comments-section';
+                if ($isAdminContext) {
+                    $redirect = $returnTo === 'admin_comment_details'
+                        ? 'admin_comment_details&id=' . $comment->getId()
+                        : 'admin_comments';
+                } else {
+                    $redirect = 'article_details&id=' . $comment->getArticleId() . '#comments-section';
+                }
                 header('Location: index.php?action=' . $redirect);
                 exit;
             }
         }
         $csrfToken   = $blogAuth->getCsrfToken();
-        $fromAdmin   = !empty($_GET['from_admin']);
-        $currentPage = 'my_comments';
+        $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
+        $pageHeading = $isAdminContext ? 'Edit Comment' : '';
         require __DIR__ . '/Views/Frontoffice/blog/updateComment.php';
         break;
 
     case 'delete_comment':
-        $currentUser = $blogAuth->requireAuth();
-        $commentId   = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
-        $comment     = $commentController->getCommentById($commentId);
+        $currentUser    = $blogAuth->requireAuth();
+        $commentId      = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $fromAdmin      = ($currentUser['role'] === 'admin') && (!empty($_GET['from_admin']) || !empty($_POST['from_admin']));
+        $isAdminContext = $fromAdmin;
+        $comment        = $commentController->getCommentById($commentId);
         if (!$comment || $comment->isDeleted()) {
             BlogAuthAdapter::flash('Comment not found.', 'error');
-            header('Location: index.php?action=my_comments');
+            header('Location: index.php?action=' . ($isAdminContext ? 'admin_comments' : 'my_comments'));
             exit;
         }
         if (!CommentController::canManageComment($comment, $currentUser)) {
             $blogAuth->renderForbidden('You can only delete your own comments.', $currentUser);
         }
-        $errors    = [];
-        $fromAdmin = !empty($_GET['from_admin']) || !empty($_POST['from_admin']);
+        $errors = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $articleId = $comment->getArticleId();
             $errors    = $commentController->deleteComment($commentId, $currentUser, $_POST['csrf_token'] ?? null);
             if (empty($errors)) {
                 BlogAuthAdapter::flash('Comment deleted successfully.');
-                $redirect = ($currentUser['role'] === 'admin' && $fromAdmin)
+                $redirect = $isAdminContext
                     ? 'admin_comments'
                     : 'article_details&id=' . $articleId . '#comments-section';
                 header('Location: index.php?action=' . $redirect);
@@ -1304,7 +1463,8 @@ switch ($action) {
             }
         }
         $csrfToken   = $blogAuth->getCsrfToken();
-        $currentPage = 'my_comments';
+        $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
+        $pageHeading = $isAdminContext ? 'Confirm Comment Deletion' : '';
         require __DIR__ . '/Views/Frontoffice/blog/deleteComment.php';
         break;
 
@@ -1319,9 +1479,10 @@ switch ($action) {
     // BLOG ARTICLE AUTHORING ROUTES (Admin: Backoffice | Coach: Frontoffice)
     // =========================================================================
     case 'create_article':
-        $currentUser = $blogAuth->requireArticlePublisher();
-        $categories  = $categoryTagController->getAllCategories(false);
-        $tags        = $categoryTagController->getAllTags(false);
+        $currentUser      = $blogAuth->requireArticlePublisher();
+        $categories       = $categoryTagController->getAllCategories(false);
+        $tags             = $categoryTagController->getAllTags(false);
+        $availableRecipes = (new RecipeRepository(Database::getConnexion()))->recipes();
         $errors      = [];
         $old         = [
             'title'          => '',
@@ -1336,7 +1497,7 @@ switch ($action) {
             'recipe_id'      => '',
         ];
         $returnTo = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
-        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles'], true)) {
+        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles', 'admin_article_details', 'admin_articles', 'admin_blog_dashboard'], true)) {
             $returnTo = '';
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -1362,7 +1523,8 @@ switch ($action) {
                 };
                 BlogAuthAdapter::flash($stLabel);
                 if (!empty($_POST['redirect_preview'])) {
-                    header('Location: index.php?action=article_preview&id=' . $newId);
+                    $previewAction = $currentUser['role'] === 'admin' ? 'admin_article_preview' : 'article_preview';
+                    header('Location: index.php?action=' . $previewAction . '&id=' . $newId . ($currentUser['role'] === 'admin' ? '&return_to=update_article' : ''));
                     exit;
                 }
                 if ($returnTo === 'profile_articles') {
@@ -1384,9 +1546,10 @@ switch ($action) {
         break;
 
     case 'update_article':
-        $currentUser = $blogAuth->requireArticlePublisher();
-        $articleId   = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
-        $article     = $articleController->getArticleById($articleId);
+        $currentUser      = $blogAuth->requireArticlePublisher();
+        $articleId        = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $article          = $articleController->getArticleById($articleId);
+        $availableRecipes = (new RecipeRepository(Database::getConnexion()))->recipes();
         if (!$article) {
             BlogAuthAdapter::flash('Article not found.', 'error');
             header('Location: index.php?action=' . ($currentUser['role'] === 'admin' ? 'admin_articles' : 'articles'));
@@ -1411,7 +1574,7 @@ switch ($action) {
             'recipe_id'      => $article->getRecipeId() !== null ? (string)$article->getRecipeId() : '',
         ];
         $returnTo = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
-        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles'], true)) {
+        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles', 'admin_article_details', 'admin_articles', 'admin_blog_dashboard'], true)) {
             $returnTo = '';
         }
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -1431,7 +1594,8 @@ switch ($action) {
             if (empty($errors)) {
                 BlogAuthAdapter::flash("Article #{$articleId} updated successfully.");
                 if (!empty($_POST['redirect_preview'])) {
-                    header('Location: index.php?action=article_preview&id=' . $articleId);
+                    $previewAction = $currentUser['role'] === 'admin' ? 'admin_article_preview' : 'article_preview';
+                    header('Location: index.php?action=' . $previewAction . '&id=' . $articleId . ($currentUser['role'] === 'admin' ? '&return_to=update_article' : ''));
                     exit;
                 }
                 if ($returnTo === 'profile_articles') {
@@ -1440,6 +1604,14 @@ switch ($action) {
                 }
                 if ($returnTo === 'admin_profile_articles') {
                     header('Location: index.php?action=admin_profile&tab=articles#hbProfileBlogActivity');
+                    exit;
+                }
+                if ($returnTo === 'admin_article_details' && $currentUser['role'] === 'admin') {
+                    header('Location: index.php?action=admin_article_details&id=' . $articleId);
+                    exit;
+                }
+                if ($returnTo === 'admin_blog_dashboard' && $currentUser['role'] === 'admin') {
+                    header('Location: index.php?action=admin_blog_dashboard');
                     exit;
                 }
                 $target = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles&mine=1';
@@ -1481,10 +1653,15 @@ switch ($action) {
 
     case 'restore_article':
         $currentUser = $blogAuth->requireArticlePublisher();
+        $aid = (int)($_POST['id'] ?? 0);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $aid  = (int)($_POST['id'] ?? 0);
             $errs = $articleController->restoreArticle($aid, $currentUser, $_POST['csrf_token'] ?? null);
             BlogAuthAdapter::flash(empty($errs) ? "Article #{$aid} restored as Draft." : $errs[0], empty($errs) ? 'success' : 'error');
+        }
+        $returnTo = (string)($_POST['return_to'] ?? '');
+        if ($currentUser['role'] === 'admin' && $returnTo === 'admin_article_details' && $aid > 0) {
+            header('Location: index.php?action=admin_article_details&id=' . $aid);
+            exit;
         }
         header('Location: index.php?action=' . ($currentUser['role'] === 'admin' ? 'admin_blog_trash' : 'articles&mine=1'));
         exit;
@@ -1519,12 +1696,14 @@ switch ($action) {
         $search       = trim((string)($_GET['search'] ?? ''));
         $statusFilter = trim((string)($_GET['status'] ?? ''));
         $catFilter    = isset($_GET['category_id']) && $_GET['category_id'] !== '' ? (int)$_GET['category_id'] : null;
+        $authorFilter = isset($_GET['author_id']) && $_GET['author_id'] !== '' ? (int)$_GET['author_id'] : null;
         $featuredOnly = !empty($_GET['featured']);
         $pageNum      = max(1, (int)($_GET['p'] ?? 1));
         $queryResult  = $articleController->queryArticles([
             'search'             => $search,
             'status'             => $statusFilter,
             'category_id'        => $catFilter,
+            'author_id'          => $authorFilter,
             'featured_only'      => $featuredOnly,
             'include_non_public' => true,
             'page'               => $pageNum,
@@ -1539,12 +1718,84 @@ switch ($action) {
         require __DIR__ . '/Views/Backoffice/blog/listArticles.php';
         break;
 
+    case 'admin_article_details':
+    case 'admin_article_preview':
+        $currentUser   = $blogAuth->requireAdmin();
+        $articleId     = (int)($_GET['id'] ?? 0);
+        $isPreviewMode = ($action === 'admin_article_preview');
+        $article       = $articleController->getArticleById($articleId, 0);
+
+        if (!$article) {
+            BlogAuthAdapter::flash('Article not found.', 'error');
+            header('Location: index.php?action=admin_articles');
+            exit;
+        }
+
+        $returnTo = (string)($_GET['return_to'] ?? '');
+        $allowedReturnMap = [
+            'admin_articles'         => ['url' => 'index.php?action=admin_articles', 'label' => 'Back to Manage Articles'],
+            'admin_blog_dashboard'   => ['url' => 'index.php?action=admin_blog_dashboard', 'label' => 'Back to Blog Dashboard'],
+            'admin_comments'         => ['url' => 'index.php?action=admin_comments', 'label' => 'Back to Moderate Comments'],
+            'admin_blog_analytics'   => ['url' => 'index.php?action=admin_blog_analytics', 'label' => 'Back to Blog Analytics'],
+            'admin_blog_trash'       => ['url' => 'index.php?action=admin_blog_trash', 'label' => 'Back to Recycle Bin'],
+            'admin_profile_articles' => ['url' => 'index.php?action=admin_profile&tab=articles#hbProfileBlogActivity', 'label' => 'Back to Admin Profile'],
+            'update_article'         => ['url' => 'index.php?action=update_article&id=' . $article->getId(), 'label' => 'Back to Edit Article'],
+        ];
+        if (!isset($allowedReturnMap[$returnTo])) {
+            $returnTo = $article->isDeleted() ? 'admin_blog_trash' : ($isPreviewMode ? 'update_article' : 'admin_articles');
+        }
+        $backUrl         = $allowedReturnMap[$returnTo]['url'];
+        $backLabel       = $allowedReturnMap[$returnTo]['label'];
+        $articleComments = $isPreviewMode ? [] : $commentController->getAllComments('', $articleId, '');
+        $authorSummary   = $articleController->getAuthorSummary($article->getAuthorId());
+        $crossModuleInfo = BlogContentService::getCrossModuleIntegrationStatus($article->getRecipeId());
+        $linkedRecipe    = $article->getRecipeId() !== null
+            ? (new RecipeRepository(Database::getConnexion()))->find($article->getRecipeId())
+            : null;
+        require_once __DIR__ . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository(Database::getConnexion()))->getVerifiedActiveCoachIdSet();
+        $csrfToken       = $blogAuth->getCsrfToken();
+        $currentPage     = $isPreviewMode ? 'admin_article_preview' : 'admin_article_details';
+        $pageHeading     = $isPreviewMode ? 'Article Preview (Backoffice)' : 'Article Details (Backoffice)';
+        require __DIR__ . '/Views/Backoffice/blog/articleDetails.php';
+        break;
+
+    case 'admin_comment_details':
+        $currentUser = $blogAuth->requireAdmin();
+        $commentId   = (int)($_GET['id'] ?? 0);
+        $comment     = $commentController->getCommentById($commentId);
+        if (!$comment) {
+            BlogAuthAdapter::flash('Comment not found.', 'error');
+            header('Location: index.php?action=admin_comments');
+            exit;
+        }
+        $parentComment  = $comment->getParentId() ? $commentController->getCommentById($comment->getParentId()) : null;
+        $reports        = $commentController->getReportsForComment($commentId);
+        $moderationLogs = $commentController->getModerationHistoryForComment($commentId);
+        $returnTo       = (string)($_GET['return_to'] ?? 'admin_comments');
+        $backUrl        = $returnTo === 'admin_article_details'
+            ? 'index.php?action=admin_article_details&id=' . $comment->getArticleId() . '#admin-comments-section'
+            : 'index.php?action=admin_comments';
+        $backLabel      = $returnTo === 'admin_article_details'
+            ? 'Back to Article Details'
+            : 'Back to Moderate Comments';
+        $csrfToken      = $blogAuth->getCsrfToken();
+        $currentPage    = 'admin_comment_details';
+        $pageHeading    = 'Comment Moderation Details';
+        require __DIR__ . '/Views/Backoffice/blog/commentDetails.php';
+        break;
+
     case 'admin_toggle_featured':
         $currentUser = $blogAuth->requireAdmin();
+        $aid         = (int)($_POST['id'] ?? 0);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $aid  = (int)($_POST['id'] ?? 0);
             $errs = $articleController->toggleFeatured($aid, $currentUser, $_POST['csrf_token'] ?? null);
             BlogAuthAdapter::flash(empty($errs) ? "Updated Featured status for article #{$aid}." : $errs[0], empty($errs) ? 'success' : 'error');
+        }
+        $returnTo = (string)($_POST['return_to'] ?? '');
+        if ($returnTo === 'admin_article_details' && $aid > 0) {
+            header('Location: index.php?action=admin_article_details&id=' . $aid);
+            exit;
         }
         header('Location: index.php?action=admin_articles');
         exit;
@@ -1599,6 +1850,16 @@ switch ($action) {
                 default                                 => ['Invalid moderation operation.'],
             };
             BlogAuthAdapter::flash(empty($errs) ? 'Moderation action applied.' : $errs[0], empty($errs) ? 'success' : 'error');
+            $returnTo  = (string)($_POST['return_to'] ?? '');
+            $returnId  = (int)($_POST['return_id'] ?? 0);
+            if ($returnTo === 'admin_comment_details' && $returnId > 0) {
+                header('Location: index.php?action=admin_comment_details&id=' . $returnId);
+                exit;
+            }
+            if ($returnTo === 'admin_article_details' && $returnId > 0) {
+                header('Location: index.php?action=admin_article_details&id=' . $returnId . '#admin-comments-section');
+                exit;
+            }
             header('Location: index.php?action=admin_comments');
             exit;
         }
@@ -1673,8 +1934,15 @@ switch ($action) {
     default:
         // Support direct ?page=store or ?page=admin
         if (isset($_GET['page']) && in_array($_GET['page'], ['admin', 'store'], true)) {
+            if ($_GET['page'] === 'admin') {
+                $currentUser = $authController->requireRole('admin');
+                $currentPage = 'market_admin';
+            } else {
+                $currentUser = $authController->getCurrentUser();
+                $currentPage = 'store';
+            }
             try {
-                (new PageController(new MarketplaceRepository(database())))->handle();
+                (new PageController(new MarketplaceRepository(database()), $authController))->handle();
                 break;
             } catch (Throwable $error) {
                 error_log(sprintf('[Atelier Market fallback] %s: %s', get_class($error), $error->getMessage()));
