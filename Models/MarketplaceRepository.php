@@ -27,10 +27,10 @@ final class MarketplaceRepository
         }
 
         $sql = 'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
-                       c.name AS category, u.full_name AS seller
+                       l.seller_id, c.name AS category, u.full_name AS seller
                 FROM listing l
                 LEFT JOIN equipment_category c ON c.id = l.category_id
-                JOIN `user` u ON u.id = l.seller_id';
+                JOIN users u ON u.id = l.seller_id';
         if ($conditions !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
@@ -46,10 +46,10 @@ final class MarketplaceRepository
     {
         $statement = $this->pdo->prepare(
             'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
-                    l.description, c.name AS category, u.full_name AS seller
+                    l.description, l.seller_id, c.name AS category, u.full_name AS seller
              FROM listing l
              LEFT JOIN equipment_category c ON c.id = l.category_id
-             JOIN `user` u ON u.id = l.seller_id
+             JOIN users u ON u.id = l.seller_id
              WHERE l.id = ?'
         );
         $statement->execute([$id]);
@@ -58,12 +58,35 @@ final class MarketplaceRepository
         return $row === false ? null : $this->formatListing($row);
     }
 
+    /**
+     * Returns active shared user accounts eligible to be assigned as sellers on new listings.
+     *
+     * @return list<array{id:int, fullName:string, role:string}>
+     */
+    public function eligibleSellers(): array
+    {
+        $rows = $this->pdo->query(
+            "SELECT u.id, u.full_name, r.name AS role_name
+             FROM users u
+             INNER JOIN roles r ON r.id = u.role_id
+             INNER JOIN user_statuses s ON s.id = u.status_id
+             WHERE s.name = 'active'
+             ORDER BY u.full_name ASC, u.id ASC"
+        )->fetchAll();
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'fullName' => (string) $row['full_name'],
+            'role' => (string) $row['role_name'],
+        ], $rows);
+    }
+
     public function reviewsForListing(int $listingId): array
     {
         $statement = $this->pdo->prepare(
             'SELECT r.user_id, r.rating, r.comment, r.created_at, u.full_name AS reviewer
              FROM listing_review r
-             JOIN `user` u ON u.id = r.user_id
+             JOIN users u ON u.id = r.user_id
              WHERE r.listing_id = ?
              ORDER BY r.created_at DESC, r.user_id DESC'
         );
@@ -105,17 +128,85 @@ final class MarketplaceRepository
         $statement->execute([$listingId, $userId, $rating, $comment]);
     }
 
+    public function deleteReviewByOwner(int $reviewId, int $userId): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM listing_review WHERE id = ? AND user_id = ?');
+        $stmt->execute([$reviewId, $userId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function deleteReviewByAdmin(int $reviewId): bool
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM listing_review WHERE id = ?');
+        $stmt->execute([$reviewId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    public function allReviews(): array
+    {
+        $rows = $this->pdo->query(
+            'SELECT r.id, r.listing_id, r.user_id, r.rating, r.comment, r.created_at, r.updated_at,
+                    l.title AS listing_title, u.full_name AS reviewer_name, u.email AS reviewer_email
+             FROM listing_review r
+             INNER JOIN listing l ON l.id = r.listing_id
+             INNER JOIN users u ON u.id = r.user_id
+             ORDER BY r.created_at DESC, r.id DESC'
+        )->fetchAll();
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'listingId' => (int) $row['listing_id'],
+            'listingTitle' => self::listingTitle($row['listing_title']),
+            'userId' => (int) $row['user_id'],
+            'reviewer' => (string) $row['reviewer_name'],
+            'reviewerEmail' => (string) $row['reviewer_email'],
+            'rating' => (int) $row['rating'],
+            'comment' => (string) $row['comment'],
+            'createdAt' => (string) $row['created_at'],
+            'updatedAt' => (string) $row['updated_at'],
+        ], $rows);
+    }
+
+    public function ordersForBuyer(int $userId, int $limit = 10): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT o.id, o.created_at, o.status, o.listing_id,
+                    l.title AS item, l.price AS amount
+             FROM market_order o
+             INNER JOIN listing l ON l.id = o.listing_id
+             WHERE o.buyer_id = :uid
+             ORDER BY o.created_at DESC, o.id DESC
+             LIMIT :lim"
+        );
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return array_map(static function (array $row): array {
+            $ts = strtotime($row['created_at']);
+            return [
+                'id' => (int) $row['id'],
+                'reference' => sprintf('AM-%s-%03d', date('Y', $ts), (int) $row['id']),
+                'listingId' => (int) $row['listing_id'],
+                'item' => self::listingTitle($row['item']),
+                'amount' => (float) $row['amount'],
+                'status' => self::orderStatusFromDatabase($row['status']),
+                'date' => date('M j, Y', $ts),
+            ];
+        }, $stmt->fetchAll());
+    }
+
     public function orders(): array
     {
         $rows = $this->pdo->query(
-            'SELECT o.id, o.created_at, o.status,
+            "SELECT o.id, o.created_at, o.status, o.buyer_id,
+                    o.buyer_name_snapshot, o.buyer_email_snapshot,
                     l.id AS listing_id, l.title AS item, l.price AS amount, c.name AS category,
-                    b.full_name AS buyer
+                    COALESCE(NULLIF(o.buyer_name_snapshot, ''), b.full_name, 'Guest') AS buyer
              FROM market_order o
              JOIN listing l ON l.id = o.listing_id
              LEFT JOIN equipment_category c ON c.id = l.category_id
-             JOIN `user` b ON b.id = o.buyer_id
-             ORDER BY o.created_at DESC, o.id DESC'
+             LEFT JOIN users b ON b.id = o.buyer_id
+             ORDER BY o.created_at DESC, o.id DESC"
         )->fetchAll();
 
         return array_map(static function (array $row): array {
@@ -126,8 +217,10 @@ final class MarketplaceRepository
                 'id' => (int) $row['id'],
                 'reference' => sprintf('AM-%s-%03d', date('Y', $timestamp), (int) $row['id']),
                 'listingId' => (int) $row['listing_id'],
+                'buyerId' => $row['buyer_id'] !== null ? (int) $row['buyer_id'] : null,
+                'isGuest' => $row['buyer_id'] === null,
                 'item' => self::listingTitle($row['item']),
-                'buyer' => $row['buyer'],
+                'buyer' => (string) $row['buyer'],
                 'date' => date('m/d/Y', $timestamp),
                 'dateIso' => date('Y-m-d', $timestamp),
                 'amount' => (float) $row['amount'],
@@ -170,28 +263,7 @@ final class MarketplaceRepository
             throw new DomainException('The selected category no longer exists.');
         }
 
-        $seller = $this->pdo->prepare('SELECT id FROM `user` WHERE full_name = ? ORDER BY id LIMIT 1');
-        $seller->execute([$data['seller']]);
-        $sellerId = $seller->fetchColumn();
-        if ($sellerId === false) {
-            $role = $this->pdo->prepare('SELECT id FROM role WHERE name = ? LIMIT 1');
-            $role->execute(['member']);
-            $roleId = $role->fetchColumn();
-            if ($roleId === false) {
-                throw new RuntimeException('The marketplace member role has not been initialized.');
-            }
-
-            $createSeller = $this->pdo->prepare(
-                'INSERT INTO `user` (full_name, email, password_hash, role_id) VALUES (?, ?, ?, ?)'
-            );
-            $createSeller->execute([
-                $data['seller'],
-                'marketplace+' . bin2hex(random_bytes(12)) . '@example.invalid',
-                password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                $roleId,
-            ]);
-            $sellerId = (int) $this->pdo->lastInsertId();
-        }
+        $sellerId = $this->resolveActiveSellerId($data);
 
         $insert = $this->pdo->prepare(
             'INSERT INTO listing (title, price, item_condition, status, category_id, seller_id)
@@ -241,11 +313,31 @@ final class MarketplaceRepository
             throw new DomainException('The selected category no longer exists.');
         }
 
-        $seller = $this->pdo->prepare('SELECT id FROM `user` WHERE full_name = ? ORDER BY id LIMIT 1');
-        $seller->execute([$data['seller']]);
-        $sellerId = $seller->fetchColumn();
-        if ($sellerId === false) {
-            throw new DomainException('The selected seller no longer exists.');
+        $currentStmt = $this->pdo->prepare(
+            'SELECT l.seller_id, u.full_name AS seller_name
+             FROM listing l
+             JOIN users u ON u.id = l.seller_id
+             WHERE l.id = ? LIMIT 1'
+        );
+        $currentStmt->execute([$id]);
+        $currentListing = $currentStmt->fetch();
+        if ($currentListing === false) {
+            return false;
+        }
+
+        $existingSellerId = (int) $currentListing['seller_id'];
+        $existingSellerName = (string) $currentListing['seller_name'];
+        $requestedSellerId = isset($data['sellerId']) ? (int) $data['sellerId'] : 0;
+        $requestedSellerName = trim((string) ($data['seller'] ?? ''));
+
+        if (
+            ($requestedSellerId > 0 && $requestedSellerId === $existingSellerId)
+            || ($requestedSellerId === 0 && $requestedSellerName !== '' && $requestedSellerName === $existingSellerName)
+        ) {
+            // Preserve historical seller (including migrated suspended seller accounts) when unchanged.
+            $sellerId = $existingSellerId;
+        } else {
+            $sellerId = $this->resolveActiveSellerId($data);
         }
 
         $update = $this->pdo->prepare(
@@ -271,10 +363,16 @@ final class MarketplaceRepository
 
     public function deleteListing(int $id): bool
     {
-        $delete = $this->pdo->prepare('DELETE FROM listing WHERE id = ?');
-        $delete->execute([$id]);
-
-        return $delete->rowCount() === 1;
+        try {
+            $delete = $this->pdo->prepare('DELETE FROM listing WHERE id = ?');
+            $delete->execute([$id]);
+            return $delete->rowCount() === 1;
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000' || (int)($e->errorInfo[1] ?? 0) === 1451) {
+                throw new DomainException('This listing cannot be deleted because it has associated order history.');
+            }
+            throw $e;
+        }
     }
 
     public function createCategory(string $name): int
@@ -383,11 +481,15 @@ final class MarketplaceRepository
                 throw new DomainException('The selected listing is not available.');
             }
 
-            $buyer = $this->pdo->prepare('UPDATE `user` SET full_name = ? WHERE id = ?');
-            $buyer->execute([$buyerName, (int) $order['buyer_id']]);
+            if (mb_strlen($buyerName) > 120) {
+                throw new DomainException('Buyer name must be 120 characters or fewer.');
+            }
 
-            $update = $this->pdo->prepare('UPDATE market_order SET listing_id = ?, status = ? WHERE id = ?');
-            $update->execute([$listingId, $statuses[$status], $id]);
+            // Update the order snapshot only; never mutate shared users.full_name.
+            $update = $this->pdo->prepare(
+                'UPDATE market_order SET listing_id = ?, buyer_name_snapshot = ?, status = ? WHERE id = ?'
+            );
+            $update->execute([$listingId, $buyerName, $statuses[$status], $id]);
 
             if ($listingId !== $oldListingId) {
                 $this->pdo->prepare("UPDATE listing SET status = 'available' WHERE id = ?")->execute([$oldListingId]);
@@ -415,7 +517,7 @@ final class MarketplaceRepository
     {
         $this->pdo->beginTransaction();
         try {
-            $current = $this->pdo->prepare('SELECT status, listing_id FROM market_order WHERE id = ? FOR UPDATE');
+            $current = $this->pdo->prepare('SELECT o.status, o.listing_id, o.buyer_id, l.seller_id FROM market_order o INNER JOIN listing l ON l.id = o.listing_id WHERE o.id = ? FOR UPDATE');
             $current->execute([$id]);
             $currentOrder = $current->fetch();
             if ($currentOrder === false) {
@@ -445,6 +547,23 @@ final class MarketplaceRepository
             }
             $this->pdo->commit();
 
+            // Non-blocking idempotent HB Points & Notification hooks (no-op on 31-table DB)
+            require_once __DIR__ . '/AdvancedFeaturesRepository.php';
+            $adv = new AdvancedFeaturesRepository($this->pdo);
+            $buyerId = $currentOrder['buyer_id'] !== null ? (int)$currentOrder['buyer_id'] : null;
+            $sellerId = (int)$currentOrder['seller_id'];
+            if ($status === 'completed') {
+                if ($buyerId !== null) {
+                    $adv->awardPoints($buyerId, 'marketplace_reuse_buyer', 'market_order', $id, null);
+                }
+                if ($sellerId > 0 && $sellerId !== $buyerId) {
+                    $adv->awardPoints($sellerId, 'marketplace_reuse_seller', 'market_order', $id, null);
+                }
+            }
+            if ($buyerId !== null) {
+                $adv->notify($buyerId, 'marketplace', 'Order Status Updated', 'Your Marketplace order status is now: ' . $nextStatus . '.', 'index.php?action=smart_dashboard', 'mkt_ord_' . $id . '_' . $status);
+            }
+
             return true;
         } catch (Throwable $error) {
             if ($this->pdo->inTransaction()) {
@@ -454,8 +573,17 @@ final class MarketplaceRepository
         }
     }
 
-    public function createOrder(int $listingId, string $buyerName, string $buyerEmail): int
+    public function createOrder(int $listingId, string $buyerName, string $buyerEmail, ?int $buyerId = null): int
     {
+        $buyerName = trim($buyerName);
+        $buyerEmail = trim($buyerEmail);
+        if ($buyerName === '' || mb_strlen($buyerName) > 120) {
+            throw new DomainException('Buyer name must be between 1 and 120 characters.');
+        }
+        if ($buyerEmail === '' || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new DomainException('Enter a valid buyer email address (up to 150 characters).');
+        }
+
         $this->pdo->beginTransaction();
         try {
             $listing = $this->pdo->prepare('SELECT status FROM listing WHERE id = ? FOR UPDATE');
@@ -468,35 +596,30 @@ final class MarketplaceRepository
                 throw new DomainException('This listing is no longer available.');
             }
 
-            $role = $this->pdo->prepare('SELECT id FROM role WHERE name = ? LIMIT 1');
-            $role->execute(['member']);
-            $roleId = $role->fetchColumn();
-            if ($roleId === false) {
-                throw new RuntimeException('The member role is missing. Import marketplace_setup.sql.');
-            }
-
-            $buyer = $this->pdo->prepare('SELECT id FROM `user` WHERE email = ? LIMIT 1');
-            $buyer->execute([$buyerEmail]);
-            $buyerId = $buyer->fetchColumn();
-            if ($buyerId === false) {
-                $createBuyer = $this->pdo->prepare(
-                    'INSERT INTO `user` (full_name, email, password_hash, role_id) VALUES (?, ?, ?, ?)'
+            $resolvedBuyerId = null;
+            if ($buyerId !== null) {
+                $chk = $this->pdo->prepare(
+                    "SELECT u.id
+                     FROM users u
+                     INNER JOIN user_statuses s ON s.id = u.status_id
+                     WHERE u.id = ? AND s.name = 'active'
+                     LIMIT 1"
                 );
-                $createBuyer->execute([
-                    $buyerName,
-                    $buyerEmail,
-                    password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT),
-                    $roleId,
-                ]);
-                $buyerId = (int) $this->pdo->lastInsertId();
+                $chk->execute([$buyerId]);
+                $validId = $chk->fetchColumn();
+                if ($validId === false) {
+                    throw new DomainException('Your account is not eligible to place an order.');
+                }
+                $resolvedBuyerId = (int) $validId;
             }
 
             $order = $this->pdo->prepare(
-                'INSERT INTO market_order (listing_id, buyer_id, status) VALUES (?, ?, ?)'
+                'INSERT INTO market_order (listing_id, buyer_id, buyer_name_snapshot, buyer_email_snapshot, status)
+                 VALUES (?, ?, ?, ?, ?)'
             );
-            $order->execute([$listingId, $buyerId, 'pending']);
-            $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?')->execute(['pending', $listingId]);
+            $order->execute([$listingId, $resolvedBuyerId, $buyerName, $buyerEmail, 'pending']);
             $orderId = (int) $this->pdo->lastInsertId();
+            $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?')->execute(['pending', $listingId]);
             $this->pdo->commit();
 
             return $orderId;
@@ -506,6 +629,45 @@ final class MarketplaceRepository
             }
             throw $error;
         }
+    }
+
+    private function resolveActiveSellerId(array $data): int
+    {
+        $sellerId = isset($data['sellerId']) ? (int) $data['sellerId'] : 0;
+        if ($sellerId > 0) {
+            $stmt = $this->pdo->prepare(
+                "SELECT u.id
+                 FROM users u
+                 INNER JOIN user_statuses s ON s.id = u.status_id
+                 WHERE u.id = ? AND s.name = 'active'
+                 LIMIT 1"
+            );
+            $stmt->execute([$sellerId]);
+            $found = $stmt->fetchColumn();
+            if ($found === false) {
+                throw new DomainException('Please select a valid active seller account.');
+            }
+            return (int) $found;
+        }
+
+        $sellerName = trim((string) ($data['seller'] ?? ''));
+        if ($sellerName !== '') {
+            $stmt = $this->pdo->prepare(
+                "SELECT u.id
+                 FROM users u
+                 INNER JOIN user_statuses s ON s.id = u.status_id
+                 WHERE u.full_name = ? AND s.name = 'active'
+                 ORDER BY u.id ASC
+                 LIMIT 2"
+            );
+            $stmt->execute([$sellerName]);
+            $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+            if (count($rows) === 1) {
+                return (int) $rows[0];
+            }
+        }
+
+        throw new DomainException('Please select a valid active seller account.');
     }
 
     private function formatListing(array $row): array
@@ -520,6 +682,7 @@ final class MarketplaceRepository
             'category' => $category,
             'categoryLabel' => $presentation['label'],
             'price' => (float) $row['price'],
+            'sellerId' => isset($row['seller_id']) ? (int) $row['seller_id'] : null,
             'seller' => $row['seller'],
             'condition' => self::conditionLabel($row['item_condition'] ?? 'Good'),
             'status' => self::listingStatusFromDatabase($row['status']),
