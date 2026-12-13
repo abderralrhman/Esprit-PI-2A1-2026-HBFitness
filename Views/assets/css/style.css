@@ -388,3 +388,47 @@ a:hover {
     width: 0;
     transition: width 0.3s ease, background-color 0.3s ease;
 }
+
+/* Frontoffice Navbar: prevent horizontal overflow at 1200px-1399px (especially Arabic RTL) */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .fo-navbar .container-fluid {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+    .fo-navbar .navbar-brand {
+        font-size: 0.95rem;
+        margin-right: 0.35rem !important;
+        margin-left: 0.35rem !important;
+    }
+    .fo-navbar .navbar-nav {
+        font-size: 0.76rem !important;
+    }
+    .fo-navbar .navbar-nav .nav-link {
+        padding-left: 0.38rem !important;
+        padding-right: 0.38rem !important;
+        white-space: nowrap;
+    }
+    .fo-navbar .navbar-nav .nav-link i {
+        display: none;
+    }
+    .fo-navbar .btn-sm {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.76rem;
+        white-space: nowrap;
+    }
+    .fo-navbar .language-switch a {
+        padding: 0.2rem 0.42rem;
+        font-size: 0.72rem;
+    }
+}
+
+/* Prevent narrow mobile (320px) overflow on navbar brand/actions */
+@media (max-width: 399.98px) {
+    .fo-navbar .navbar-brand {
+        font-size: 0.9rem;
+    }
+    .fo-navbar .fo-brand-img {
+        width: 30px;
+        height: 30px;
+    }
+}
