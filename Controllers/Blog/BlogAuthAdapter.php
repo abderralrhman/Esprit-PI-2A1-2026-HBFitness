@@ -143,17 +143,9 @@ class BlogAuthAdapter
         }
 
         try {
-            $db   = Database::getConnexion();
-            $stmt = $db->prepare("
-                SELECT u.id, u.full_name, u.auth_version, COALESCE(r.name, 'user') AS role_name, COALESCE(s.name, 'active') AS status_name
-                FROM users u
-                LEFT JOIN roles r ON r.id = u.role_id
-                LEFT JOIN user_statuses s ON s.id = u.status_id
-                WHERE u.id = :id
-                LIMIT 1
-            ");
-            $stmt->execute(['id' => $id]);
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            require_once __DIR__ . '/../../Models/UserRepository.php';
+            $userRepo = new UserRepository(Database::getConnexion());
+            $row = $userRepo->findLiveAuthRow($id);
             $sessionAuthVersion = $_SESSION['auth_version'] ?? null;
             $authVersionValid = is_int($sessionAuthVersion) && $row && $sessionAuthVersion === (int)($row['auth_version'] ?? 0);
             if (!$row || strtolower((string)$row['status_name']) !== 'active' || !$authVersionValid) {

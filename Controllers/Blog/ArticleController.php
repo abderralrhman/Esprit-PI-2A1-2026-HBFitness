@@ -1,998 +1,858 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../Models/Blog/Article.php';
+require_once __DIR__ . '/../../Models/Blog/ArticleRepository.php';
 require_once __DIR__ . '/BlogAuthAdapter.php';
 require_once __DIR__ . '/BlogContentService.php';
-require_once __DIR__ . '/CategoryTagController.php';
 
 /**
  * Controllers/Blog/ArticleController.php
- * Complete Article lifecycle, SQL JOINs, taxonomy, cover images, scheduled publishing,
- * featured articles, soft delete / recycle bin, interactive blocks, analytics, and exports.
- * Preserves all professor-approved baseline methods and role-based ownership rules.
+ * MVC Controller for Blog Articles and Blog route dispatch.
+ * Delegates all SQL persistence, analytics, and interactive-block queries to ArticleRepository.
  */
 class ArticleController
 {
-    private PDO $db;
+    private ArticleRepository $repo;
     private BlogAuthAdapter $auth;
-    private CategoryTagController $taxonomy;
-    private ?bool $usesNormalizedRolesTable = null;
-    private static bool $scheduledChecked = false;
 
-    public function __construct(?BlogAuthAdapter $auth = null)
+    public function __construct(?BlogAuthAdapter $auth = null, ?ArticleRepository $repo = null)
     {
-        $this->db       = Database::getConnexion();
-        $this->auth     = $auth ?? new BlogAuthAdapter();
-        $this->taxonomy = new CategoryTagController($this->auth);
-        $this->publishDueScheduledArticles();
+        $this->auth = $auth ?? new BlogAuthAdapter();
+        $this->repo = $repo ?? new ArticleRepository($this->auth);
     }
 
-    /**
-     * Centralized public visibility SQL predicate (single source of truth).
-     */
     public static function publicVisibilityWhere(string $alias = 'a'): string
     {
-        return "({$alias}.status = 'published' AND {$alias}.deleted_at IS NULL AND ({$alias}.scheduled_at IS NULL OR {$alias}.scheduled_at <= NOW()))";
+        return ArticleRepository::publicVisibilityWhere($alias);
     }
 
-    /**
-     * Idempotent, XAMPP-compatible scheduled publishing processor (Feature 11).
-     * Automatically transitions due scheduled articles to published without needing cron.
-     */
     public function publishDueScheduledArticles(bool $force = false): int
     {
-        if (self::$scheduledChecked && !$force) {
-            return 0;
-        }
-        self::$scheduledChecked = true;
-
-        try {
-            $stmt = $this->db->prepare("
-                UPDATE articles
-                SET status = 'published',
-                    published_at = COALESCE(scheduled_at, NOW()),
-                    scheduled_at = NULL
-                WHERE status = 'scheduled'
-                  AND deleted_at IS NULL
-                  AND scheduled_at IS NOT NULL
-                  AND scheduled_at <= NOW()
-            ");
-            $stmt->execute();
-            return $stmt->rowCount();
-        } catch (PDOException $e) {
-            error_log('[ArticleController::publishDueScheduledArticles] ' . $e->getMessage());
-            return 0;
-        }
+        return $this->repo->publishDueScheduledArticles($force);
     }
 
-    private function usesNormalizedRoles(): bool
-    {
-        if ($this->usesNormalizedRolesTable === null) {
-            try {
-                $stmt = $this->db->query("SHOW COLUMNS FROM users LIKE 'role_id'");
-                $this->usesNormalizedRolesTable = (bool)$stmt->fetch();
-            } catch (PDOException) {
-                $this->usesNormalizedRolesTable = false;
-            }
-        }
-        return $this->usesNormalizedRolesTable;
-    }
-
-    private function buildSelectClause(int $currentUserId = 0): string
-    {
-        $roleSelect = $this->usesNormalizedRoles() ? "COALESCE(r.name, 'user')" : 'u.role';
-        return "
-            SELECT a.*,
-                   u.full_name AS author_name,
-                   {$roleSelect} AS author_role,
-                   bc.name AS category_name,
-                   bc.color AS category_color,
-                   (SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.moderation_status = 'visible' AND c.deleted_at IS NULL) AS comments_count,
-                   (SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id) AS likes_count,
-                   (SELECT COUNT(*) FROM article_bookmarks ab WHERE ab.article_id = a.id) AS bookmarks_count,
-                   EXISTS(SELECT 1 FROM article_likes al2 WHERE al2.article_id = a.id AND al2.user_id = {$currentUserId}) AS is_liked,
-                   EXISTS(SELECT 1 FROM article_bookmarks ab2 WHERE ab2.article_id = a.id AND ab2.user_id = {$currentUserId}) AS is_bookmarked
-            FROM articles a
-            INNER JOIN users u ON a.author_id = u.id
-            " . ($this->usesNormalizedRoles() ? 'LEFT JOIN roles r ON u.role_id = r.id' : '') . "
-            LEFT JOIN blog_categories bc ON bc.id = a.category_id
-        ";
-    }
-
-    /**
-     * Hydrates Article objects and attaches M:N tags in a single batch query.
-     * @param array<int,array<string,mixed>> $rows
-     * @return Article[]
-     */
-    private function hydrateArticles(array $rows): array
-    {
-        $articles = array_map(static fn(array $r): Article => Article::fromArray($r), $rows);
-        if (empty($articles)) {
-            return [];
-        }
-        $ids = array_map(static fn(Article $a): int => $a->getId(), $articles);
-        $tagMap = $this->taxonomy->getTagsForArticles($ids);
-        foreach ($articles as $art) {
-            $art->setTags($tagMap[$art->getId()] ?? []);
-        }
-        return $articles;
-    }
-
-    // =========================================================================
-    // READ: PUBLIC CATALOGUE, FEATURED, PAGINATED FILTERING, BACKOFFICE & TRASH
-    // =========================================================================
-
-    /**
-     * Backwards-compatible public/filtered article list.
-     * @return Article[]
-     */
     public function getAllArticles(string $search = '', ?int $authorId = null, bool $includeNonPublic = false): array
     {
-        $result = $this->queryArticles([
-            'search'             => $search,
-            'author_id'          => $authorId,
-            'include_non_public' => $includeNonPublic,
-            'per_page'           => 200,
-            'page'               => 1,
-        ]);
-        return $result['items'];
+        return $this->repo->getAllArticles($search, $authorId, $includeNonPublic);
     }
 
-    /**
-     * Full-featured query supporting search, category, tag, author, status, featured,
-     * trash, sorting (newest, oldest, most_viewed, most_liked, most_discussed), and pagination.
-     *
-     * @return array{items:Article[], total:int, page:int, per_page:int, total_pages:int}
-     */
     public function queryArticles(array $opts = []): array
     {
-        $search           = trim((string)($opts['search'] ?? ''));
-        $categoryId       = isset($opts['category_id']) && (int)$opts['category_id'] > 0 ? (int)$opts['category_id'] : null;
-        $tagId            = isset($opts['tag_id']) && (int)$opts['tag_id'] > 0 ? (int)$opts['tag_id'] : null;
-        $authorId         = isset($opts['author_id']) && (int)$opts['author_id'] > 0 ? (int)$opts['author_id'] : null;
-        $status           = trim((string)($opts['status'] ?? ''));
-        $featuredOnly     = !empty($opts['featured_only']);
-        $onlyTrashed      = !empty($opts['only_trashed']);
-        $includeNonPublic = !empty($opts['include_non_public']);
-        $sort             = (string)($opts['sort'] ?? 'newest');
-        $page             = max(1, (int)($opts['page'] ?? 1));
-        $perPage          = max(1, min(200, (int)($opts['per_page'] ?? 9)));
-        $currentUserId    = (int)($opts['current_user_id'] ?? 0);
-
-        $where  = ['1 = 1'];
-        $params = [];
-
-        if ($onlyTrashed) {
-            $where[] = 'a.deleted_at IS NOT NULL';
-        } elseif ($includeNonPublic) {
-            $where[] = 'a.deleted_at IS NULL';
-            if (in_array($status, ['draft', 'scheduled', 'published'], true)) {
-                $where[] = 'a.status = :status';
-                $params['status'] = $status;
-            }
-        } else {
-            $where[] = self::publicVisibilityWhere('a');
-        }
-
-        if ($featuredOnly) {
-            $where[] = 'a.is_featured = 1';
-        }
-        if ($categoryId !== null) {
-            $where[] = 'a.category_id = :category_id';
-            $params['category_id'] = $categoryId;
-        }
-        if ($tagId !== null) {
-            $where[] = 'EXISTS(SELECT 1 FROM article_tags atg WHERE atg.article_id = a.id AND atg.tag_id = :tag_id)';
-            $params['tag_id'] = $tagId;
-        }
-        if ($authorId !== null) {
-            $where[] = 'a.author_id = :author_id';
-            $params['author_id'] = $authorId;
-        }
-        if ($search !== '') {
-            $where[] = '(a.title LIKE :q_title OR a.content LIKE :q_content OR u.full_name LIKE :q_author)';
-            $params['q_title']   = '%' . $search . '%';
-            $params['q_content'] = '%' . $search . '%';
-            $params['q_author']  = '%' . $search . '%';
-        }
-
-        $whereSql = implode(' AND ', $where);
-
-        $countSql = "SELECT COUNT(*) FROM articles a INNER JOIN users u ON a.author_id = u.id WHERE {$whereSql}";
-        $cntStmt  = $this->db->prepare($countSql);
-        $cntStmt->execute($params);
-        $total = (int)$cntStmt->fetchColumn();
-
-        $totalPages = max(1, (int)ceil($total / $perPage));
-        $page       = min($page, $totalPages);
-        $offset     = ($page - 1) * $perPage;
-
-        $orderBy = match ($sort) {
-            'recently_updated' => 'COALESCE(a.updated_at, a.published_at) DESC, a.id DESC',
-            'oldest'           => 'a.published_at ASC, a.id ASC',
-            'most_viewed'      => 'a.views_count DESC, a.published_at DESC',
-            'most_liked'       => 'likes_count DESC, a.published_at DESC',
-            'most_discussed'   => 'comments_count DESC, a.published_at DESC',
-            'popular'          => '(likes_count * 3 + comments_count * 2 + a.views_count) DESC, a.published_at DESC',
-            'deleted_recent'   => 'a.deleted_at DESC, a.id DESC',
-            default            => 'a.published_at DESC, a.id DESC',
-        };
-
-        $sql = $this->buildSelectClause($currentUserId)
-            . " WHERE {$whereSql} ORDER BY {$orderBy} LIMIT {$perPage} OFFSET {$offset}";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        $items = $this->hydrateArticles($stmt->fetchAll());
-
-        return [
-            'items'       => $items,
-            'total'       => $total,
-            'page'        => $page,
-            'per_page'    => $perPage,
-            'total_pages' => $totalPages,
-        ];
+        return $this->repo->queryArticles($opts);
     }
 
-    /**
-     * Counts all non-deleted articles (published, draft, scheduled) authored by a specific Coach/Admin.
-     */
     public function countAuthorArticles(int $authorId): int
     {
-        if ($authorId <= 0) {
-            return 0;
-        }
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM articles WHERE author_id = :uid AND deleted_at IS NULL');
-        $stmt->execute(['uid' => $authorId]);
-        return (int)$stmt->fetchColumn();
+        return $this->repo->countAuthorArticles($authorId);
     }
 
-    /**
-     * Featured published articles with automatic fallback to recent published articles (Feature 01).
-     * @return array{items:Article[], is_fallback:bool}
-     */
     public function getFeaturedArticles(int $limit = 3, int $currentUserId = 0): array
     {
-        $res = $this->queryArticles([
-            'featured_only'   => true,
-            'per_page'        => max(1, min(6, $limit)),
-            'page'            => 1,
-            'current_user_id' => $currentUserId,
-        ]);
-        if (!empty($res['items'])) {
-            return ['items' => $res['items'], 'is_fallback' => false];
-        }
-        $fallback = $this->queryArticles([
-            'per_page'        => max(1, min(6, $limit)),
-            'page'            => 1,
-            'current_user_id' => $currentUserId,
-        ]);
-        return ['items' => $fallback['items'], 'is_fallback' => true];
+        return $this->repo->getFeaturedArticles($limit, $currentUserId);
     }
 
     public function getArticleById(int $id, int $currentUserId = 0, bool $includeTrashed = false): ?Article
     {
-        if ($id <= 0) {
-            return null;
-        }
-        $trashCond = $includeTrashed ? '' : ' AND a.deleted_at IS NULL';
-        $sql = $this->buildSelectClause($currentUserId) . " WHERE a.id = :id{$trashCond} LIMIT 1";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
-        if (!$row) {
-            return null;
-        }
-        $hydrated = $this->hydrateArticles([$row]);
-        $article  = $hydrated[0];
-        $article->setInteractiveBlocks($this->getInteractiveBlocks($article->getId()));
-        return $article;
+        return $this->repo->getArticleById($id, $currentUserId, $includeTrashed);
     }
 
-    /**
-     * @return array<int, array<string,mixed>>
-     */
     public function getInteractiveBlocks(int $articleId): array
     {
-        $stmt = $this->db->prepare('SELECT id, block_type, title, payload_json, sort_order FROM article_interactive_blocks WHERE article_id = :aid ORDER BY sort_order ASC, id ASC');
-        $stmt->execute(['aid' => $articleId]);
-        $out = [];
-        foreach ($stmt->fetchAll() as $row) {
-            $payload = json_decode((string)$row['payload_json'], true);
-            $out[] = [
-                'id'         => (int)$row['id'],
-                'block_type' => (string)$row['block_type'],
-                'title'      => (string)$row['title'],
-                'payload'    => is_array($payload) ? $payload : [],
-                'sort_order' => (int)$row['sort_order'],
-            ];
-        }
-        return $out;
+        return $this->repo->getInteractiveBlocks($articleId);
     }
 
-    private function syncInteractiveBlocks(int $articleId, array $blocks): void
-    {
-        $this->db->prepare('DELETE FROM article_interactive_blocks WHERE article_id = :aid')->execute(['aid' => $articleId]);
-        if (empty($blocks)) {
-            return;
-        }
-        $ins = $this->db->prepare('
-            INSERT INTO article_interactive_blocks (article_id, block_type, title, payload_json, sort_order)
-            VALUES (:aid, :btype, :title, :payload, :sorder)
-        ');
-        foreach ($blocks as $b) {
-            $ins->execute([
-                'aid'     => $articleId,
-                'btype'   => $b['block_type'],
-                'title'   => $b['title'],
-                'payload' => $b['payload_json'],
-                'sorder'  => $b['sort_order'],
-            ]);
-        }
-    }
-
-    // =========================================================================
-    // AUTHOR IDENTITY & COACH PERFORMANCE (Feature 15)
-    // =========================================================================
     public function getAuthorSummary(int $authorId): ?array
     {
-        if ($authorId <= 0) {
-            return null;
-        }
-        $roleSelect = $this->usesNormalizedRoles() ? "COALESCE(r.name, 'user')" : 'u.role';
-        $roleJoin   = $this->usesNormalizedRoles() ? 'LEFT JOIN roles r ON u.role_id = r.id' : '';
-        $stmt = $this->db->prepare("
-            SELECT u.id, u.full_name, u.created_at, {$roleSelect} AS role_name
-            FROM users u
-            {$roleJoin}
-            WHERE u.id = :id LIMIT 1
-        ");
-        $stmt->execute(['id' => $authorId]);
-        $u = $stmt->fetch();
-        if (!$u) {
-            return null;
-        }
-
-        $statsStmt = $this->db->prepare("
-            SELECT COUNT(*) AS published_count,
-                   COALESCE(SUM(a.views_count), 0) AS total_views,
-                   COALESCE(SUM((SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id)), 0) AS total_likes,
-                   COALESCE(SUM((SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.moderation_status = 'visible' AND c.deleted_at IS NULL)), 0) AS total_comments
-            FROM articles a
-            WHERE a.author_id = :id AND " . self::publicVisibilityWhere('a')
-        );
-        $statsStmt->execute(['id' => $authorId]);
-        $st = $statsStmt->fetch() ?: [];
-
-        return [
-            'id'              => (int)$u['id'],
-            'full_name'       => (string)$u['full_name'],
-            'role'            => (string)$u['role_name'],
-            'joined_at'       => (string)$u['created_at'],
-            'is_verified'     => BlogContentService::isCoachVerified((int)$u['id']),
-            'published_count' => (int)($st['published_count'] ?? 0),
-            'total_views'     => (int)($st['total_views'] ?? 0),
-            'total_likes'     => (int)($st['total_likes'] ?? 0),
-            'total_comments'  => (int)($st['total_comments'] ?? 0),
-        ];
+        return $this->repo->getAuthorSummary($authorId);
     }
 
     public function getCoachOwnStats(int $coachId): array
     {
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) AS total_articles,
-                   SUM(CASE WHEN a.status = 'published' THEN 1 ELSE 0 END) AS published_articles,
-                   SUM(CASE WHEN a.status = 'draft' THEN 1 ELSE 0 END) AS draft_articles,
-                   SUM(CASE WHEN a.status = 'scheduled' THEN 1 ELSE 0 END) AS scheduled_articles,
-                   COALESCE(SUM(a.views_count), 0) AS total_views,
-                   COALESCE(SUM((SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id)), 0) AS total_likes,
-                   COALESCE(SUM((SELECT COUNT(*) FROM article_bookmarks ab WHERE ab.article_id = a.id)), 0) AS total_bookmarks,
-                   COALESCE(SUM((SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.moderation_status = 'visible' AND c.deleted_at IS NULL)), 0) AS total_comments
-            FROM articles a
-            WHERE a.author_id = :uid AND a.deleted_at IS NULL
-        ");
-        $stmt->execute(['uid' => $coachId]);
-        $r = $stmt->fetch() ?: [];
-        return [
-            'total_articles'     => (int)($r['total_articles'] ?? 0),
-            'published_articles' => (int)($r['published_articles'] ?? 0),
-            'draft_articles'     => (int)($r['draft_articles'] ?? 0),
-            'scheduled_articles' => (int)($r['scheduled_articles'] ?? 0),
-            'total_views'        => (int)($r['total_views'] ?? 0),
-            'total_likes'        => (int)($r['total_likes'] ?? 0),
-            'total_bookmarks'    => (int)($r['total_bookmarks'] ?? 0),
-            'total_comments'     => (int)($r['total_comments'] ?? 0),
-        ];
+        return $this->repo->getCoachOwnStats($coachId);
     }
 
-    // =========================================================================
-    // STATS & ADVANCED ANALYTICS (Feature 10 & Feature 13)
-    // =========================================================================
     public function getStats(): array
     {
-        $pubWhere = self::publicVisibilityWhere('a');
-        $totalArticles = (int)$this->db->query("SELECT COUNT(*) FROM articles a WHERE {$pubWhere}")->fetchColumn();
-        $totalComments = (int)$this->db->query("SELECT COUNT(*) FROM comments c INNER JOIN articles a ON a.id = c.article_id WHERE c.moderation_status = 'visible' AND c.deleted_at IS NULL AND {$pubWhere}")->fetchColumn();
-
-        $coachArticles = (int)$this->db->query("
-            SELECT COUNT(*) FROM articles a
-            INNER JOIN users u ON a.author_id = u.id
-            LEFT JOIN roles r ON u.role_id = r.id
-            WHERE {$pubWhere} AND COALESCE(r.name, 'user') = 'coach'
-        ")->fetchColumn();
-
-        $adminArticles = (int)$this->db->query("
-            SELECT COUNT(*) FROM articles a
-            INNER JOIN users u ON a.author_id = u.id
-            LEFT JOIN roles r ON u.role_id = r.id
-            WHERE {$pubWhere} AND COALESCE(r.name, 'user') = 'admin'
-        ")->fetchColumn();
-
-        return [
-            'total_articles' => $totalArticles,
-            'total_comments' => $totalComments,
-            'coach_articles' => $coachArticles,
-            'admin_articles' => $adminArticles,
-        ];
+        return $this->repo->getStats();
     }
 
-    /**
-     * Real SQL-driven Blog Analytics with optional date range filtering (Feature 10).
-     * Avoids Cartesian count inflation by aggregating each 1:N relation in separate subqueries.
-     */
     public function getAdvancedAnalytics(?string $dateFrom = null, ?string $dateTo = null): array
     {
-        $from = ($dateFrom && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) ? $dateFrom : null;
-        $to   = ($dateTo && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) ? $dateTo : null;
-
-        $artDateWhere = 'a.deleted_at IS NULL';
-        $params       = [];
-        if ($from) { $artDateWhere .= ' AND DATE(a.published_at) >= :d_from'; $params['d_from'] = $from; }
-        if ($to)   { $artDateWhere .= ' AND DATE(a.published_at) <= :d_to';   $params['d_to']   = $to; }
-
-        $stmt = $this->db->prepare("
-            SELECT COUNT(*) AS total_articles,
-                   SUM(CASE WHEN a.status = 'published' THEN 1 ELSE 0 END) AS published_articles,
-                   SUM(CASE WHEN a.status = 'draft' THEN 1 ELSE 0 END) AS draft_articles,
-                   SUM(CASE WHEN a.status = 'scheduled' THEN 1 ELSE 0 END) AS scheduled_articles,
-                   SUM(CASE WHEN a.is_featured = 1 AND a.status = 'published' THEN 1 ELSE 0 END) AS featured_articles,
-                   COALESCE(SUM(a.views_count), 0) AS total_views
-            FROM articles a
-            WHERE {$artDateWhere}
-        ");
-        $stmt->execute($params);
-        $kpi = $stmt->fetch() ?: [];
-
-        $trashedCount   = (int)$this->db->query('SELECT COUNT(*) FROM articles WHERE deleted_at IS NOT NULL')->fetchColumn();
-        $totalLikes     = (int)$this->db->query('SELECT COUNT(*) FROM article_likes')->fetchColumn();
-        $totalBookmarks = (int)$this->db->query('SELECT COUNT(*) FROM article_bookmarks')->fetchColumn();
-        $totalComments  = (int)$this->db->query('SELECT COUNT(*) FROM comments WHERE deleted_at IS NULL')->fetchColumn();
-        $openReports    = (int)$this->db->query("SELECT COUNT(*) FROM comment_reports WHERE status = 'open'")->fetchColumn();
-
-        $topArticles = $this->db->query("
-            SELECT a.id, a.title, a.views_count, u.full_name AS author_name,
-                   COALESCE(bc.name, 'Uncategorized') AS category_name,
-                   (SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id) AS likes_count,
-                   (SELECT COUNT(*) FROM article_bookmarks ab WHERE ab.article_id = a.id) AS bookmarks_count,
-                   (SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.deleted_at IS NULL) AS comments_count
-            FROM articles a
-            INNER JOIN users u ON u.id = a.author_id
-            LEFT JOIN blog_categories bc ON bc.id = a.category_id
-            WHERE a.deleted_at IS NULL AND a.status = 'published'
-            ORDER BY (a.views_count + (SELECT COUNT(*) FROM article_likes al2 WHERE al2.article_id = a.id) * 3) DESC, a.id DESC
-            LIMIT 6
-        ")->fetchAll();
-
-        $byCategory = $this->db->query("
-            SELECT bc.name, bc.color, COUNT(a.id) AS cnt
-            FROM blog_categories bc
-            LEFT JOIN articles a ON a.category_id = bc.id AND a.deleted_at IS NULL AND a.status = 'published'
-            GROUP BY bc.id, bc.name, bc.color
-            ORDER BY cnt DESC, bc.name ASC
-        ")->fetchAll();
-
-        $viewsByDay = $this->db->query("
-            SELECT viewed_date AS day_label, COUNT(*) AS cnt
-            FROM article_views
-            WHERE viewed_date >= DATE_SUB(CURDATE(), INTERVAL 13 DAY)
-            GROUP BY viewed_date
-            ORDER BY viewed_date ASC
-        ")->fetchAll();
-
-        $coachPerf = $this->db->query("
-            SELECT u.id, u.full_name, COALESCE(r.name, 'user') AS role_name,
-                   COUNT(a.id) AS articles_count,
-                   COALESCE(SUM(a.views_count), 0) AS total_views,
-                   COALESCE(SUM((SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id)), 0) AS total_likes,
-                   COALESCE(SUM((SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.deleted_at IS NULL)), 0) AS total_comments
-            FROM users u
-            INNER JOIN articles a ON a.author_id = u.id AND a.deleted_at IS NULL
-            LEFT JOIN roles r ON r.id = u.role_id
-            GROUP BY u.id, u.full_name, r.name
-            ORDER BY articles_count DESC, total_views DESC
-            LIMIT 10
-        ")->fetchAll();
-
-        return [
-            'kpi' => [
-                'total_articles'     => (int)($kpi['total_articles'] ?? 0),
-                'published_articles' => (int)($kpi['published_articles'] ?? 0),
-                'draft_articles'     => (int)($kpi['draft_articles'] ?? 0),
-                'scheduled_articles' => (int)($kpi['scheduled_articles'] ?? 0),
-                'featured_articles'  => (int)($kpi['featured_articles'] ?? 0),
-                'trashed_articles'   => $trashedCount,
-                'total_views'        => (int)($kpi['total_views'] ?? 0),
-                'total_likes'        => $totalLikes,
-                'total_bookmarks'    => $totalBookmarks,
-                'total_comments'     => $totalComments,
-                'open_reports'       => $openReports,
-            ],
-            'top_articles'      => $topArticles,
-            'by_category'       => $byCategory,
-            'views_by_day'      => $viewsByDay,
-            'author_performance'=> $coachPerf,
-        ];
+        return $this->repo->getAdvancedAnalytics($dateFrom, $dateTo);
     }
 
-    /**
-     * Rows for Admin CSV / Printable report export (Feature 13).
-     * Never exposes private user emails or password hashes.
-     */
     public function getExportRows(?string $dateFrom = null, ?string $dateTo = null, ?int $authorId = null): array
     {
-        $where  = ['a.deleted_at IS NULL'];
-        $params = [];
-        if ($dateFrom && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
-            $where[] = 'DATE(a.published_at) >= :d_from';
-            $params['d_from'] = $dateFrom;
-        }
-        if ($dateTo && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
-            $where[] = 'DATE(a.published_at) <= :d_to';
-            $params['d_to'] = $dateTo;
-        }
-        if ($authorId !== null && $authorId > 0) {
-            $where[] = 'a.author_id = :author_id';
-            $params['author_id'] = $authorId;
-        }
-
-        $sql = "
-            SELECT a.id, a.title, a.status, a.is_featured, a.published_at, a.reading_time_min, a.views_count,
-                   u.full_name AS author_name, COALESCE(r.name, 'user') AS author_role,
-                   COALESCE(bc.name, 'Uncategorized') AS category_name,
-                   (SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id) AS likes_count,
-                   (SELECT COUNT(*) FROM article_bookmarks ab WHERE ab.article_id = a.id) AS bookmarks_count,
-                   (SELECT COUNT(*) FROM comments c WHERE c.article_id = a.id AND c.deleted_at IS NULL) AS comments_count
-            FROM articles a
-            INNER JOIN users u ON u.id = a.author_id
-            LEFT JOIN roles r ON r.id = u.role_id
-            LEFT JOIN blog_categories bc ON bc.id = a.category_id
-            WHERE " . implode(' AND ', $where) . "
-            ORDER BY a.published_at DESC, a.id DESC
-        ";
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+        return $this->repo->getExportRows($dateFrom, $dateTo, $authorId);
     }
 
-    // =========================================================================
-    // OWNERSHIP & AUTHORIZATION
-    // =========================================================================
     public static function canManageArticle(Article $article, ?array $user): bool
     {
-        if (!$user) {
-            return false;
-        }
-        if ($user['role'] === 'admin') {
-            return true;
-        }
-        return $user['role'] === 'coach' && $article->getAuthorId() === (int)$user['id'];
+        return ArticleRepository::canManageArticle($article, $user);
     }
 
     public static function canPreviewArticle(Article $article, ?array $user): bool
     {
-        return self::canManageArticle($article, $user);
+        return ArticleRepository::canPreviewArticle($article, $user);
     }
 
-    // =========================================================================
-    // VALIDATION (Relaxed for Drafts, Strict for Published & Scheduled)
-    // =========================================================================
-    private function validateArticleInput(array $post, string $targetStatus): array
-    {
-        $title     = trim((string)($post['title'] ?? ''));
-        $content   = trim((string)($post['content'] ?? ''));
-        $recipeIn  = trim((string)($post['recipe_id'] ?? ''));
-        $catIn     = trim((string)($post['category_id'] ?? ''));
-        $schedIn   = trim((string)($post['scheduled_at'] ?? ''));
-
-        $errors = [];
-        if ($targetStatus === 'draft') {
-            if ($title === '' || mb_strlen($title) < 3 || mb_strlen($title) > 200) {
-                $errors[] = 'Draft title is required (3 to 200 characters).';
-            }
-            if (mb_strlen($content) > 15000) {
-                $errors[] = 'Article content cannot exceed 15,000 characters.';
-            }
-        } else {
-            if ($title === '' || mb_strlen($title) < 5 || mb_strlen($title) > 200) {
-                $errors[] = 'Article title is required and must be between 5 and 200 characters.';
-            } elseif (!preg_match('/[\p{L}]{2,}/u', $title)) {
-                $errors[] = 'Article title must contain meaningful text.';
-            }
-            if ($content === '' || mb_strlen($content) < 20 || mb_strlen($content) > 15000) {
-                $errors[] = 'Article content is required and must be between 20 and 15,000 characters.';
-            } elseif (!preg_match('/[\p{L}]{5,}/u', $content)) {
-                $errors[] = 'Article content must contain meaningful text.';
-            }
-        }
-
-        if ($recipeIn !== '') {
-            if (!ctype_digit($recipeIn) || (int)$recipeIn <= 0) {
-                $errors[] = 'Optional Recipe ID must be a positive integer.';
-            } else {
-                $recStmt = $this->db->prepare('SELECT 1 FROM recipes WHERE id = :id LIMIT 1');
-                $recStmt->execute(['id' => (int)$recipeIn]);
-                if ($recStmt->fetchColumn() === false) {
-                    $errors[] = 'Selected recipe does not exist.';
-                }
-            }
-        }
-        if ($catIn !== '' && (!ctype_digit($catIn) || (int)$catIn <= 0 || !$this->taxonomy->getCategoryById((int)$catIn))) {
-            $errors[] = 'Selected category is invalid.';
-        }
-        if ($targetStatus === 'scheduled') {
-            $ts = strtotime($schedIn);
-            if ($schedIn === '' || $ts === false) {
-                $errors[] = 'Please provide a valid future publication date and time.';
-            } elseif ($ts <= time() + 30) {
-                $errors[] = 'Scheduled publication date and time must be in the future.';
-            }
-        }
-
-        return $errors;
-    }
-
-    private function generateUniqueSlug(string $title, ?int $excludeId = null): string
-    {
-        $base = BlogContentService::slugify($title, 180);
-        $slug = $base;
-        $i    = 2;
-        while (true) {
-            $sql = 'SELECT id FROM articles WHERE slug = :slug' . ($excludeId ? ' AND id <> :eid' : '') . ' LIMIT 1';
-            $st  = $this->db->prepare($sql);
-            $params = ['slug' => $slug];
-            if ($excludeId) {
-                $params['eid'] = $excludeId;
-            }
-            $st->execute($params);
-            if (!$st->fetch()) {
-                return $slug;
-            }
-            $slug = $base . '-' . $i++;
-        }
-    }
-
-    // =========================================================================
-    // CREATE (Admin & Coach — supports Draft / Scheduled / Published + Cover + Tags + Blocks)
-    // =========================================================================
     public function createArticle(array $post, array $currentUser, ?array $files = null, ?int &$createdId = null): array
     {
-        if (!in_array($currentUser['role'], ['admin', 'coach'], true)) {
-            return ['Access denied: only administrators and coaches can publish articles.'];
-        }
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please refresh and try again.'];
-        }
-
-        $targetStatus = (string)($post['publish_action'] ?? $post['status'] ?? 'published');
-        if (!in_array($targetStatus, ['draft', 'scheduled', 'published'], true)) {
-            $targetStatus = 'published';
-        }
-
-        $errors = $this->validateArticleInput($post, $targetStatus);
-        $upload = ['filename' => null, 'error' => null];
-        if ($files && isset($files['cover_image'])) {
-            $upload = BlogContentService::handleCoverUpload($files['cover_image']);
-            if ($upload['error'] !== null) {
-                $errors[] = $upload['error'];
-            }
-        }
-        if (!empty($errors)) {
-            if ($upload['filename'] !== null) {
-                BlogContentService::deleteCoverFile($upload['filename']);
-            }
-            return $errors;
-        }
-
-        $title     = trim((string)$post['title']);
-        $content   = trim((string)($post['content'] ?? ''));
-        $format    = ($post['content_format'] ?? 'markdown') === 'plain' ? 'plain' : 'markdown';
-        $recipeIn  = trim((string)($post['recipe_id'] ?? ''));
-        $recipeId  = $recipeIn !== '' ? (int)$recipeIn : null;
-        $catIn     = trim((string)($post['category_id'] ?? ''));
-        $catId     = $catIn !== '' ? (int)$catIn : null;
-        $coverAlt  = trim((string)($post['cover_alt'] ?? ''));
-        $schedAt   = $targetStatus === 'scheduled' ? date('Y-m-d H:i:s', (int)strtotime((string)$post['scheduled_at'])) : null;
-        $isFeat    = ($currentUser['role'] === 'admin' && $targetStatus === 'published' && !empty($post['is_featured'])) ? 1 : 0;
-        $slug      = $this->generateUniqueSlug($title);
-        $readMin   = BlogContentService::estimateReadingTime($content);
-        $tagIds    = is_array($post['tag_ids'] ?? null) ? $post['tag_ids'] : [];
-        $blocks    = BlogContentService::parseInteractiveBlocksFromPost($post);
-
-        $this->db->beginTransaction();
-        try {
-            $stmt = $this->db->prepare('
-                INSERT INTO articles
-                    (title, slug, content, content_format, status, category_id, cover_image, cover_alt,
-                     is_featured, scheduled_at, reading_time_min, author_id, recipe_id)
-                VALUES
-                    (:title, :slug, :content, :format, :status, :cat_id, :cover, :cover_alt,
-                     :is_featured, :sched_at, :read_min, :author_id, :recipe_id)
-            ');
-            $stmt->execute([
-                'title'       => $title,
-                'slug'        => $slug,
-                'content'     => $content,
-                'format'      => $format,
-                'status'      => $targetStatus,
-                'cat_id'      => $catId,
-                'cover'       => $upload['filename'],
-                'cover_alt'   => $coverAlt !== '' ? mb_substr($coverAlt, 0, 255) : null,
-                'is_featured' => $isFeat,
-                'sched_at'    => $schedAt,
-                'read_min'    => $readMin,
-                'author_id'   => (int)$currentUser['id'],
-                'recipe_id'   => $recipeId,
-            ]);
-            $newId = (int)$this->db->lastInsertId();
-            $createdId = $newId;
-
-            $this->taxonomy->syncArticleTags($newId, $tagIds);
-            $this->syncInteractiveBlocks($newId, $blocks);
-            $this->db->commit();
-            return [];
-        } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            if ($upload['filename'] !== null) {
-                BlogContentService::deleteCoverFile($upload['filename']);
-            }
-            error_log('[ArticleController::createArticle] ' . $e->getMessage());
-            return ['A database error occurred while saving the article.'];
-        }
+        return $this->repo->createArticle($post, $currentUser, $files, $createdId);
     }
 
-    // =========================================================================
-    // UPDATE (Admin: any | Coach: own ONLY)
-    // =========================================================================
     public function updateArticle(int $id, array $post, array $currentUser, ?array $files = null): array
     {
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please try again.'];
-        }
-
-        $article = $this->getArticleById($id);
-        if (!$article) {
-            return ['Article not found.'];
-        }
-        if (!self::canManageArticle($article, $currentUser)) {
-            return ['Access denied: you are not authorized to edit this article.'];
-        }
-
-        $targetStatus = (string)($post['publish_action'] ?? $post['status'] ?? $article->getStatus());
-        if (!in_array($targetStatus, ['draft', 'scheduled', 'published'], true)) {
-            $targetStatus = $article->getStatus();
-        }
-
-        $errors = $this->validateArticleInput($post, $targetStatus);
-        $upload = ['filename' => null, 'error' => null];
-        if ($files && isset($files['cover_image'])) {
-            $upload = BlogContentService::handleCoverUpload($files['cover_image']);
-            if ($upload['error'] !== null) {
-                $errors[] = $upload['error'];
-            }
-        }
-        if (!empty($errors)) {
-            if ($upload['filename'] !== null) {
-                BlogContentService::deleteCoverFile($upload['filename']);
-            }
-            return $errors;
-        }
-
-        $title       = trim((string)$post['title']);
-        $content     = trim((string)($post['content'] ?? ''));
-        $format      = ($post['content_format'] ?? $article->getContentFormat()) === 'markdown' ? 'markdown' : 'plain';
-        $recipeIn    = trim((string)($post['recipe_id'] ?? ''));
-        $recipeId    = $recipeIn !== '' ? (int)$recipeIn : null;
-        $catIn       = trim((string)($post['category_id'] ?? ''));
-        $catId       = $catIn !== '' ? (int)$catIn : null;
-        $coverAlt    = trim((string)($post['cover_alt'] ?? ''));
-        $schedAt     = $targetStatus === 'scheduled' ? date('Y-m-d H:i:s', (int)strtotime((string)$post['scheduled_at'])) : null;
-        $removeCover = !empty($post['remove_cover']);
-        $oldCover    = $article->getCoverImage();
-        $finalCover  = $upload['filename'] ?? ($removeCover ? null : $oldCover);
-        $isFeat      = $targetStatus === 'published'
-            ? ($currentUser['role'] === 'admin' ? (!empty($post['is_featured']) ? 1 : 0) : ($article->isFeatured() ? 1 : 0))
-            : 0; // Business rule: non-published articles cannot be featured
-        $slug        = $article->getSlug() !== '' ? $article->getSlug() : $this->generateUniqueSlug($title, $id);
-        $readMin     = BlogContentService::estimateReadingTime($content);
-        $tagIds      = is_array($post['tag_ids'] ?? null) ? $post['tag_ids'] : [];
-        $blocks      = BlogContentService::parseInteractiveBlocksFromPost($post);
-
-        $this->db->beginTransaction();
-        try {
-            $stmt = $this->db->prepare('
-                UPDATE articles
-                SET title = :title,
-                    slug = :slug,
-                    content = :content,
-                    content_format = :format,
-                    status = :status,
-                    category_id = :cat_id,
-                    cover_image = :cover,
-                    cover_alt = :cover_alt,
-                    is_featured = :is_featured,
-                    scheduled_at = :sched_at,
-                    reading_time_min = :read_min,
-                    recipe_id = :recipe_id
-                WHERE id = :id
-            ');
-            $stmt->execute([
-                'title'       => $title,
-                'slug'        => $slug,
-                'content'     => $content,
-                'format'      => $format,
-                'status'      => $targetStatus,
-                'cat_id'      => $catId,
-                'cover'       => $finalCover,
-                'cover_alt'   => $coverAlt !== '' ? mb_substr($coverAlt, 0, 255) : null,
-                'is_featured' => $isFeat,
-                'sched_at'    => $schedAt,
-                'read_min'    => $readMin,
-                'recipe_id'   => $recipeId,
-                'id'          => $id,
-            ]);
-
-            $this->taxonomy->syncArticleTags($id, $tagIds);
-            $this->syncInteractiveBlocks($id, $blocks);
-            $this->db->commit();
-
-            // Clean up replaced or removed cover image file after commit
-            if ($oldCover !== null && $oldCover !== $finalCover) {
-                BlogContentService::deleteCoverFile($oldCover);
-            }
-            return [];
-        } catch (PDOException $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
-            if ($upload['filename'] !== null) {
-                BlogContentService::deleteCoverFile($upload['filename']);
-            }
-            error_log('[ArticleController::updateArticle] ' . $e->getMessage());
-            return ['A database error occurred while updating the article.'];
-        }
+        return $this->repo->updateArticle($id, $post, $currentUser, $files);
     }
 
-    // =========================================================================
-    // FEATURE TOGGLE (Admin ONLY — Published, Non-Deleted Articles ONLY)
-    // =========================================================================
     public function toggleFeatured(int $id, array $currentUser, ?string $csrfToken): array
     {
-        if (($currentUser['role'] ?? '') !== 'admin') {
-            return ['Access denied: only administrators can feature articles.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
-        }
-        $article = $this->getArticleById($id);
-        if (!$article) {
-            return ['Article not found.'];
-        }
-        if (!$article->isPubliclyVisible() && !$article->isFeatured()) {
-            return ['Only published, publicly visible articles can be marked as Featured.'];
-        }
-        $next = $article->isFeatured() ? 0 : 1;
-        $stmt = $this->db->prepare('UPDATE articles SET is_featured = :f WHERE id = :id');
-        $stmt->execute(['f' => $next, 'id' => $id]);
-        return [];
+        return $this->repo->toggleFeatured($id, $currentUser, $csrfToken);
     }
 
-    // =========================================================================
-    // SOFT DELETE -> TRASH, RESTORE (as Draft), & PERMANENT DELETE (Feature 12)
-    // =========================================================================
-
-    /**
-     * Moves article to Trash (soft delete). Preserves comments & engagement until permanent delete.
-     */
     public function deleteArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token. Please try again.'];
-        }
-
-        $article = $this->getArticleById($id);
-        if (!$article) {
-            return ['Article not found.'];
-        }
-        if (!self::canManageArticle($article, $currentUser)) {
-            return ['Access denied: you are not authorized to delete this article.'];
-        }
-
-        try {
-            $stmt = $this->db->prepare('
-                UPDATE articles
-                SET deleted_at = NOW(),
-                    deleted_by = :uid,
-                    is_featured = 0
-                WHERE id = :id AND deleted_at IS NULL
-            ');
-            $stmt->execute(['uid' => (int)$currentUser['id'], 'id' => $id]);
-            return $stmt->rowCount() > 0 ? [] : ['Failed to move article to Trash.'];
-        } catch (PDOException $e) {
-            error_log('[ArticleController::deleteArticle] ' . $e->getMessage());
-            return ['A database error occurred while moving the article to Trash.'];
-        }
+        return $this->repo->deleteArticle($id, $currentUser, $csrfToken);
     }
 
-    /**
-     * Restores a soft-deleted article back as a Draft (business rule: prevents accidental auto-publish).
-     */
     public function restoreArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
-        }
-        $article = $this->getArticleById($id, 0, true);
-        if (!$article || !$article->isDeleted()) {
-            return ['Trashed article not found.'];
-        }
-        if (!self::canManageArticle($article, $currentUser)) {
-            return ['Access denied: you cannot restore this article.'];
-        }
-        $stmt = $this->db->prepare("
-            UPDATE articles
-            SET deleted_at = NULL,
-                deleted_by = NULL,
-                status = 'draft',
-                scheduled_at = NULL,
-                is_featured = 0
-            WHERE id = :id
-        ");
-        $stmt->execute(['id' => $id]);
-        return [];
+        return $this->repo->restoreArticle($id, $currentUser, $csrfToken);
     }
 
-    /**
-     * Permanently deletes a trashed article (Admin ONLY). FK cascades safely to comments/likes/tags.
-     */
     public function permanentlyDeleteArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        if (($currentUser['role'] ?? '') !== 'admin') {
-            return ['Access denied: only administrators can permanently delete articles.'];
+        return $this->repo->permanentlyDeleteArticle($id, $currentUser, $csrfToken);
+    }
+
+    public function handleRoute(string $action, BlogAuthAdapter $blogAuth, CommentController $commentController, CategoryTagController $categoryTagController, EngagementController $engagementController, PDO $pdo, ?string $flashMessage = null, string $flashType = 'success'): void
+    {
+        switch ($action) {
+    case 'blog':
+    case 'blog_home':
+        $currentUser      = $blogAuth->getCurrentUser();
+        $uid              = $currentUser ? (int)$currentUser['id'] : 0;
+        $stats            = $this->getStats();
+        $featuredData     = $this->getFeaturedArticles(3, $uid);
+        $featuredArticles = $featuredData['items'];
+        $featuredFallback = $featuredData['is_fallback'];
+        $trendingArticles = $engagementController->getTrendingArticles(4, $uid);
+        $recommended      = $engagementController->getRecommendedArticles($currentUser, 3);
+        $latestResult     = $this->queryArticles(['per_page' => 6, 'page' => 1, 'current_user_id' => $uid]);
+        $latestArticles   = $latestResult['items'];
+        $categories       = $categoryTagController->getAllCategories(true);
+        $csrfToken        = $blogAuth->getCsrfToken();
+        $currentPage      = 'blog';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/home.php';
+        break;
+
+    case 'articles':
+        $currentUser  = $blogAuth->getCurrentUser();
+        $uid          = $currentUser ? (int)$currentUser['id'] : 0;
+        $search       = trim((string)($_GET['search'] ?? ''));
+        $catId        = isset($_GET['category_id']) && $_GET['category_id'] !== '' ? (int)$_GET['category_id'] : null;
+        $tagId        = isset($_GET['tag_id']) && $_GET['tag_id'] !== '' ? (int)$_GET['tag_id'] : null;
+        $authorFilter = isset($_GET['author_id']) && $_GET['author_id'] !== '' ? (int)$_GET['author_id'] : null;
+        $sort         = (string)($_GET['sort'] ?? 'newest');
+        $statusFilter = trim((string)($_GET['status'] ?? ''));
+        $pageNum      = max(1, (int)($_GET['p'] ?? 1));
+        $onlyMine     = !empty($_GET['mine']) && $currentUser && in_array($currentUser['role'], ['coach', 'admin'], true);
+
+        $queryResult = $this->queryArticles([
+            'search'             => $search,
+            'category_id'        => $catId,
+            'tag_id'             => $tagId,
+            'author_id'          => $onlyMine ? $uid : $authorFilter,
+            'status'             => $onlyMine ? $statusFilter : '',
+            'include_non_public' => $onlyMine,
+            'sort'               => $sort,
+            'page'               => $pageNum,
+            'per_page'           => 9,
+            'current_user_id'    => $uid,
+        ]);
+        $articles    = $queryResult['items'];
+        $pagination  = $queryResult;
+        $categories  = $categoryTagController->getAllCategories(true);
+        $tags        = $categoryTagController->getAllTags(true);
+        $coachStats  = $onlyMine ? $this->getCoachOwnStats($uid) : null;
+        $authorInfo  = (!$onlyMine && $authorFilter) ? $this->getAuthorSummary($authorFilter) : null;
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = 'articles';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/listArticles.php';
+        break;
+
+    case 'article_details':
+    case 'article_preview':
+        $currentUser   = $blogAuth->getCurrentUser();
+        $uid           = $currentUser ? (int)$currentUser['id'] : 0;
+        $articleId     = (int)($_GET['id'] ?? 0);
+        $isPreviewMode = ($action === 'article_preview');
+        $article       = $this->getArticleById($articleId, $uid);
+
+        if (!$article) {
+            BlogAuthAdapter::flash('Article not found.', 'error');
+            header('Location: index.php?action=articles');
+            exit;
         }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
-        }
-        $article = $this->getArticleById($id, 0, true);
-        if (!$article || !$article->isDeleted()) {
-            return ['Only articles currently in Trash can be permanently deleted.'];
+        if ($isPreviewMode) {
+            if (!ArticleController::canPreviewArticle($article, $currentUser)) {
+                $blogAuth->renderForbidden('Only the article author or an administrator can preview unpublished articles.', $currentUser);
+            }
+        } elseif (!$article->isPubliclyVisible()) {
+            http_response_code(404);
+            BlogAuthAdapter::flash('This article is not publicly available.', 'error');
+            header('Location: index.php?action=articles');
+            exit;
+        } else {
+            if ($engagementController->recordView($articleId, $currentUser)) {
+                $article->setViewsCount($article->getViewsCount() + 1);
+            }
         }
 
-        $cover = $article->getCoverImage();
-        try {
-            $stmt = $this->db->prepare('DELETE FROM articles WHERE id = :id AND deleted_at IS NOT NULL');
-            $stmt->execute(['id' => $id]);
-            if ($stmt->rowCount() > 0) {
-                BlogContentService::deleteCoverFile($cover);
-                return [];
+        $commentSort     = (string)($_GET['comment_sort'] ?? 'oldest');
+        $comments        = $isPreviewMode ? [] : $commentController->getCommentsByArticle($articleId, $uid, $commentSort);
+        $authorSummary   = $this->getAuthorSummary($article->getAuthorId());
+        $relatedArticles = $engagementController->getRelatedArticles($article, 3);
+        $authorMore      = $this->queryArticles(['author_id' => $article->getAuthorId(), 'per_page' => 4, 'current_user_id' => $uid])['items'];
+        $authorMore      = array_values(array_filter($authorMore, static fn(Article $a): bool => $a->getId() !== $article->getId()));
+        $crossModuleInfo = BlogContentService::getCrossModuleIntegrationStatus($article->getRecipeId());
+        $linkedRecipe    = $article->getRecipeId() !== null
+            ? (new RecipeRepository($pdo))->find($article->getRecipeId())
+            : null;
+        require_once dirname(__DIR__, 2) . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        $csrfToken       = $blogAuth->getCsrfToken();
+        $currentPage     = 'articles';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/articleDetails.php';
+        break;
+
+    case 'saved_articles':
+        $currentUser   = $blogAuth->requireAuth();
+        $savedArticles = $engagementController->getSavedArticles((int)$currentUser['id']);
+        $csrfToken     = $blogAuth->getCsrfToken();
+        $currentPage   = 'saved_articles';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/savedArticles.php';
+        break;
+
+    case 'ajax_toggle_like':
+    case 'ajax_toggle_bookmark':
+    case 'ajax_toggle_comment_like':
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['ok' => false, 'error' => 'Method not allowed.']);
+            exit;
+        }
+        $currentUser = $blogAuth->getCurrentUser();
+        if (!$currentUser) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'Please sign in to perform this action.']);
+            exit;
+        }
+        $token = (string)($_POST['csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        if ($action === 'ajax_toggle_like') {
+            $res = $engagementController->toggleLike((int)($_POST['article_id'] ?? 0), $currentUser, $token);
+        } elseif ($action === 'ajax_toggle_bookmark') {
+            $res = $engagementController->toggleBookmark((int)($_POST['article_id'] ?? 0), $currentUser, $token);
+        } else {
+            $res = $commentController->toggleCommentLike((int)($_POST['comment_id'] ?? 0), $currentUser, $token);
+        }
+        if (empty($res['ok'])) {
+            http_response_code(400);
+        }
+        echo json_encode($res);
+        exit;
+
+    case 'report_comment':
+        $currentUser = $blogAuth->requireAuth();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $cid  = (int)($_POST['comment_id'] ?? 0);
+            $aid  = (int)($_POST['article_id'] ?? 0);
+            $errs = $commentController->reportComment($cid, $_POST, $currentUser);
+            if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
+                header('Content-Type: application/json; charset=utf-8');
+                if (!empty($errs)) {
+                    http_response_code(400);
+                    echo json_encode(['ok' => false, 'error' => $errs[0]]);
+                } else {
+                    echo json_encode(['ok' => true, 'message' => 'Comment reported for administrator review.']);
+                }
+                exit;
             }
-            return ['Failed to permanently delete article.'];
-        } catch (PDOException $e) {
-            error_log('[ArticleController::permanentlyDeleteArticle] ' . $e->getMessage());
-            return ['Database error while permanently deleting article.'];
+            BlogAuthAdapter::flash(
+                empty($errs) ? 'Thank you. The comment has been reported for moderator review.' : $errs[0],
+                empty($errs) ? 'success' : 'error'
+            );
+            header('Location: index.php?action=article_details&id=' . $aid . '#comments-section');
+            exit;
+        }
+        header('Location: index.php?action=articles');
+        exit;
+
+    case 'create_comment':
+        $currentUser = $blogAuth->requireAuth();
+        $articleId   = (int)($_GET['article_id'] ?? $_POST['article_id'] ?? 0);
+        $article     = $this->getArticleById($articleId);
+        if (!$article || !$article->isPubliclyVisible()) {
+            BlogAuthAdapter::flash('Target article not found.', 'error');
+            header('Location: index.php?action=articles');
+            exit;
+        }
+        $errors = [];
+        $old    = ['content' => '', 'parent_id' => (string)($_GET['parent_id'] ?? $_POST['parent_id'] ?? '')];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old['content'] = trim((string)($_POST['content'] ?? ''));
+            $errors         = $commentController->createComment($_POST, $currentUser);
+            if (empty($errors)) {
+                BlogAuthAdapter::flash('Your comment has been published.');
+                header('Location: index.php?action=article_details&id=' . $articleId . '#comments-section');
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = 'articles';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/createComment.php';
+        break;
+
+    case 'update_comment':
+        $currentUser    = $blogAuth->requireAuth();
+        $commentId      = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $fromAdmin      = ($currentUser['role'] === 'admin') && (!empty($_GET['from_admin']) || !empty($_POST['from_admin']));
+        $isAdminContext = $fromAdmin;
+        $returnTo       = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
+        if (!$isAdminContext || !in_array($returnTo, ['admin_comments', 'admin_comment_details'], true)) {
+            $returnTo = '';
+        }
+        $comment = $commentController->getCommentById($commentId);
+        if (!$comment || $comment->isDeleted()) {
+            BlogAuthAdapter::flash('Comment not found.', 'error');
+            header('Location: index.php?action=' . ($isAdminContext ? 'admin_comments' : 'my_comments'));
+            exit;
+        }
+        if (!CommentController::canManageComment($comment, $currentUser)) {
+            $blogAuth->renderForbidden('You can only edit your own comments.', $currentUser);
+        }
+        $errors = [];
+        $old    = ['content' => $comment->getContent()];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old['content'] = trim((string)($_POST['content'] ?? ''));
+            $errors         = $commentController->updateComment($commentId, $_POST, $currentUser);
+            if (empty($errors)) {
+                BlogAuthAdapter::flash('Comment updated successfully.');
+                if ($isAdminContext) {
+                    $redirect = $returnTo === 'admin_comment_details'
+                        ? 'admin_comment_details&id=' . $comment->getId()
+                        : 'admin_comments';
+                } else {
+                    $redirect = 'article_details&id=' . $comment->getArticleId() . '#comments-section';
+                }
+                header('Location: index.php?action=' . $redirect);
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
+        $pageHeading = $isAdminContext ? 'Edit Comment' : '';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/updateComment.php';
+        break;
+
+    case 'delete_comment':
+        $currentUser    = $blogAuth->requireAuth();
+        $commentId      = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $fromAdmin      = ($currentUser['role'] === 'admin') && (!empty($_GET['from_admin']) || !empty($_POST['from_admin']));
+        $isAdminContext = $fromAdmin;
+        $comment        = $commentController->getCommentById($commentId);
+        if (!$comment || $comment->isDeleted()) {
+            BlogAuthAdapter::flash('Comment not found.', 'error');
+            header('Location: index.php?action=' . ($isAdminContext ? 'admin_comments' : 'my_comments'));
+            exit;
+        }
+        if (!CommentController::canManageComment($comment, $currentUser)) {
+            $blogAuth->renderForbidden('You can only delete your own comments.', $currentUser);
+        }
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $articleId = $comment->getArticleId();
+            $errors    = $commentController->deleteComment($commentId, $currentUser, $_POST['csrf_token'] ?? null);
+            if (empty($errors)) {
+                BlogAuthAdapter::flash('Comment deleted successfully.');
+                $redirect = $isAdminContext
+                    ? 'admin_comments'
+                    : 'article_details&id=' . $articleId . '#comments-section';
+                header('Location: index.php?action=' . $redirect);
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
+        $pageHeading = $isAdminContext ? 'Confirm Comment Deletion' : '';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/deleteComment.php';
+        break;
+
+    case 'my_comments':
+        $currentUser = $blogAuth->requireAuth();
+        $comments    = $commentController->getCommentsByUser((int)$currentUser['id']);
+        $currentPage = 'my_comments';
+        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/myComments.php';
+        break;
+
+    // =========================================================================
+    // BLOG ARTICLE AUTHORING ROUTES (Admin: Backoffice | Coach: Frontoffice)
+    // =========================================================================
+    case 'create_article':
+        $currentUser      = $blogAuth->requireArticlePublisher();
+        $categories       = $categoryTagController->getAllCategories(false);
+        $tags             = $categoryTagController->getAllTags(false);
+        $availableRecipes = (new RecipeRepository($pdo))->recipes();
+        $errors      = [];
+        $old         = [
+            'title'          => '',
+            'content'        => '',
+            'content_format' => 'markdown',
+            'category_id'    => '',
+            'tag_ids'        => [],
+            'cover_alt'      => '',
+            'status'         => 'published',
+            'scheduled_at'   => '',
+            'is_featured'    => 0,
+            'recipe_id'      => '',
+        ];
+        $returnTo = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
+        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles', 'admin_article_details', 'admin_articles', 'admin_blog_dashboard'], true)) {
+            $returnTo = '';
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = array_merge($old, [
+                'title'          => trim((string)($_POST['title'] ?? '')),
+                'content'        => trim((string)($_POST['content'] ?? '')),
+                'content_format' => (string)($_POST['content_format'] ?? 'markdown'),
+                'category_id'    => trim((string)($_POST['category_id'] ?? '')),
+                'tag_ids'        => array_map('intval', is_array($_POST['tag_ids'] ?? null) ? $_POST['tag_ids'] : []),
+                'cover_alt'      => trim((string)($_POST['cover_alt'] ?? '')),
+                'status'         => (string)($_POST['publish_action'] ?? $_POST['status'] ?? 'published'),
+                'scheduled_at'   => trim((string)($_POST['scheduled_at'] ?? '')),
+                'is_featured'    => !empty($_POST['is_featured']) ? 1 : 0,
+                'recipe_id'      => trim((string)($_POST['recipe_id'] ?? '')),
+            ]);
+            $newId  = null;
+            $errors = $this->createArticle($_POST, $currentUser, $_FILES, $newId);
+            if (empty($errors) && $newId) {
+                $stLabel = match ($old['status']) {
+                    'draft'     => 'Draft saved successfully.',
+                    'scheduled' => 'Article scheduled for publication.',
+                    default     => 'Article published successfully!',
+                };
+                BlogAuthAdapter::flash($stLabel);
+                if (!empty($_POST['redirect_preview'])) {
+                    $previewAction = $currentUser['role'] === 'admin' ? 'admin_article_preview' : 'article_preview';
+                    header('Location: index.php?action=' . $previewAction . '&id=' . $newId . ($currentUser['role'] === 'admin' ? '&return_to=update_article' : ''));
+                    exit;
+                }
+                if ($returnTo === 'profile_articles') {
+                    header('Location: index.php?action=profile&tab=articles#hbProfileBlogActivity');
+                    exit;
+                }
+                if ($returnTo === 'admin_profile_articles') {
+                    header('Location: index.php?action=admin_profile&tab=articles#hbProfileBlogActivity');
+                    exit;
+                }
+                $target = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles&mine=1';
+                header('Location: index.php?action=' . $target);
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = $currentUser['role'] === 'admin' ? 'admin_create_article' : 'create_article';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/createArticle.php';
+        break;
+
+    case 'update_article':
+        $currentUser      = $blogAuth->requireArticlePublisher();
+        $articleId        = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $article          = $this->getArticleById($articleId);
+        $availableRecipes = (new RecipeRepository($pdo))->recipes();
+        if (!$article) {
+            BlogAuthAdapter::flash('Article not found.', 'error');
+            header('Location: index.php?action=' . ($currentUser['role'] === 'admin' ? 'admin_articles' : 'articles'));
+            exit;
+        }
+        if (!ArticleController::canManageArticle($article, $currentUser)) {
+            $blogAuth->renderForbidden('Coaches can only edit their own articles.', $currentUser);
+        }
+        $categories = $categoryTagController->getAllCategories(false);
+        $tags       = $categoryTagController->getAllTags(false);
+        $errors     = [];
+        $old        = [
+            'title'          => $article->getTitle(),
+            'content'        => $article->getContent(),
+            'content_format' => $article->getContentFormat(),
+            'category_id'    => $article->getCategoryId() !== null ? (string)$article->getCategoryId() : '',
+            'tag_ids'        => array_map(static fn(array $t): int => $t['id'], $article->getTags()),
+            'cover_alt'      => $article->getCoverAlt(),
+            'status'         => $article->getStatus(),
+            'scheduled_at'   => $article->getScheduledAt() ? date('Y-m-d\TH:i', strtotime($article->getScheduledAt())) : '',
+            'is_featured'    => $article->isFeatured() ? 1 : 0,
+            'recipe_id'      => $article->getRecipeId() !== null ? (string)$article->getRecipeId() : '',
+        ];
+        $returnTo = (string)($_GET['return_to'] ?? $_POST['return_to'] ?? '');
+        if (!in_array($returnTo, ['profile_articles', 'admin_profile_articles', 'admin_article_details', 'admin_articles', 'admin_blog_dashboard'], true)) {
+            $returnTo = '';
+        }
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = array_merge($old, [
+                'title'          => trim((string)($_POST['title'] ?? '')),
+                'content'        => trim((string)($_POST['content'] ?? '')),
+                'content_format' => (string)($_POST['content_format'] ?? $article->getContentFormat()),
+                'category_id'    => trim((string)($_POST['category_id'] ?? '')),
+                'tag_ids'        => array_map('intval', is_array($_POST['tag_ids'] ?? null) ? $_POST['tag_ids'] : []),
+                'cover_alt'      => trim((string)($_POST['cover_alt'] ?? '')),
+                'status'         => (string)($_POST['publish_action'] ?? $_POST['status'] ?? $article->getStatus()),
+                'scheduled_at'   => trim((string)($_POST['scheduled_at'] ?? '')),
+                'is_featured'    => !empty($_POST['is_featured']) ? 1 : 0,
+                'recipe_id'      => trim((string)($_POST['recipe_id'] ?? '')),
+            ]);
+            $errors = $this->updateArticle($articleId, $_POST, $currentUser, $_FILES);
+            if (empty($errors)) {
+                BlogAuthAdapter::flash("Article #{$articleId} updated successfully.");
+                if (!empty($_POST['redirect_preview'])) {
+                    $previewAction = $currentUser['role'] === 'admin' ? 'admin_article_preview' : 'article_preview';
+                    header('Location: index.php?action=' . $previewAction . '&id=' . $articleId . ($currentUser['role'] === 'admin' ? '&return_to=update_article' : ''));
+                    exit;
+                }
+                if ($returnTo === 'profile_articles') {
+                    header('Location: index.php?action=profile&tab=articles#hbProfileBlogActivity');
+                    exit;
+                }
+                if ($returnTo === 'admin_profile_articles') {
+                    header('Location: index.php?action=admin_profile&tab=articles#hbProfileBlogActivity');
+                    exit;
+                }
+                if ($returnTo === 'admin_article_details' && $currentUser['role'] === 'admin') {
+                    header('Location: index.php?action=admin_article_details&id=' . $articleId);
+                    exit;
+                }
+                if ($returnTo === 'admin_blog_dashboard' && $currentUser['role'] === 'admin') {
+                    header('Location: index.php?action=admin_blog_dashboard');
+                    exit;
+                }
+                $target = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles&mine=1';
+                header('Location: index.php?action=' . $target);
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/updateArticle.php';
+        break;
+
+    case 'delete_article':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        $articleId   = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $article     = $this->getArticleById($articleId);
+        if (!$article) {
+            BlogAuthAdapter::flash('Article not found.', 'error');
+            header('Location: index.php?action=' . ($currentUser['role'] === 'admin' ? 'admin_articles' : 'articles'));
+            exit;
+        }
+        if (!ArticleController::canManageArticle($article, $currentUser)) {
+            $blogAuth->renderForbidden('Coaches can only delete their own articles.', $currentUser);
+        }
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $this->deleteArticle($articleId, $currentUser, $_POST['csrf_token'] ?? null);
+            if (empty($errors)) {
+                BlogAuthAdapter::flash("Article #{$articleId} moved to Trash. It can be restored from the Trash bin.");
+                $target = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles&mine=1';
+                header('Location: index.php?action=' . $target);
+                exit;
+            }
+        }
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/deleteArticle.php';
+        break;
+
+    case 'restore_article':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        $aid = (int)($_POST['id'] ?? 0);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errs = $this->restoreArticle($aid, $currentUser, $_POST['csrf_token'] ?? null);
+            BlogAuthAdapter::flash(empty($errs) ? "Article #{$aid} restored as Draft." : $errs[0], empty($errs) ? 'success' : 'error');
+        }
+        $returnTo = (string)($_POST['return_to'] ?? '');
+        if ($currentUser['role'] === 'admin' && $returnTo === 'admin_article_details' && $aid > 0) {
+            header('Location: index.php?action=admin_article_details&id=' . $aid);
+            exit;
+        }
+        header('Location: index.php?action=' . ($currentUser['role'] === 'admin' ? 'admin_blog_trash' : 'articles&mine=1'));
+        exit;
+
+    case 'permanent_delete_article':
+        $currentUser = $blogAuth->requireAdmin();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $aid  = (int)($_POST['id'] ?? 0);
+            $errs = $this->permanentlyDeleteArticle($aid, $currentUser, $_POST['csrf_token'] ?? null);
+            BlogAuthAdapter::flash(empty($errs) ? "Article #{$aid} permanently deleted." : $errs[0], empty($errs) ? 'success' : 'error');
+        }
+        header('Location: index.php?action=admin_blog_trash');
+        exit;
+
+    // =========================================================================
+    // BLOG BACKOFFICE ROUTES (ADMIN ONLY) & AUTHORIZED REPORT EXPORTS
+    // =========================================================================
+    case 'admin_blog_dashboard':
+        $currentUser    = $blogAuth->requireAdmin();
+        $stats          = $this->getStats();
+        $analytics      = $this->getAdvancedAnalytics();
+        $recentArticles = $this->queryArticles(['include_non_public' => true, 'per_page' => 5])['items'];
+        $recentComments = array_slice($commentController->getAllComments(), 0, 5);
+        $csrfToken      = $blogAuth->getCsrfToken();
+        $currentPage    = 'admin_blog_dashboard';
+        $pageHeading    = 'Blog Overview & Analytics';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/dashboard.php';
+        break;
+
+    case 'admin_articles':
+        $currentUser  = $blogAuth->requireAdmin();
+        $search       = trim((string)($_GET['search'] ?? ''));
+        $statusFilter = trim((string)($_GET['status'] ?? ''));
+        $catFilter    = isset($_GET['category_id']) && $_GET['category_id'] !== '' ? (int)$_GET['category_id'] : null;
+        $authorFilter = isset($_GET['author_id']) && $_GET['author_id'] !== '' ? (int)$_GET['author_id'] : null;
+        $featuredOnly = !empty($_GET['featured']);
+        $pageNum      = max(1, (int)($_GET['p'] ?? 1));
+        $queryResult  = $this->queryArticles([
+            'search'             => $search,
+            'status'             => $statusFilter,
+            'category_id'        => $catFilter,
+            'author_id'          => $authorFilter,
+            'featured_only'      => $featuredOnly,
+            'include_non_public' => true,
+            'page'               => $pageNum,
+            'per_page'           => 12,
+        ]);
+        $articles    = $queryResult['items'];
+        $pagination  = $queryResult;
+        $categories  = $categoryTagController->getAllCategories(false);
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = 'admin_articles';
+        $pageHeading = 'Manage Blog Articles';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/listArticles.php';
+        break;
+
+    case 'admin_article_details':
+    case 'admin_article_preview':
+        $currentUser   = $blogAuth->requireAdmin();
+        $articleId     = (int)($_GET['id'] ?? 0);
+        $isPreviewMode = ($action === 'admin_article_preview');
+        $article       = $this->getArticleById($articleId, 0);
+
+        if (!$article) {
+            BlogAuthAdapter::flash('Article not found.', 'error');
+            header('Location: index.php?action=admin_articles');
+            exit;
+        }
+
+        $returnTo = (string)($_GET['return_to'] ?? '');
+        $allowedReturnMap = [
+            'admin_articles'         => ['url' => 'index.php?action=admin_articles', 'label' => 'Back to Manage Articles'],
+            'admin_blog_dashboard'   => ['url' => 'index.php?action=admin_blog_dashboard', 'label' => 'Back to Blog Dashboard'],
+            'admin_comments'         => ['url' => 'index.php?action=admin_comments', 'label' => 'Back to Moderate Comments'],
+            'admin_blog_analytics'   => ['url' => 'index.php?action=admin_blog_analytics', 'label' => 'Back to Blog Analytics'],
+            'admin_blog_trash'       => ['url' => 'index.php?action=admin_blog_trash', 'label' => 'Back to Recycle Bin'],
+            'admin_profile_articles' => ['url' => 'index.php?action=admin_profile&tab=articles#hbProfileBlogActivity', 'label' => 'Back to Admin Profile'],
+            'update_article'         => ['url' => 'index.php?action=update_article&id=' . $article->getId(), 'label' => 'Back to Edit Article'],
+        ];
+        if (!isset($allowedReturnMap[$returnTo])) {
+            $returnTo = $article->isDeleted() ? 'admin_blog_trash' : ($isPreviewMode ? 'update_article' : 'admin_articles');
+        }
+        $backUrl         = $allowedReturnMap[$returnTo]['url'];
+        $backLabel       = $allowedReturnMap[$returnTo]['label'];
+        $articleComments = $isPreviewMode ? [] : $commentController->getAllComments('', $articleId, '');
+        $authorSummary   = $this->getAuthorSummary($article->getAuthorId());
+        $crossModuleInfo = BlogContentService::getCrossModuleIntegrationStatus($article->getRecipeId());
+        $linkedRecipe    = $article->getRecipeId() !== null
+            ? (new RecipeRepository($pdo))->find($article->getRecipeId())
+            : null;
+        require_once dirname(__DIR__, 2) . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        $csrfToken       = $blogAuth->getCsrfToken();
+        $currentPage     = $isPreviewMode ? 'admin_article_preview' : 'admin_article_details';
+        $pageHeading     = $isPreviewMode ? 'Article Preview (Backoffice)' : 'Article Details (Backoffice)';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/articleDetails.php';
+        break;
+
+    case 'admin_comment_details':
+        $currentUser = $blogAuth->requireAdmin();
+        $commentId   = (int)($_GET['id'] ?? 0);
+        $comment     = $commentController->getCommentById($commentId);
+        if (!$comment) {
+            BlogAuthAdapter::flash('Comment not found.', 'error');
+            header('Location: index.php?action=admin_comments');
+            exit;
+        }
+        $parentComment  = $comment->getParentId() ? $commentController->getCommentById($comment->getParentId()) : null;
+        $reports        = $commentController->getReportsForComment($commentId);
+        $moderationLogs = $commentController->getModerationHistoryForComment($commentId);
+        $returnTo       = (string)($_GET['return_to'] ?? 'admin_comments');
+        $backUrl        = $returnTo === 'admin_article_details'
+            ? 'index.php?action=admin_article_details&id=' . $comment->getArticleId() . '#admin-comments-section'
+            : 'index.php?action=admin_comments';
+        $backLabel      = $returnTo === 'admin_article_details'
+            ? 'Back to Article Details'
+            : 'Back to Moderate Comments';
+        $csrfToken      = $blogAuth->getCsrfToken();
+        $currentPage    = 'admin_comment_details';
+        $pageHeading    = 'Comment Moderation Details';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/commentDetails.php';
+        break;
+
+    case 'admin_toggle_featured':
+        $currentUser = $blogAuth->requireAdmin();
+        $aid         = (int)($_POST['id'] ?? 0);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errs = $this->toggleFeatured($aid, $currentUser, $_POST['csrf_token'] ?? null);
+            BlogAuthAdapter::flash(empty($errs) ? "Updated Featured status for article #{$aid}." : $errs[0], empty($errs) ? 'success' : 'error');
+        }
+        $returnTo = (string)($_POST['return_to'] ?? '');
+        if ($returnTo === 'admin_article_details' && $aid > 0) {
+            header('Location: index.php?action=admin_article_details&id=' . $aid);
+            exit;
+        }
+        header('Location: index.php?action=admin_articles');
+        exit;
+
+    case 'admin_blog_taxonomy':
+        $currentUser = $blogAuth->requireAdmin();
+        $errors      = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $op     = (string)($_POST['op'] ?? '');
+            $errors = match ($op) {
+                'create_category' => $categoryTagController->createCategory($_POST, $currentUser),
+                'update_category' => $categoryTagController->updateCategory((int)($_POST['id'] ?? 0), $_POST, $currentUser),
+                'delete_category' => $categoryTagController->deleteCategory((int)($_POST['id'] ?? 0), $currentUser, $_POST['csrf_token'] ?? null),
+                'create_tag'      => $categoryTagController->createTag($_POST, $currentUser),
+                'update_tag'      => $categoryTagController->updateTag((int)($_POST['id'] ?? 0), $_POST, $currentUser),
+                'delete_tag'      => $categoryTagController->deleteTag((int)($_POST['id'] ?? 0), $currentUser, $_POST['csrf_token'] ?? null),
+                default           => ['Unknown taxonomy operation.'],
+            };
+            if (empty($errors)) {
+                BlogAuthAdapter::flash('Taxonomy updated successfully.');
+                header('Location: index.php?action=admin_blog_taxonomy');
+                exit;
+            }
+        }
+        $categories  = $categoryTagController->getAllCategories(false);
+        $tags        = $categoryTagController->getAllTags(false);
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = 'admin_blog_taxonomy';
+        $pageHeading = 'Categories & Tags';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/taxonomy.php';
+        break;
+
+    case 'admin_blog_trash':
+        $currentUser = $blogAuth->requireAdmin();
+        $trashed     = $this->queryArticles(['only_trashed' => true, 'sort' => 'deleted_recent', 'per_page' => 50])['items'];
+        $csrfToken   = $blogAuth->getCsrfToken();
+        $currentPage = 'admin_blog_trash';
+        $pageHeading = 'Blog Recycle Bin (Trash)';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/trash.php';
+        break;
+
+    case 'admin_comments':
+        $currentUser = $blogAuth->requireAdmin();
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $op   = (string)($_POST['mod_op'] ?? '');
+            $errs = match ($op) {
+                'approve', 'hide', 'restore', 'pending' => $commentController->moderateComment((int)($_POST['comment_id'] ?? 0), $op, $currentUser, $_POST['csrf_token'] ?? null),
+                'toggle_pin'                            => $commentController->togglePin((int)($_POST['comment_id'] ?? 0), $currentUser, $_POST['csrf_token'] ?? null),
+                'resolve_report'                        => $commentController->resolveReport((int)($_POST['report_id'] ?? 0), 'resolved', $currentUser, $_POST['csrf_token'] ?? null),
+                'dismiss_report'                        => $commentController->resolveReport((int)($_POST['report_id'] ?? 0), 'dismissed', $currentUser, $_POST['csrf_token'] ?? null),
+                'bulk'                                  => $commentController->bulkModerate((array)($_POST['comment_ids'] ?? []), (string)($_POST['bulk_action'] ?? ''), $currentUser, $_POST['csrf_token'] ?? null),
+                default                                 => ['Invalid moderation operation.'],
+            };
+            BlogAuthAdapter::flash(empty($errs) ? 'Moderation action applied.' : $errs[0], empty($errs) ? 'success' : 'error');
+            $returnTo  = (string)($_POST['return_to'] ?? '');
+            $returnId  = (int)($_POST['return_id'] ?? 0);
+            if ($returnTo === 'admin_comment_details' && $returnId > 0) {
+                header('Location: index.php?action=admin_comment_details&id=' . $returnId);
+                exit;
+            }
+            if ($returnTo === 'admin_article_details' && $returnId > 0) {
+                header('Location: index.php?action=admin_article_details&id=' . $returnId . '#admin-comments-section');
+                exit;
+            }
+            header('Location: index.php?action=admin_comments');
+            exit;
+        }
+        $search        = trim((string)($_GET['search'] ?? ''));
+        $filterArticle = isset($_GET['article_id']) && $_GET['article_id'] !== '' ? (int)$_GET['article_id'] : null;
+        $modFilter     = trim((string)($_GET['mod_status'] ?? ''));
+        $comments      = $commentController->getAllComments($search, $filterArticle, $modFilter);
+        $reportsQueue  = $commentController->getReportsQueue('open');
+        $modStats      = $commentController->getModerationStats();
+        $allArticles   = $this->getAllArticles('', null, true);
+        $csrfToken     = $blogAuth->getCsrfToken();
+        $currentPage   = 'admin_comments';
+        $pageHeading   = 'Comments Moderation';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/manageComments.php';
+        break;
+
+    case 'admin_blog_analytics':
+        $currentUser = $blogAuth->requireAdmin();
+        $dateFrom    = trim((string)($_GET['from'] ?? ''));
+        $dateTo      = trim((string)($_GET['to'] ?? ''));
+        $analytics   = $this->getAdvancedAnalytics($dateFrom ?: null, $dateTo ?: null);
+        $currentPage = 'admin_blog_analytics';
+        $pageHeading = 'Blog Analytics & Reports';
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/analytics.php';
+        break;
+
+    case 'export_blog_csv':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        $dateFrom    = trim((string)($_GET['from'] ?? ''));
+        $dateTo      = trim((string)($_GET['to'] ?? ''));
+        $authorScope = $currentUser['role'] === 'coach' ? (int)$currentUser['id'] : null;
+        $rows        = $this->getExportRows($dateFrom ?: null, $dateTo ?: null, $authorScope);
+
+        $fname = 'hb-fitness-blog-report-' . date('Ymd-His') . '.csv';
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $fname . '"');
+        header('X-Content-Type-Options: nosniff');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['ID', 'Title', 'Category', 'Author', 'Role', 'Status', 'Featured', 'Published At', 'Read Time (min)', 'Views', 'Likes', 'Bookmarks', 'Comments']);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['id'],
+                BlogContentService::csvSafeCell($r['title']),
+                BlogContentService::csvSafeCell($r['category_name']),
+                BlogContentService::csvSafeCell($r['author_name']),
+                BlogContentService::csvSafeCell($r['author_role']),
+                BlogContentService::csvSafeCell($r['status']),
+                !empty($r['is_featured']) ? 'Yes' : 'No',
+                $r['published_at'],
+                $r['reading_time_min'],
+                $r['views_count'],
+                $r['likes_count'],
+                $r['bookmarks_count'],
+                $r['comments_count'],
+            ]);
+        }
+        fclose($out);
+        exit;
+
+    case 'print_blog_report':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        $dateFrom    = trim((string)($_GET['from'] ?? ''));
+        $dateTo      = trim((string)($_GET['to'] ?? ''));
+        $authorScope = $currentUser['role'] === 'coach' ? (int)$currentUser['id'] : null;
+        $rows        = $this->getExportRows($dateFrom ?: null, $dateTo ?: null, $authorScope);
+        $analytics   = $currentUser['role'] === 'admin' ? $this->getAdvancedAnalytics($dateFrom ?: null, $dateTo ?: null) : null;
+        $coachStats  = $currentUser['role'] === 'coach' ? $this->getCoachOwnStats((int)$currentUser['id']) : null;
+        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/printReport.php';
+        exit;
+
         }
     }
 }

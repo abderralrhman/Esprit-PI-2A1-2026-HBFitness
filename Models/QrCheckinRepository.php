@@ -213,6 +213,28 @@ final class QrCheckinRepository
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function listCheckinEvents(int $limit = 30): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, title, event_date FROM events ORDER BY event_date DESC LIMIT :lim');
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function listCheckinSessions(?int $coachId = null, int $limit = 30): array
+    {
+        $sql = $coachId === null
+            ? 'SELECT id, title, start_at FROM training_session ORDER BY start_at DESC LIMIT :lim'
+            : 'SELECT id, title, start_at FROM training_session WHERE coach_id = :cid ORDER BY start_at DESC LIMIT :lim';
+        $stmt = $this->pdo->prepare($sql);
+        if ($coachId !== null) {
+            $stmt->bindValue(':cid', $coachId, PDO::PARAM_INT);
+        }
+        $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /**
      * Generates a standards-compliant ISO/IEC 18004 QR Code SVG for the opaque check-in token (zero external APIs).
      */

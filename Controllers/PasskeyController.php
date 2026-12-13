@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Models/PasskeyRepository.php';
 
 use lbuchs\WebAuthn\WebAuthn;
 use lbuchs\WebAuthn\WebAuthnException;
@@ -17,13 +17,13 @@ final class PasskeyRequestException extends RuntimeException
 
 final class PasskeyController
 {
-    private PDO $db;
+    private PasskeyRepository $repo;
     private string $rpId;
     private string $origin;
 
-    public function __construct(private AuthController $auth)
+    public function __construct(private AuthController $auth, ?PasskeyRepository $repo = null)
     {
-        $this->db = Database::getConnexion();
+        $this->repo = $repo ?? new PasskeyRepository();
     }
 
     public function handle(string $action): void
@@ -82,22 +82,13 @@ final class PasskeyController
     public function listForUser(int $userId): array
     {
         $this->ensureCredentialTable();
-        $statement = $this->db->prepare(
-            'SELECT id, device_name, created_at, last_used_at
-             FROM passkey_credentials WHERE user_id = :user_id ORDER BY created_at DESC'
-        );
-        $statement->execute(['user_id' => $userId]);
-        return $statement->fetchAll();
+        return $this->repo->listForUser($userId);
     }
 
     public function hasPasskeys(int $userId): bool
     {
         $this->ensureCredentialTable();
-        $statement = $this->db->prepare(
-            'SELECT 1 FROM passkey_credentials WHERE user_id = :user_id LIMIT 1'
-        );
-        $statement->execute(['user_id' => $userId]);
-        return (bool)$statement->fetchColumn();
+        return $this->repo->hasPasskeys($userId);
     }
 
     private function registrationOptions(array $request): void
@@ -117,11 +108,7 @@ final class PasskeyController
             }
         }
 
-        $statement = $this->db->prepare(
-            'SELECT credential_id, user_handle FROM passkey_credentials WHERE user_id = :user_id'
-        );
-        $statement->execute(['user_id' => $user->getId()]);
-        $credentials = $statement->fetchAll();
+        $credentials = $this->repo->listCredentialsForUser($user->getId());
         $deviceName = $onboarding
             ? 'Passkey ' . (count($credentials) + 1)
             : trim((string)($request['device_name'] ?? ''));
@@ -189,19 +176,14 @@ final class PasskeyController
             throw new PasskeyRequestException('The authenticator returned an invalid response.');
         }
 
-        $statement = $this->db->prepare(
-            'INSERT INTO passkey_credentials
-                (user_id, credential_id, public_key, signature_counter, user_handle, device_name)
-             VALUES (:user_id, :credential_id, :public_key, :signature_counter, :user_handle, :device_name)'
+        $this->repo->create(
+            $user->getId(),
+            $this->base64UrlEncode($credential->credentialId),
+            $credential->credentialPublicKey,
+            $credential->signatureCounter ?? 0,
+            $challenge['user_handle'],
+            $challenge['device_name']
         );
-        $statement->execute([
-            'user_id' => $user->getId(),
-            'credential_id' => $this->base64UrlEncode($credential->credentialId),
-            'public_key' => $credential->credentialPublicKey,
-            'signature_counter' => $credential->signatureCounter ?? 0,
-            'user_handle' => $challenge['user_handle'],
-            'device_name' => $challenge['device_name'],
-        ]);
         $this->clearOnboardingAuthorization();
         $this->respond(['success' => true]);
     }
@@ -215,7 +197,7 @@ final class PasskeyController
         if ($remaining > 0) {
             throw new PasskeyRequestException('Too many failed login attempts.', 429);
         }
-        if ((int)$this->db->query('SELECT COUNT(*) FROM passkey_credentials')->fetchColumn() === 0) {
+        if ($this->repo->countAll() === 0) {
             throw new PasskeyRequestException('No passkeys are registered yet. Sign in with your password first.');
         }
 
@@ -239,18 +221,7 @@ final class PasskeyController
             $challenge = $this->consumeChallenge('login');
             $clientData = $this->decodeClientData($request, 'webauthn.get');
             $credentialId = $this->base64UrlEncode($this->base64UrlDecode((string)($request['id'] ?? '')));
-            $statement = $this->db->prepare(
-                'SELECT c.*, u.id AS account_id
-                 FROM passkey_credentials c
-                 INNER JOIN users u ON u.id = c.user_id
-                 INNER JOIN user_statuses s ON s.id = u.status_id AND s.name = :active_status
-                 WHERE c.credential_id = :credential_id LIMIT 1'
-            );
-            $statement->execute([
-                'active_status' => 'active',
-                'credential_id' => $credentialId,
-            ]);
-            $credential = $statement->fetch();
+            $credential = $this->repo->findActiveByCredentialId($credentialId);
             if (!$credential) {
                 throw new PasskeyRequestException('Passkey sign-in failed. Try again or use your password.', 401);
             }
@@ -284,14 +255,10 @@ final class PasskeyController
             }
 
             $newCounter = $webauthn->getSignatureCounter();
-            $update = $this->db->prepare(
-                'UPDATE passkey_credentials SET signature_counter = :counter, last_used_at = CURRENT_TIMESTAMP
-                 WHERE id = :id'
+            $this->repo->updateUsageCounter(
+                (int)$credential['id'],
+                max((int)$credential['signature_counter'], $newCounter ?? 0)
             );
-            $update->execute([
-                'counter' => max((int)$credential['signature_counter'], $newCounter ?? 0),
-                'id' => (int)$credential['id'],
-            ]);
             $this->auth->establishUserSession($user);
             $this->respond([
                 'success' => true,
@@ -333,11 +300,7 @@ final class PasskeyController
             throw new PasskeyRequestException('Select a valid passkey.');
         }
 
-        $statement = $this->db->prepare(
-            'DELETE FROM passkey_credentials WHERE id = :id AND user_id = :user_id'
-        );
-        $statement->execute(['id' => $credentialId, 'user_id' => $user->getId()]);
-        if ($statement->rowCount() !== 1) {
+        if (!$this->repo->deleteForUser((int)$credentialId, $user->getId())) {
             throw new PasskeyRequestException('That passkey could not be found.', 404);
         }
         $this->respond(['success' => true]);

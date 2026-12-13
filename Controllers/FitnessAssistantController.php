@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../Models/AdvancedFeaturesRepository.php';
+
 final class FitnessAssistantController
 {
     private const MAX_MESSAGE_LENGTH = 2000;
@@ -184,32 +186,13 @@ final class FitnessAssistantController
 
     private function findVerifiedCatalogLinks(string $message): array
     {
-        $suggestions = [];
         try {
-            $pdo = Database::getConnexion();
-            $lower = mb_strtolower($message);
-            if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين/', $lower)) {
-                $rows = $pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
-                foreach ($rows as $r) {
-                    $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts'];
-                }
-            }
-            if (preg_match('/recipe|meal|protein|eat|nutrition|diet|وصفة|تغذية/', $lower)) {
-                $rows = $pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
-                foreach ($rows as $r) {
-                    $suggestions[] = ['type' => 'recipe', 'title' => (string)$r['title'], 'url' => 'index.php?action=recipe_details&id=' . (int)$r['id']];
-                }
-            }
-            if (count($suggestions) < 3) {
-                $rows = $pdo->query("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
-                foreach ($rows as $r) {
-                    $suggestions[] = ['type' => 'article', 'title' => (string)$r['title'], 'url' => 'index.php?action=article_details&id=' . (int)$r['id']];
-                }
-            }
+            $repo = new AdvancedFeaturesRepository(Database::getConnexion());
+            return $repo->findVerifiedCatalogSuggestions($message);
         } catch (Throwable $e) {
             error_log('[FitnessAssistant suggestions] ' . $e->getMessage());
+            return [];
         }
-        return array_slice($suggestions, 0, 3);
     }
 
     private function respond(array $body, int $status = 200): never

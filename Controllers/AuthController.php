@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Models/UserRepository.php';
+require_once __DIR__ . '/../Models/RoleRepository.php';
 
 /**
  * Controllers/AuthController.php
@@ -10,14 +11,16 @@ require_once __DIR__ . '/../Models/User.php';
  */
 class AuthController
 {
-    private PDO $db;
+    private UserRepository $userRepo;
+    private RoleRepository $roleRepo;
     private const MAX_LOGIN_ATTEMPTS = 5;
     private const LOCKOUT_SECONDS    = 60;
     private bool $passwordResetTableReady = false;
 
-    public function __construct()
+    public function __construct(?UserRepository $userRepo = null, ?RoleRepository $roleRepo = null)
     {
-        $this->db = Database::getConnexion();
+        $this->userRepo = $userRepo ?? new UserRepository();
+        $this->roleRepo = $roleRepo ?? new RoleRepository();
     }
 
     // =========================================================================
@@ -156,57 +159,27 @@ class AuthController
     // =========================================================================
     public function findById(int $id): ?User
     {
-        $sql = '
-            SELECT u.*, r.name AS role_name, s.name AS status_name
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            INNER JOIN user_statuses s ON u.status_id = s.id
-            WHERE u.id = :id
-            LIMIT 1
-        ';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
-        return $row ? User::fromArray($row) : null;
+        return $this->userRepo->findById($id);
     }
 
     private function findByEmail(string $email): ?User
     {
-        $sql = '
-            SELECT u.*, r.name AS role_name, s.name AS status_name
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            INNER JOIN user_statuses s ON u.status_id = s.id
-            WHERE u.email = :email
-            LIMIT 1
-        ';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['email' => $email]);
-        $row = $stmt->fetch();
-        return $row ? User::fromArray($row) : null;
+        return $this->userRepo->findByEmail($email);
     }
 
     private function emailExists(string $email): bool
     {
-        $stmt = $this->db->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
-        $stmt->execute(['email' => $email]);
-        return (bool)$stmt->fetch();
+        return $this->userRepo->emailExists($email);
     }
 
     private function getRoleIdByName(string $name): int
     {
-        $stmt = $this->db->prepare('SELECT id FROM roles WHERE name = :name LIMIT 1');
-        $stmt->execute(['name' => $name]);
-        $id = $stmt->fetchColumn();
-        return $id ? (int)$id : 2;
+        return $this->roleRepo->getRoleIdByName($name, 2);
     }
 
     private function getStatusIdByName(string $name): int
     {
-        $stmt = $this->db->prepare('SELECT id FROM user_statuses WHERE name = :name LIMIT 1');
-        $stmt->execute(['name' => $name]);
-        $id = $stmt->fetchColumn();
-        return $id ? (int)$id : 1;
+        return $this->roleRepo->getStatusIdByName($name, 1);
     }
 
     // =========================================================================
@@ -254,18 +227,14 @@ class AuthController
         $userRoleId     = $this->getRoleIdByName('user');
         $activeStatusId = $this->getStatusIdByName('active');
 
-        $stmt = $this->db->prepare('
-            INSERT INTO users (full_name, email, password_hash, phone, role_id, status_id)
-            VALUES (:full_name, :email, :password_hash, :phone, :role_id, :status_id)
-        ');
-        $ok = $stmt->execute([
-            'full_name'     => $fullName,
-            'email'         => $email,
-            'password_hash' => $hashedPassword,
-            'phone'         => $phone !== '' ? $phone : null,
-            'role_id'       => $userRoleId,
-            'status_id'     => $activeStatusId,
-        ]);
+        $ok = $this->userRepo->create(
+            $fullName,
+            $email,
+            $hashedPassword,
+            $phone !== '' ? $phone : null,
+            $userRoleId,
+            $activeStatusId
+        );
 
         if (!$ok) {
             return ['An error occurred while creating your account. Please try again.'];
@@ -446,7 +415,7 @@ class AuthController
             return;
         }
         // Canonical schema installed via hbfitess.sql; only prune expired tokens (zero DDL).
-        $this->db->exec('DELETE FROM password_reset_tokens WHERE expires_at <= CURRENT_TIMESTAMP');
+        $this->userRepo->pruneExpiredPasswordResetTokens();
         $this->passwordResetTableReady = true;
     }
 
@@ -527,23 +496,15 @@ class AuthController
         }
 
         $this->ensurePasswordResetTable();
-        $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id')
-            ->execute(['user_id' => $user->getId()]);
-
         $token = bin2hex(random_bytes(32));
-        $stmt = $this->db->prepare('
-            INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-            VALUES (:user_id, :token_hash, :expires_at)
-        ');
-        $stmt->execute([
-            'user_id'    => $user->getId(),
-            'token_hash' => hash('sha256', $token),
-            'expires_at' => date('Y-m-d H:i:s', $now + 1800),
-        ]);
+        $this->userRepo->replacePasswordResetToken(
+            $user->getId(),
+            hash('sha256', $token),
+            date('Y-m-d H:i:s', $now + 1800)
+        );
 
         if (!$this->sendLocalPasswordResetEmail($user, $token)) {
-            $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id')
-                ->execute(['user_id' => $user->getId()]);
+            $this->userRepo->deletePasswordResetTokensForUser($user->getId());
             return ['The reset email could not be delivered to the local test inbox. Please try again.'];
         }
 
@@ -557,14 +518,7 @@ class AuthController
         }
 
         $this->ensurePasswordResetTable();
-        $stmt = $this->db->prepare('
-            SELECT id
-            FROM password_reset_tokens
-            WHERE token_hash = :token_hash AND expires_at > CURRENT_TIMESTAMP
-            LIMIT 1
-        ');
-        $stmt->execute(['token_hash' => hash('sha256', $token)]);
-        return (bool)$stmt->fetchColumn();
+        return $this->userRepo->isPasswordResetTokenValid(hash('sha256', $token));
     }
 
     /**
@@ -596,39 +550,15 @@ class AuthController
             return ['This password reset link is invalid or has expired. Request a new link.'];
         }
 
-        $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare('
-                SELECT user_id
-                FROM password_reset_tokens
-                WHERE token_hash = :token_hash AND expires_at > CURRENT_TIMESTAMP
-                LIMIT 1
-                FOR UPDATE
-            ');
-            $stmt->execute(['token_hash' => hash('sha256', $token)]);
-            $userId = $stmt->fetchColumn();
-            if (!$userId) {
-                $this->db->rollBack();
+            $updated = $this->userRepo->consumePasswordResetTokenAndUpdatePassword(
+                hash('sha256', $token),
+                password_hash($password, PASSWORD_DEFAULT)
+            );
+            if (!$updated) {
                 return ['This password reset link is invalid or has expired. Request a new link.'];
             }
-
-            $stmt = $this->db->prepare('
-                UPDATE users
-                SET password_hash = :password_hash, auth_version = auth_version + 1
-                WHERE id = :id
-            ');
-            $stmt->execute([
-                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-                'id'            => (int)$userId,
-            ]);
-
-            $stmt = $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id');
-            $stmt->execute(['user_id' => (int)$userId]);
-            $this->db->commit();
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
             error_log('[AuthController::resetPassword] Transaction failed: ' . $e->getMessage());
             return ['Unable to reset your password right now. Please try again.'];
         }
@@ -662,13 +592,7 @@ class AuthController
     // =========================================================================
     public function hasAnyAdmin(): bool
     {
-        $stmt = $this->db->query("
-            SELECT COUNT(*)
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            WHERE r.name = 'admin'
-        ");
-        return (int)$stmt->fetchColumn() > 0;
+        return $this->userRepo->hasAnyAdmin();
     }
 
     public static function isLocalhost(): bool
@@ -730,21 +654,9 @@ class AuthController
             $accounts[] = ['Karim Trabelsi', 'user@hbfitess.local', '+216 98 765 432', $userRole];
         }
 
-        $stmt = $this->db->prepare('
-            INSERT INTO users (full_name, email, password_hash, phone, role_id, status_id)
-            VALUES (:full_name, :email, :password_hash, :phone, :role_id, :status_id)
-        ');
-
         foreach ($accounts as [$name, $email, $phone, $roleId]) {
             if (!$this->emailExists($email)) {
-                $stmt->execute([
-                    'full_name'     => $name,
-                    'email'         => $email,
-                    'password_hash' => $hash,
-                    'phone'         => $phone,
-                    'role_id'       => $roleId,
-                    'status_id'     => $activeId,
-                ]);
+                $this->userRepo->create($name, $email, $hash, $phone, $roleId, $activeId);
             }
         }
 

@@ -55,4 +55,244 @@ final class SessionController
         // Admins may manage any session; coaches may manage only sessions assigned to themselves.
         return $user->getRoleName() === 'admin' || $session->getCoachId() === $user->getId();
     }
+
+    public function handleRoute(string $action, AuthController $authController, PDO $pdo, ?string $flashMessage = null, string $flashType = 'success'): void
+    {
+        switch ($action) {
+    case 'sessions':
+        $currentUser = $authController->getCurrentUser();
+        $sessionRepository = new SessionRepository($pdo);
+        $upcoming = $sessionRepository->upcoming();
+        require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        $csrfToken = $authController->getCsrfToken();
+        $currentPage = 'sessions';
+        require dirname(__DIR__) . '/Views/Frontoffice/sessions.php';
+        break;
+
+    case 'my_bookings':
+        $currentUser = $authController->requireAuth();
+        $sessionRepository = new SessionRepository($pdo);
+        $bookings = $sessionRepository->bookingsForUser($currentUser->getId());
+        $csrfToken = $authController->getCsrfToken();
+        $currentPage = 'sessions';
+        require dirname(__DIR__) . '/Views/Frontoffice/bookings.php';
+        break;
+
+    case 'book_session':
+        $currentUser = $authController->requireAuth();
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            try {
+                $bookedSessionId = (int)($_POST['session_id'] ?? 0);
+                $sessionRepository = new SessionRepository($pdo);
+                $sessionRepository->book($bookedSessionId, $currentUser->getId());
+                require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+                $advRepo = new AdvancedFeaturesRepository($pdo);
+                $advRepo->awardPoints($currentUser->getId(), 'session_booking', 'training_session', $bookedSessionId, $currentUser->getId());
+                $advRepo->notify($currentUser->getId(), 'booking', 'Booking Confirmed', 'Your coaching session booking is confirmed.', 'index.php?action=my_bookings', 'bk_' . $currentUser->getId() . '_' . $bookedSessionId);
+                AuthController::flash('Your place has been booked successfully.');
+            } catch (DomainException $error) {
+                AuthController::flash($error->getMessage(), 'error');
+            } catch (Throwable $error) {
+                error_log('[Session booking] ' . $error->getMessage());
+                AuthController::flash('The booking could not be completed. Please try again.', 'error');
+            }
+        }
+        header('Location: index.php?action=sessions');
+        exit;
+
+    case 'cancel_booking':
+        $currentUser = $authController->requireAuth();
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            $cancelledSessionId = (int)($_POST['session_id'] ?? 0);
+            $sessionRepository = new SessionRepository($pdo);
+            $cancelled = $sessionRepository->cancel($cancelledSessionId, $currentUser->getId());
+            if ($cancelled) {
+                require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+                $advRepo = new AdvancedFeaturesRepository($pdo);
+                $advRepo->reversePoints($currentUser->getId(), 'session_booking', 'training_session', $cancelledSessionId, $currentUser->getId());
+                $advRepo->notify($currentUser->getId(), 'booking', 'Booking Cancelled', 'Your coaching session booking has been cancelled.', 'index.php?action=my_bookings', 'bk_can_' . $currentUser->getId() . '_' . $cancelledSessionId);
+                require_once dirname(__DIR__) . '/Models/QrCheckinRepository.php';
+                (new QrCheckinRepository($pdo))->revokeToken('session', $cancelledSessionId, $currentUser->getId());
+            }
+            AuthController::flash($cancelled ? 'Your booking has been cancelled.' : 'No cancellable upcoming booking was found.', $cancelled ? 'success' : 'error');
+        }
+        header('Location: index.php?action=my_bookings');
+        exit;
+
+
+    case 'admin_sessions':
+    case 'coach_sessions':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $sessionRepository = new SessionRepository($pdo);
+        $sessionController = new SessionController($sessionRepository);
+        $isAdmin = $currentUser->getRoleName() === 'admin';
+        $sessions = $sessionRepository->allSessions($isAdmin ? null : $currentUser->getId());
+        $coaches = $sessionRepository->coaches();
+        $editing = null;
+        $errors = [];
+        $old = ['title' => '', 'mode' => 'in-person', 'start_at' => '', 'duration_min' => 60, 'max_participants' => 20, 'location' => '', 'coach_id' => $currentUser->getId()];
+        $csrfToken = $authController->getCsrfToken();
+        $currentPage = 'admin_sessions';
+        require dirname(__DIR__) . '/Views/Backoffice/sessions.php';
+        break;
+
+    case 'admin_create_session':
+    case 'coach_create_session':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $sessionRepository = new SessionRepository($pdo);
+        $sessionController = new SessionController($sessionRepository);
+        $errors = [];
+        $old = [
+            'title' => trim((string)($_POST['title'] ?? '')),
+            'mode' => (string)($_POST['mode'] ?? 'in-person'),
+            'start_at' => trim((string)($_POST['start_at'] ?? '')),
+            'duration_min' => (int)($_POST['duration_min'] ?? 60),
+            'max_participants' => (int)($_POST['max_participants'] ?? 20),
+            'location' => trim((string)($_POST['location'] ?? '')),
+            'coach_id' => (int)($_POST['coach_id'] ?? $currentUser->getId()),
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+                $errors['csrf'] = 'Your form has expired. Please try again.';
+            } else {
+                $errors = $sessionController->validate($old);
+                if ($currentUser->getRoleName() !== 'admin' && $old['coach_id'] !== $currentUser->getId()) {
+                    $errors['coach_id'] = 'Coaches can only create sessions assigned to themselves.';
+                }
+                if (empty($errors)) {
+                    $sessionRepository->create($sessionController->normalized($old));
+                    AuthController::flash('Training session created successfully.');
+                    header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
+                    exit;
+                }
+            }
+        }
+        $isAdmin = $currentUser->getRoleName() === 'admin';
+        $sessions = $sessionRepository->allSessions($isAdmin ? null : $currentUser->getId());
+        $coaches = $sessionRepository->coaches();
+        $editing = null;
+        $csrfToken = $authController->getCsrfToken();
+        $currentPage = 'admin_sessions';
+        require dirname(__DIR__) . '/Views/Backoffice/sessions.php';
+        break;
+
+    case 'admin_edit_session':
+    case 'coach_edit_session':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $sessionRepository = new SessionRepository($pdo);
+        $sessionController = new SessionController($sessionRepository);
+        $editing = $sessionRepository->find((int)($_GET['id'] ?? $_POST['id'] ?? 0));
+        if (!$editing || !$sessionController->updatableFor($currentUser, $editing)) {
+            AuthController::flash('Session not found or access denied.', 'error');
+            header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
+            exit;
+        }
+        $old = [
+            'title' => $editing->getTitle(),
+            'mode' => $editing->getMode(),
+            'start_at' => str_replace(' ', 'T', substr($editing->getStartAt(), 0, 16)),
+            'duration_min' => $editing->getDurationMin(),
+            'max_participants' => $editing->getMaxParticipants(),
+            'location' => $editing->getLocation(),
+            'coach_id' => $editing->getCoachId(),
+        ];
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'title' => trim((string)($_POST['title'] ?? '')),
+                'mode' => (string)($_POST['mode'] ?? 'in-person'),
+                'start_at' => trim((string)($_POST['start_at'] ?? '')),
+                'duration_min' => (int)($_POST['duration_min'] ?? 0),
+                'max_participants' => (int)($_POST['max_participants'] ?? 0),
+                'location' => trim((string)($_POST['location'] ?? '')),
+                'coach_id' => (int)($_POST['coach_id'] ?? $editing->getCoachId()),
+            ];
+            if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+                $errors['csrf'] = 'Your form has expired. Please try again.';
+            } else {
+                $errors = $sessionController->validate($old);
+                if ($currentUser->getRoleName() !== 'admin' && $old['coach_id'] !== $currentUser->getId()) {
+                    $errors['coach_id'] = 'Coaches can only manage their own sessions.';
+                }
+                if (empty($errors)) {
+                    try {
+                        $sessionRepository->update($editing->getId(), $sessionController->normalized($old));
+                        AuthController::flash('Training session updated successfully.');
+                        header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
+                        exit;
+                    } catch (DomainException $error) {
+                        $errors['max_participants'] = $error->getMessage();
+                    }
+                }
+            }
+        }
+        $isAdmin = $currentUser->getRoleName() === 'admin';
+        $sessions = $sessionRepository->allSessions($isAdmin ? null : $currentUser->getId());
+        $coaches = $sessionRepository->coaches();
+        $csrfToken = $authController->getCsrfToken();
+        $currentPage = 'admin_sessions';
+        require dirname(__DIR__) . '/Views/Backoffice/sessions.php';
+        break;
+
+    case 'admin_delete_session':
+        $currentUser = $authController->requireRole('admin');
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            try {
+                $sessionRepository = new SessionRepository($pdo);
+                $sessionRepository->delete((int)($_POST['id'] ?? 0));
+                AuthController::flash('Training session deleted.');
+            } catch (DomainException $error) {
+                AuthController::flash($error->getMessage(), 'error');
+            }
+        }
+        header('Location: index.php?action=admin_sessions');
+        exit;
+
+    case 'admin_session_bookings':
+    case 'coach_session_bookings':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $sessionRepository = new SessionRepository($pdo);
+        $session = $sessionRepository->find((int)($_GET['id'] ?? 0));
+        if (!$session || ($currentUser->getRoleName() !== 'admin' && $session->getCoachId() !== $currentUser->getId())) {
+            AuthController::flash('Session not found or access denied.', 'error');
+            header('Location: index.php?action=' . ($currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions'));
+            exit;
+        }
+        $bookings = $sessionRepository->bookingsForSession($session->getId());
+        $currentPage = 'admin_sessions';
+        require dirname(__DIR__) . '/Views/Backoffice/sessionBookings.php';
+        break;
+
+        }
+    }
 }
