@@ -6,27 +6,20 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
+$targetDb = getenv('HBFITESS_DB_NAME') ?: '';
+$protectedDbs = ['hbfitess_db', 'hbfitess_team_preview', 'hb_fitness_team_preview', 'hbfitess_unified_dev'];
+if ($targetDb === '' || in_array(strtolower($targetDb), $protectedDbs, true)) {
+    fwrite(STDERR, "Refusing to seed: set HBFITESS_DB_NAME to a disposable non-protected database.\n");
+    exit(1);
+}
+
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/Models/SessionRepository.php';
 
 $credentials = [];
 
 try {
-    require_once __DIR__ . '/db.php';
-    $marketDb = database();
-    $marketSql = file_get_contents(__DIR__ . '/marketplace_setup.sql');
-    if ($marketSql === false) {
-        throw new RuntimeException('Unable to read marketplace_setup.sql.');
-    }
-    $marketDb->exec($marketSql);
-
     $pdo = Database::getConnexion();
-    Database::ensureWorkoutTables($pdo);
-    $blogSql = file_get_contents(__DIR__ . '/blog.sql');
-    if ($blogSql === false) {
-        throw new RuntimeException('Unable to read blog.sql.');
-    }
-    $pdo->exec($blogSql);
     new SessionRepository($pdo);
 
     $accounts = [
