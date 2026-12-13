@@ -3127,7 +3127,5 @@ ob_start();
 $content = (string) ob_get_clean();
 
 $pageHeading = 'Sponsors';
-
-$title = 'Sponsor Intelligence Center — HB FITNESS';
-
+$title = tr('Sponsor Intelligence Center') . ' — ' . tr('HB FITNESS');
 require __DIR__ . '/../../layout_admin.php';

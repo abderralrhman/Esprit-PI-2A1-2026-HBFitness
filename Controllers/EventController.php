@@ -165,11 +165,19 @@ final class EventController
     private function changeRegistration(string $action, int $eventId, int $userId): never
     {
         try {
+            require_once __DIR__ . '/../Models/AdvancedFeaturesRepository.php';
+            $adv = new AdvancedFeaturesRepository(Database::getConnexion());
             if ($action === 'event_register') {
                 $this->registrations->register($eventId, $userId);
+                $adv->awardPoints($userId, 'event_registration', 'event', $eventId, $userId);
+                $adv->notify($userId, 'event', 'Event Registration Confirmed', 'You are registered for this fitness event.', 'index.php?action=event&id=' . $eventId, 'ev_reg_' . $userId . '_' . $eventId);
                 AuthController::flash('You are registered for this event.');
             } else {
                 $this->registrations->cancel($eventId, $userId);
+                $adv->reversePoints($userId, 'event_registration', 'event', $eventId, $userId);
+                $adv->notify($userId, 'event', 'Event Registration Cancelled', 'Your fitness event registration was cancelled.', 'index.php?action=event&id=' . $eventId, 'ev_can_' . $userId . '_' . $eventId);
+                require_once __DIR__ . '/../Models/QrCheckinRepository.php';
+                (new QrCheckinRepository(Database::getConnexion()))->revokeToken('event', $eventId, $userId);
                 AuthController::flash('Your registration was cancelled.');
             }
         } catch (DomainException $error) {
