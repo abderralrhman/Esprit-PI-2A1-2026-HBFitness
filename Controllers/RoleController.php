@@ -99,7 +99,7 @@ class RoleController
 
         $upd = $this->db->prepare('
             UPDATE users
-            SET role_id = :role_id, status_id = :status_id
+            SET role_id = :role_id, status_id = :status_id, auth_version = auth_version + 1
             WHERE id = :id
         ');
         $ok = $upd->execute([
@@ -107,6 +107,18 @@ class RoleController
             'status_id' => $statusId,
             'id'        => $userId,
         ]);
+
+        if ($ok && $roleName !== 'coach') {
+            $colChk = $this->db->query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'coach_verified_at' LIMIT 1")->fetchColumn();
+            if ($colChk !== false) {
+                $clr = $this->db->prepare('UPDATE users SET coach_verified_at = NULL, coach_verified_by = NULL WHERE id = :id AND coach_verified_at IS NOT NULL');
+                $clr->execute(['id' => $userId]);
+                if ($clr->rowCount() > 0) {
+                    $this->db->prepare("INSERT INTO coach_verification_logs (coach_id, admin_id, action, note) VALUES (:cid, :aid, 'auto_cleared_role_change', 'Role changed away from coach')")
+                        ->execute(['cid' => $userId, 'aid' => $currentAdminId]);
+                }
+            }
+        }
 
         return $ok ? [] : ['Failed to update user role and status.'];
     }
