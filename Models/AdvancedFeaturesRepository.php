@@ -736,4 +736,32 @@ final class AdvancedFeaturesRepository
         $stmt->execute(['uid' => $userId]);
         return $stmt->rowCount();
     }
+
+    /**
+     * Returns up to 3 verified catalog links matching a user's fitness assistant query.
+     */
+    public function findVerifiedCatalogSuggestions(string $message): array
+    {
+        $suggestions = [];
+        $lower = mb_strtolower($message);
+        if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين/', $lower)) {
+            $rows = $this->pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts'];
+            }
+        }
+        if (preg_match('/recipe|meal|protein|eat|nutrition|diet|وصفة|تغذية/', $lower)) {
+            $rows = $this->pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $suggestions[] = ['type' => 'recipe', 'title' => (string)$r['title'], 'url' => 'index.php?action=recipe_details&id=' . (int)$r['id']];
+            }
+        }
+        if (count($suggestions) < 3) {
+            $rows = $this->pdo->query("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $suggestions[] = ['type' => 'article', 'title' => (string)$r['title'], 'url' => 'index.php?action=article_details&id=' . (int)$r['id']];
+            }
+        }
+        return array_slice($suggestions, 0, 3);
+    }
 }

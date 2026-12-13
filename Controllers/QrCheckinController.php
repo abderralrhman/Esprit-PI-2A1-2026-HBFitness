@@ -69,15 +69,8 @@ final class QrCheckinController
                 exit;
             }
 
-            $events = $isAdmin
-                ? $this->pdo->query('SELECT id, title, event_date FROM events ORDER BY event_date DESC LIMIT 30')->fetchAll(PDO::FETCH_ASSOC)
-                : [];
-            $sessSql = $isAdmin
-                ? 'SELECT id, title, start_at FROM training_session ORDER BY start_at DESC LIMIT 30'
-                : 'SELECT id, title, start_at FROM training_session WHERE coach_id = :cid ORDER BY start_at DESC LIMIT 30';
-            $sStmt = $this->pdo->prepare($sessSql);
-            if (!$isAdmin) $sStmt->execute(['cid' => $currentUser->getId()]); else $sStmt->execute();
-            $sessions = $sStmt->fetchAll(PDO::FETCH_ASSOC);
+            $events   = $isAdmin ? $this->repo->listCheckinEvents(30) : [];
+            $sessions = $this->repo->listCheckinSessions($isAdmin ? null : $currentUser->getId(), 30);
 
             if ($entityId === 0) {
                 $entityId = $scope === 'event' ? (int)($events[0]['id'] ?? 0) : (int)($sessions[0]['id'] ?? 0);

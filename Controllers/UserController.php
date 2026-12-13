@@ -1,23 +1,26 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../Models/User.php';
+require_once __DIR__ . '/../Models/UserRepository.php';
+require_once __DIR__ . '/../Models/RoleRepository.php';
 require_once __DIR__ . '/AuthController.php';
 
 /**
  * Controllers/UserController.php
- * Complete User CRUD with Prepared PDO Statements, SQL JOINs, Validation & CSRF
+ * Complete User CRUD, Validation, CSRF & Routing (delegates SQL to UserRepository & RoleRepository)
  */
 class UserController
 {
-    private PDO $db;
+    private UserRepository $userRepo;
+    private RoleRepository $roleRepo;
     private AuthController $auth;
 
-    public function __construct(?AuthController $auth = null)
+    public function __construct(?AuthController $auth = null, ?UserRepository $userRepo = null, ?RoleRepository $roleRepo = null)
     {
-        $this->db   = Database::getConnexion();
-        $this->auth = $auth ?? new AuthController();
+        $this->userRepo = $userRepo ?? new UserRepository();
+        $this->roleRepo = $roleRepo ?? new RoleRepository();
+        $this->auth     = $auth ?? new AuthController();
     }
 
     // =========================================================================
@@ -29,62 +32,12 @@ class UserController
      */
     public function getAllUsers(string $search = '', ?int $roleId = null, ?int $statusId = null): array
     {
-        $sql = '
-            SELECT u.id, u.full_name, u.email, u.phone, u.role_id, u.status_id,
-                   u.created_at, u.updated_at,
-                   r.name AS role_name,
-                   s.name AS status_name
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            INNER JOIN user_statuses s ON u.status_id = s.id
-            WHERE 1 = 1
-        ';
-        $params = [];
-
-        $search = trim($search);
-        if ($search !== '') {
-            $sql .= ' AND (u.full_name LIKE :search_name OR u.email LIKE :search_email)';
-            $params['search_name']  = '%' . $search . '%';
-            $params['search_email'] = '%' . $search . '%';
-        }
-        if ($roleId !== null && $roleId > 0) {
-            $sql .= ' AND u.role_id = :role_id';
-            $params['role_id'] = $roleId;
-        }
-        if ($statusId !== null && $statusId > 0) {
-            $sql .= ' AND u.status_id = :status_id';
-            $params['status_id'] = $statusId;
-        }
-
-        $sql .= ' ORDER BY u.id DESC';
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute($params);
-        $rows = $stmt->fetchAll();
-
-        return array_map(static fn(array $row): User => User::fromArray($row), $rows);
+        return $this->userRepo->getAllUsers($search, $roleId, $statusId);
     }
 
     public function getUserById(int $id): ?User
     {
-        if ($id <= 0) {
-            return null;
-        }
-        $sql = '
-            SELECT u.id, u.full_name, u.email, u.phone, u.role_id, u.status_id,
-                   u.created_at, u.updated_at,
-                   r.name AS role_name,
-                   s.name AS status_name
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            INNER JOIN user_statuses s ON u.status_id = s.id
-            WHERE u.id = :id
-            LIMIT 1
-        ';
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute(['id' => $id]);
-        $row = $stmt->fetch();
-        return $row ? User::fromArray($row) : null;
+        return $this->userRepo->findById($id);
     }
 
     /**
@@ -92,27 +45,7 @@ class UserController
      */
     public function getStats(): array
     {
-        $sql = "
-            SELECT
-                COUNT(*) AS total_users,
-                SUM(CASE WHEN r.name = 'admin' THEN 1 ELSE 0 END) AS total_admins,
-                SUM(CASE WHEN r.name = 'coach' THEN 1 ELSE 0 END) AS total_coaches,
-                SUM(CASE WHEN r.name = 'user' THEN 1 ELSE 0 END) AS total_regular,
-                SUM(CASE WHEN s.name = 'active' THEN 1 ELSE 0 END) AS total_active,
-                SUM(CASE WHEN s.name = 'suspended' THEN 1 ELSE 0 END) AS total_suspended
-            FROM users u
-            INNER JOIN roles r ON u.role_id = r.id
-            INNER JOIN user_statuses s ON u.status_id = s.id
-        ";
-        $row = $this->db->query($sql)->fetch() ?: [];
-        return [
-            'total_users'     => (int)($row['total_users'] ?? 0),
-            'total_admins'    => (int)($row['total_admins'] ?? 0),
-            'total_coaches'   => (int)($row['total_coaches'] ?? 0),
-            'total_regular'   => (int)($row['total_regular'] ?? 0),
-            'total_active'    => (int)($row['total_active'] ?? 0),
-            'total_suspended' => (int)($row['total_suspended'] ?? 0),
-        ];
+        return $this->userRepo->getStats();
     }
 
     // =========================================================================
@@ -120,42 +53,27 @@ class UserController
     // =========================================================================
     private function emailExists(string $email, ?int $excludeId = null): bool
     {
-        if ($excludeId !== null && $excludeId > 0) {
-            $stmt = $this->db->prepare('SELECT COUNT(*) FROM users WHERE email = :email AND id <> :id');
-            $stmt->execute(['email' => $email, 'id' => $excludeId]);
-        } else {
-            $stmt = $this->db->prepare('SELECT COUNT(*) FROM users WHERE email = :email');
-            $stmt->execute(['email' => $email]);
-        }
-        return (int)$stmt->fetchColumn() > 0;
+        return $this->userRepo->emailExists($email, $excludeId);
     }
 
     private function roleExists(int $roleId): bool
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM roles WHERE id = :id');
-        $stmt->execute(['id' => $roleId]);
-        return (int)$stmt->fetchColumn() > 0;
+        return $this->roleRepo->roleExists($roleId);
     }
 
     private function statusExists(int $statusId): bool
     {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM user_statuses WHERE id = :id');
-        $stmt->execute(['id' => $statusId]);
-        return (int)$stmt->fetchColumn() > 0;
+        return $this->roleRepo->statusExists($statusId);
     }
 
     private function getRoleNameById(int $roleId): string
     {
-        $stmt = $this->db->prepare('SELECT name FROM roles WHERE id = :id LIMIT 1');
-        $stmt->execute(['id' => $roleId]);
-        return (string)($stmt->fetchColumn() ?: '');
+        return $this->roleRepo->getRoleNameById($roleId);
     }
 
     private function getStatusNameById(int $statusId): string
     {
-        $stmt = $this->db->prepare('SELECT name FROM user_statuses WHERE id = :id LIMIT 1');
-        $stmt->execute(['id' => $statusId]);
-        return (string)($stmt->fetchColumn() ?: '');
+        return $this->roleRepo->getStatusNameById($statusId);
     }
 
     // =========================================================================
@@ -201,18 +119,14 @@ class UserController
         }
 
         $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $this->db->prepare('
-            INSERT INTO users (full_name, email, password_hash, phone, role_id, status_id)
-            VALUES (:full_name, :email, :password_hash, :phone, :role_id, :status_id)
-        ');
-        $ok = $stmt->execute([
-            'full_name'     => $fullName,
-            'email'         => $email,
-            'password_hash' => $hash,
-            'phone'         => $phone !== '' ? $phone : null,
-            'role_id'       => $roleId,
-            'status_id'     => $statusId,
-        ]);
+        $ok = $this->userRepo->create(
+            $fullName,
+            $email,
+            $hash,
+            $phone !== '' ? $phone : null,
+            $roleId,
+            $statusId
+        );
 
         return $ok ? [] : ['Failed to create user account.'];
     }
@@ -279,56 +193,22 @@ class UserController
             || $statusId !== $existing->getStatusId()
             || strtolower($email) !== strtolower($existing->getEmail());
 
-        $authVersionSql = $shouldBumpAuthVersion ? ', auth_version = auth_version + 1' : '';
-
-        if ($password !== '') {
-            $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $this->db->prepare("
-                UPDATE users
-                SET full_name = :full_name,
-                    email = :email,
-                    password_hash = :password_hash,
-                    phone = :phone,
-                    role_id = :role_id,
-                    status_id = :status_id{$authVersionSql}
-                WHERE id = :id
-            ");
-            $ok = $stmt->execute([
-                'full_name'     => $fullName,
-                'email'         => $email,
-                'password_hash' => $hash,
-                'phone'         => $phone !== '' ? $phone : null,
-                'role_id'       => $roleId,
-                'status_id'     => $statusId,
-                'id'            => $id,
-            ]);
-        } else {
-            $stmt = $this->db->prepare("
-                UPDATE users
-                SET full_name = :full_name,
-                    email = :email,
-                    phone = :phone,
-                    role_id = :role_id,
-                    status_id = :status_id{$authVersionSql}
-                WHERE id = :id
-            ");
-            $ok = $stmt->execute([
-                'full_name' => $fullName,
-                'email'     => $email,
-                'phone'     => $phone !== '' ? $phone : null,
-                'role_id'   => $roleId,
-                'status_id' => $statusId,
-                'id'        => $id,
-            ]);
-        }
+        $ok = $this->userRepo->updateByAdmin(
+            $id,
+            $fullName,
+            $email,
+            $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null,
+            $phone !== '' ? $phone : null,
+            $roleId,
+            $statusId,
+            $shouldBumpAuthVersion
+        );
 
         if ($ok && $shouldBumpAuthVersion && $id === $currentAdminId && session_status() === PHP_SESSION_ACTIVE) {
-            $verStmt = $this->db->prepare('SELECT auth_version FROM users WHERE id = :id LIMIT 1');
-            $verStmt->execute(['id' => $id]);
-            $newVer = $verStmt->fetchColumn();
-            if ($newVer !== false) {
+            $newVer = $this->userRepo->getAuthVersion($id);
+            if ($newVer !== null) {
                 session_regenerate_id(true);
-                $_SESSION['auth_version'] = (int)$newVer;
+                $_SESSION['auth_version'] = $newVer;
             }
         }
 
@@ -355,9 +235,7 @@ class UserController
         }
 
         try {
-            $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
-            $ok   = $stmt->execute(['id' => $id]);
-            return ($ok && $stmt->rowCount() > 0) ? [] : ['Failed to delete user account.'];
+            return $this->userRepo->deleteById($id) ? [] : ['Failed to delete user account.'];
         } catch (PDOException $e) {
             error_log('[UserController::deleteUser] ' . $e->getMessage());
             $sqlState = (string)$e->getCode();
@@ -378,9 +256,7 @@ class UserController
             return ['Invalid security token. Please try again.'];
         }
 
-        $credStmt = $this->db->prepare('SELECT email, password_hash FROM users WHERE id = :id LIMIT 1');
-        $credStmt->execute(['id' => $userId]);
-        $existingCred = $credStmt->fetch();
+        $existingCred = $this->userRepo->findCredentialsById($userId);
         if (!$existingCred) {
             return ['User account not found.'];
         }
@@ -429,55 +305,17 @@ class UserController
 
         $securitySensitive = $passwordChanged || $emailChanged;
         try {
-            $this->db->beginTransaction();
-            if ($passwordChanged) {
-                $stmt = $this->db->prepare('
-                    UPDATE users
-                    SET full_name = :full_name, email = :email, phone = :phone,
-                        password_hash = :password_hash, auth_version = auth_version + 1
-                    WHERE id = :id
-                ');
-                $ok = $stmt->execute([
-                    'full_name'     => $fullName,
-                    'email'         => $email,
-                    'phone'         => $phone !== '' ? $phone : null,
-                    'password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
-                    'id'            => $userId,
-                ]);
-            } else {
-                $authBumpSql = $emailChanged ? ', auth_version = auth_version + 1' : '';
-                $stmt = $this->db->prepare("
-                    UPDATE users
-                    SET full_name = :full_name, email = :email, phone = :phone{$authBumpSql}
-                    WHERE id = :id
-                ");
-                $ok = $stmt->execute([
-                    'full_name' => $fullName,
-                    'email'     => $email,
-                    'phone'     => $phone !== '' ? $phone : null,
-                    'id'        => $userId,
-                ]);
-            }
-
-            if ($ok && $securitySensitive) {
-                $delTok = $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :id');
-                $delTok->execute(['id' => $userId]);
-            }
-
-            $newAuthVersion = null;
-            if ($ok && $securitySensitive) {
-                $verStmt = $this->db->prepare('SELECT auth_version FROM users WHERE id = :id LIMIT 1');
-                $verStmt->execute(['id' => $userId]);
-                $verVal = $verStmt->fetchColumn();
-                if ($verVal !== false) {
-                    $newAuthVersion = (int)$verVal;
-                }
-            }
-            $this->db->commit();
+            $tx = $this->userRepo->updateOwnProfileTransaction(
+                $userId,
+                $fullName,
+                $email,
+                $phone !== '' ? $phone : null,
+                $passwordChanged ? password_hash($newPassword, PASSWORD_DEFAULT) : null,
+                $securitySensitive
+            );
+            $ok = $tx['ok'];
+            $newAuthVersion = $tx['auth_version'];
         } catch (Throwable $e) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
-            }
             error_log('[UserController::updateOwnProfile] ' . $e->getMessage());
             return ['Unable to update your profile. Please try again.'];
         }
@@ -497,29 +335,7 @@ class UserController
      */
     public function getUserCrossModuleSummary(int $userId): array
     {
-        $stmt = $this->db->prepare('
-            SELECT
-                (SELECT COUNT(*) FROM articles WHERE author_id = :u1 AND deleted_at IS NULL) AS articles,
-                (SELECT COUNT(*) FROM recipes WHERE author_id = :u2) AS recipes,
-                (SELECT COUNT(*) FROM booking WHERE user_id = :u3 AND status = "confirmed") AS bookings,
-                (SELECT COUNT(*) FROM event_registrations WHERE user_id = :u4) AS event_registrations,
-                (SELECT COUNT(*) FROM market_order WHERE buyer_id = :u5) AS market_orders
-        ');
-        $stmt->execute([
-            'u1' => $userId,
-            'u2' => $userId,
-            'u3' => $userId,
-            'u4' => $userId,
-            'u5' => $userId,
-        ]);
-        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
-        return [
-            'articles' => (int)($row['articles'] ?? 0),
-            'recipes' => (int)($row['recipes'] ?? 0),
-            'bookings' => (int)($row['bookings'] ?? 0),
-            'event_registrations' => (int)($row['event_registrations'] ?? 0),
-            'market_orders' => (int)($row['market_orders'] ?? 0),
-        ];
+        return $this->userRepo->getUserCrossModuleSummary($userId);
     }
 
     /**
@@ -527,20 +343,513 @@ class UserController
      */
     public function getPlatformOverviewStats(): array
     {
-        $row = $this->db->query("
-            SELECT
-                (SELECT COUNT(*) FROM articles WHERE status = 'published' AND deleted_at IS NULL) AS published_articles,
-                (SELECT COUNT(*) FROM articles WHERE status = 'draft' AND deleted_at IS NULL) AS draft_articles,
-                (SELECT COUNT(*) FROM recipes) AS recipes,
-                (SELECT COUNT(*) FROM workout_plans) AS workout_plans,
-                (SELECT COUNT(*) FROM listing WHERE status = 'available') AS available_listings,
-                (SELECT COUNT(*) FROM market_order WHERE status = 'pending') AS pending_orders,
-                (SELECT COUNT(*) FROM training_session WHERE start_at > NOW()) AS upcoming_sessions,
-                (SELECT COUNT(*) FROM booking WHERE status = 'confirmed') AS confirmed_bookings,
-                (SELECT COUNT(*) FROM events WHERE event_date > NOW()) AS upcoming_events,
-                (SELECT COUNT(*) FROM event_registrations) AS event_registrations
-        ")->fetch(PDO::FETCH_ASSOC) ?: [];
+        return $this->userRepo->getPlatformOverviewStats();
+    }
 
-        return array_map('intval', $row);
+    public function handleRoute(string $action, AuthController $authController, RoleController $roleController, ArticleController $articleController, BlogAuthAdapter $blogAuth, PDO $pdo, ?string $flashMessage = null, string $flashType = 'success'): void
+    {
+        // Profile "My Blog Activity" (Liked / Saved tabs) reads engagement data through the Blog controller layer.
+        $engagementController = new EngagementController($blogAuth);
+
+        switch ($action) {
+    case 'home':
+        $currentUser = $authController->getCurrentUser();
+        if ($currentUser) {
+            $destination = $currentUser->getRoleName() === 'admin' ? 'admin_dashboard' : 'profile';
+            header('Location: index.php?action=' . $destination);
+            exit;
+        }
+        $stats       = $this->getStats();
+        $needsSetup  = AuthController::isLocalhost() && !$authController->hasAnyAdmin();
+        $currentPage = 'home';
+        require dirname(__DIR__) . '/Views/Frontoffice/home.php';
+        break;
+
+
+    case 'setup':
+        // Prefer secure CLI-only provisioning (scripts/create_admin.php).
+        // Web-based setup is disabled by default and never permitted on initialized or non-loopback instances.
+        $allowWebSetup = getenv('HBFITESS_ALLOW_WEB_SETUP') === '1';
+        if (!$allowWebSetup || !AuthController::isLocalhost() || $authController->hasAnyAdmin()) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo '403 Forbidden: Web-based administrator setup is disabled. Use CLI scripts/create_admin.php on a fresh installation.';
+            exit;
+        }
+        $errors = [];
+        $old    = [
+            'admin_name'  => 'HB Fitness Admin',
+            'admin_email' => 'admin@hbfitess.local',
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old['admin_name']  = trim((string)($_POST['admin_name'] ?? ''));
+            $old['admin_email'] = trim((string)($_POST['admin_email'] ?? ''));
+            $errors = $authController->setupLocalDemoAccounts($_POST);
+            if (empty($errors)) {
+                AuthController::flash('Local demo accounts created securely with hashed passwords! You can now log in.');
+                header('Location: index.php?action=login');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentUser = null;
+        $currentPage = 'setup';
+        require dirname(__DIR__) . '/Views/Frontoffice/login.php';
+        break;
+
+    case 'login':
+        if (AuthController::isAuthenticated()) {
+            $me = $authController->getCurrentUser();
+            if ($me) {
+                header('Location: index.php?action=' . ($me->getRoleName() === 'admin' ? 'admin_dashboard' : 'profile'));
+                exit;
+            }
+        }
+        $errors = [];
+        $old    = ['email' => ''];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old['email'] = trim((string)($_POST['email'] ?? ''));
+            $errors       = $authController->login($_POST);
+            if (empty($errors)) {
+                unset(
+                    $_SESSION['show_passkey_setup_prompt'],
+                    $_SESSION['passkey_onboarding_user_id'],
+                    $_SESSION['passkey_onboarding_expires_at']
+                );
+                require_once dirname(__DIR__) . '/Controllers/PasskeyController.php';
+                $passkeyController = new PasskeyController($authController);
+                if (!$passkeyController->hasPasskeys((int)$_SESSION['user_id'])) {
+                    $_SESSION['show_passkey_setup_prompt'] = true;
+                    $_SESSION['passkey_onboarding_user_id'] = (int)$_SESSION['user_id'];
+                    $_SESSION['passkey_onboarding_expires_at'] = time() + 300;
+                }
+                $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'profile';
+                AuthController::flash('Welcome back, ' . ($_SESSION['full_name'] ?? 'Athlete') . '!');
+                header('Location: index.php?action=' . $target);
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $needsSetup  = AuthController::isLocalhost() && !$authController->hasAnyAdmin();
+        $currentUser = null;
+        $currentPage = 'login';
+        require dirname(__DIR__) . '/Views/Frontoffice/login.php';
+        break;
+
+    case 'forgot_password':
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $authController->requestPasswordReset($_POST);
+            if (empty($errors)) {
+                AuthController::flash('If an active account matches that email, a reset link has been sent to the local test inbox.');
+                header('Location: index.php?action=login');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentUser = null;
+        $currentPage = 'forgot_password';
+        require dirname(__DIR__) . '/Views/Frontoffice/forgotPassword.php';
+        break;
+
+    case 'reset_password':
+        $token = trim((string)($_POST['token'] ?? $_GET['token'] ?? ''));
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $authController->resetPassword($token, $_POST);
+            if (empty($errors)) {
+                AuthController::flash('Your password has been reset. You can now log in.');
+                header('Location: index.php?action=login');
+                exit;
+            }
+        }
+        $isValidToken = $authController->isPasswordResetTokenValid($token);
+        $csrfToken    = $authController->getCsrfToken();
+        $currentUser  = null;
+        $currentPage  = 'reset_password';
+        require dirname(__DIR__) . '/Views/Frontoffice/resetPassword.php';
+        break;
+
+    case 'register':
+        if ($authController->getCurrentUser() !== null) {
+            header('Location: index.php?action=profile');
+            exit;
+        }
+        $errors = [];
+        $old    = ['full_name' => '', 'email' => '', 'phone' => ''];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+            ];
+            $errors = $authController->register($_POST);
+            if (empty($errors)) {
+                AuthController::flash('Account created successfully! Please log in with your email and password.');
+                header('Location: index.php?action=login&registered=1');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentUser = null;
+        $currentPage = 'register';
+        require dirname(__DIR__) . '/Views/Frontoffice/register.php';
+        break;
+
+    case 'logout':
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            $activeUser = $authController->getCurrentUser();
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                http_response_code(405);
+                header('Allow: POST');
+            } else {
+                http_response_code(403);
+            }
+            AuthController::flash('Invalid logout request. Please use the Logout button.', 'error');
+            $dest = $activeUser
+                ? ($activeUser->getRoleName() === 'admin' ? 'admin_dashboard' : 'profile')
+                : 'login';
+            header('Location: index.php?action=' . $dest, true, 303);
+            exit;
+        }
+        $authController->logout();
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+        AuthController::flash('You have been logged out securely.');
+        header('Location: index.php?action=login');
+        exit;
+
+
+    case 'dashboard':
+        $currentUser = $authController->requireAuth();
+        $destination = $currentUser->getRoleName() === 'admin' ? 'admin_dashboard' : 'profile';
+        header('Location: index.php?action=' . $destination);
+        exit;
+
+    case 'profile':
+        $currentUser = $authController->requireAuth();
+        if ($currentUser->getRoleName() === 'admin') {
+            header('Location: index.php?action=admin_profile');
+            exit;
+        }
+        require_once dirname(__DIR__) . '/Controllers/PasskeyController.php';
+        $passkeys          = (new PasskeyController($authController))->listForUser($currentUser->getId());
+        $csrfToken         = $authController->getCsrfToken();
+        $blogCsrfToken     = $blogAuth->getCsrfToken();
+        $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());
+        $likedActivity     = $engagementController->getLikedArticlesWithDates($currentUser->getId(), 12);
+        $savedActivity     = $engagementController->getSavedArticlesWithDates($currentUser->getId(), 12);
+        $myBookings        = (new SessionRepository($pdo))->bookingsForUser($currentUser->getId());
+        $myEventRegs       = $this->userRepo->getRecentEventRegistrations($currentUser->getId(), 5);
+        $myMarketOrders    = (new MarketplaceRepository($pdo))->ordersForBuyer($currentUser->getId(), 5);
+        $myCoachRecipeCount = 0;
+        $myCoachSessionCount = 0;
+        require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        if ($currentUser->getRoleName() === 'coach') {
+            $myCoachRecipeCount  = count((new RecipeRepository($pdo))->recipes(null, null, $currentUser->getId()));
+            $myCoachSessionCount = count((new SessionRepository($pdo))->allSessions($currentUser->getId()));
+        }
+        $canAuthorArticles = in_array($currentUser->getRoleName(), ['coach', 'admin'], true);
+        $myArticlesTotal   = $canAuthorArticles ? $articleController->countAuthorArticles($currentUser->getId()) : 0;
+        $myStatusFilter    = in_array((string)($_GET['my_status'] ?? ''), ['published', 'draft', 'scheduled'], true)
+            ? (string)$_GET['my_status']
+            : '';
+        $mySort            = in_array((string)($_GET['my_sort'] ?? ''), ['recently_updated', 'newest', 'most_viewed', 'most_liked'], true)
+            ? (string)$_GET['my_sort']
+            : 'recently_updated';
+        $myPage            = max(1, (int)($_GET['my_p'] ?? 1));
+        $myArticlesResult  = $canAuthorArticles
+            ? $articleController->queryArticles([
+                'author_id'          => $currentUser->getId(),
+                'status'             => $myStatusFilter,
+                'include_non_public' => true,
+                'sort'               => $mySort,
+                'page'               => $myPage,
+                'per_page'           => 6,
+                'current_user_id'    => $currentUser->getId(),
+            ])
+            : ['items' => [], 'total' => 0, 'page' => 1, 'per_page' => 6, 'total_pages' => 1];
+        $reqTab            = (string)($_GET['tab'] ?? '');
+        $activeActivityTab = 'liked';
+        if ($reqTab === 'saved') {
+            $activeActivityTab = 'saved';
+        } elseif ($canAuthorArticles && ($reqTab === 'articles' || isset($_GET['my_status']) || isset($_GET['my_sort']) || isset($_GET['my_p']))) {
+            $activeActivityTab = 'articles';
+        }
+        $currentPage = 'profile';
+        require dirname(__DIR__) . '/Views/Frontoffice/profile.php';
+        break;
+
+    case 'edit_profile':
+        $currentUser = $authController->requireAuth();
+        if ($currentUser->getRoleName() === 'admin') {
+            header('Location: index.php?action=admin_edit_profile');
+            exit;
+        }
+        $errors      = [];
+        $old         = [
+            'full_name' => $currentUser->getFullName(),
+            'email'     => $currentUser->getEmail(),
+            'phone'     => $currentUser->getPhone() ?? '',
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+            ];
+            $errors = $this->updateOwnProfile($currentUser->getId(), $_POST);
+            if (empty($errors)) {
+                AuthController::flash('Your profile has been updated successfully.');
+                header('Location: index.php?action=profile');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'edit_profile';
+        require dirname(__DIR__) . '/Views/Frontoffice/editProfile.php';
+        break;
+
+
+    case 'admin_profile':
+        $currentUser = $authController->requireRole('admin');
+        require_once dirname(__DIR__) . '/Controllers/PasskeyController.php';
+        $passkeys          = (new PasskeyController($authController))->listForUser($currentUser->getId());
+        $csrfToken         = $authController->getCsrfToken();
+        $blogCsrfToken     = $blogAuth->getCsrfToken();
+        $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());
+        $likedActivity     = $engagementController->getLikedArticlesWithDates($currentUser->getId(), 12);
+        $savedActivity     = $engagementController->getSavedArticlesWithDates($currentUser->getId(), 12);
+        $myBookings        = (new SessionRepository($pdo))->bookingsForUser($currentUser->getId());
+        $myEventRegs       = $this->userRepo->getRecentEventRegistrations($currentUser->getId(), 5);
+        $myMarketOrders    = (new MarketplaceRepository($pdo))->ordersForBuyer($currentUser->getId(), 5);
+        $myCoachRecipeCount = 0;
+        $myCoachSessionCount = 0;
+        require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        if ($currentUser->getRoleName() === 'coach') {
+            $myCoachRecipeCount  = count((new RecipeRepository($pdo))->recipes(null, null, $currentUser->getId()));
+            $myCoachSessionCount = count((new SessionRepository($pdo))->allSessions($currentUser->getId()));
+        }
+        $canAuthorArticles = true;
+        $myArticlesTotal   = $articleController->countAuthorArticles($currentUser->getId());
+        $myStatusFilter    = in_array((string)($_GET['my_status'] ?? ''), ['published', 'draft', 'scheduled'], true)
+            ? (string)$_GET['my_status']
+            : '';
+        $mySort            = in_array((string)($_GET['my_sort'] ?? ''), ['recently_updated', 'newest', 'most_viewed', 'most_liked'], true)
+            ? (string)$_GET['my_sort']
+            : 'recently_updated';
+        $myPage            = max(1, (int)($_GET['my_p'] ?? 1));
+        $myArticlesResult  = $articleController->queryArticles([
+            'author_id'          => $currentUser->getId(),
+            'status'             => $myStatusFilter,
+            'include_non_public' => true,
+            'sort'               => $mySort,
+            'page'               => $myPage,
+            'per_page'           => 6,
+            'current_user_id'    => $currentUser->getId(),
+        ]);
+        $reqTab            = (string)($_GET['tab'] ?? '');
+        $activeActivityTab = 'liked';
+        if ($reqTab === 'saved') {
+            $activeActivityTab = 'saved';
+        } elseif ($reqTab === 'articles' || isset($_GET['my_status']) || isset($_GET['my_sort']) || isset($_GET['my_p'])) {
+            $activeActivityTab = 'articles';
+        }
+        $currentPage = 'admin_profile';
+        require dirname(__DIR__) . '/Views/Backoffice/profile.php';
+        break;
+
+    case 'admin_edit_profile':
+        $currentUser = $authController->requireRole('admin');
+        $errors      = [];
+        $old         = [
+            'full_name' => $currentUser->getFullName(),
+            'email'     => $currentUser->getEmail(),
+            'phone'     => $currentUser->getPhone() ?? '',
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+            ];
+            $errors = $this->updateOwnProfile($currentUser->getId(), $_POST);
+            if (empty($errors)) {
+                AuthController::flash('Your administrator profile has been updated successfully.');
+                header('Location: index.php?action=admin_profile');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_profile';
+        require dirname(__DIR__) . '/Views/Backoffice/editProfile.php';
+        break;
+
+    case 'admin_user_details':
+        $currentUser = $authController->requireRole('admin');
+        $targetId    = (int)($_GET['id'] ?? 0);
+        $targetUser  = $this->getUserById($targetId);
+        if (!$targetUser) {
+            AuthController::flash('User account not found.', 'error');
+            header('Location: index.php?action=admin_users');
+            exit;
+        }
+        $userSummary = $this->getUserCrossModuleSummary($targetId);
+        require dirname(__DIR__) . '/Views/Backoffice/userDetails.php';
+        break;
+
+    case 'admin_dashboard':
+        $currentUser   = $authController->requireRole('admin');
+        $stats         = $this->getStats();
+        $platformStats = $this->getPlatformOverviewStats();
+        $recentUsers   = array_slice($this->getAllUsers(), 0, 6);
+        $roles         = $roleController->getAllRoles();
+        $statuses      = $roleController->getAllStatuses();
+        $currentPage   = 'admin_dashboard';
+        require dirname(__DIR__) . '/Views/Backoffice/dashboard.php';
+        break;
+
+
+    case 'admin_users':
+        $currentUser = $authController->requireRole('admin');
+        $search      = trim((string)($_GET['search'] ?? ''));
+        $filterRole  = isset($_GET['role_id']) && $_GET['role_id'] !== '' ? (int)$_GET['role_id'] : null;
+        $filterStat  = isset($_GET['status_id']) && $_GET['status_id'] !== '' ? (int)$_GET['status_id'] : null;
+
+        $users       = $this->getAllUsers($search, $filterRole, $filterStat);
+        $roles       = $roleController->getAllRoles();
+        $statuses    = $roleController->getAllStatuses();
+        $stats       = $this->getStats();
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_users';
+        require dirname(__DIR__) . '/Views/Backoffice/listUsers.php';
+        break;
+
+    case 'admin_create_user':
+        $currentUser = $authController->requireRole('admin');
+        $roles       = $roleController->getAllRoles();
+        $statuses    = $roleController->getAllStatuses();
+        $errors      = [];
+        $old         = [
+            'full_name' => '',
+            'email'     => '',
+            'phone'     => '',
+            'role_id'   => 2,
+            'status_id' => 1,
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+                'role_id'   => (int)($_POST['role_id'] ?? 2),
+                'status_id' => (int)($_POST['status_id'] ?? 1),
+            ];
+            $errors = $this->createUser($_POST);
+            if (empty($errors)) {
+                AuthController::flash('User account created successfully with hashed password.');
+                header('Location: index.php?action=admin_users');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_create_user';
+        require dirname(__DIR__) . '/Views/Backoffice/createUser.php';
+        break;
+
+    case 'admin_update_user':
+        $currentUser = $authController->requireRole('admin');
+        $targetId    = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $targetUser  = $this->getUserById($targetId);
+        if (!$targetUser) {
+            AuthController::flash('User account not found.', 'error');
+            header('Location: index.php?action=admin_users');
+            exit;
+        }
+        $roles    = $roleController->getAllRoles();
+        $statuses = $roleController->getAllStatuses();
+        $errors   = [];
+        $old      = [
+            'full_name' => $targetUser->getFullName(),
+            'email'     => $targetUser->getEmail(),
+            'phone'     => $targetUser->getPhone() ?? '',
+            'role_id'   => $targetUser->getRoleId(),
+            'status_id' => $targetUser->getStatusId(),
+        ];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $old = [
+                'full_name' => trim((string)($_POST['full_name'] ?? '')),
+                'email'     => trim((string)($_POST['email'] ?? '')),
+                'phone'     => trim((string)($_POST['phone'] ?? '')),
+                'role_id'   => (int)($_POST['role_id'] ?? $targetUser->getRoleId()),
+                'status_id' => (int)($_POST['status_id'] ?? $targetUser->getStatusId()),
+            ];
+            $errors = $this->updateUser($targetId, $_POST, $currentUser->getId());
+            if (empty($errors)) {
+                AuthController::flash("User #{$targetId} updated successfully.");
+                header('Location: index.php?action=admin_users');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_users';
+        require dirname(__DIR__) . '/Views/Backoffice/updateUser.php';
+        break;
+
+    case 'admin_delete_user':
+        $currentUser = $authController->requireRole('admin');
+        $targetId    = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+        $targetUser  = $this->getUserById($targetId);
+        if (!$targetUser) {
+            AuthController::flash('User account not found.', 'error');
+            header('Location: index.php?action=admin_users');
+            exit;
+        }
+        $errors = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $errors = $this->deleteUser($targetId, $currentUser->getId(), $_POST['csrf_token'] ?? null);
+            if (empty($errors)) {
+                AuthController::flash("User #{$targetId} ({$targetUser->getFullName()}) has been deleted.");
+                header('Location: index.php?action=admin_users');
+                exit;
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_users';
+        require dirname(__DIR__) . '/Views/Backoffice/deleteUser.php';
+        break;
+
+    case 'admin_roles':
+        $currentUser = $authController->requireRole('admin');
+        $errors      = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $uid      = (int)($_POST['user_id'] ?? 0);
+            $roleId   = (int)($_POST['role_id'] ?? 0);
+            $statusId = (int)($_POST['status_id'] ?? 0);
+            $errors   = $roleController->updateUserRoleAndStatus(
+                $uid,
+                $roleId,
+                $statusId,
+                $currentUser->getId(),
+                $_POST['csrf_token'] ?? null
+            );
+            if (empty($errors)) {
+                AuthController::flash("Role & status updated for user #{$uid}.");
+                header('Location: index.php?action=admin_roles');
+                exit;
+            }
+        }
+        $roles       = $roleController->getAllRoles();
+        $statuses    = $roleController->getAllStatuses();
+        $users       = $this->getAllUsers();
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_roles';
+        require dirname(__DIR__) . '/Views/Backoffice/manageRoles.php';
+        break;
+
+        }
     }
 }
