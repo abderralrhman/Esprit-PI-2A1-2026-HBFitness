@@ -208,7 +208,7 @@ final class PasskeyController
 
     private function loginOptions(): void
     {
-        if (AuthController::isAuthenticated()) {
+        if ($this->auth->getCurrentUser() !== null) {
             throw new PasskeyRequestException('Please log out before using passkey sign-in.', 409);
         }
         $remaining = $this->auth->getLoginLockRemaining();
@@ -227,7 +227,7 @@ final class PasskeyController
 
     private function verifyLogin(array $request): void
     {
-        if (AuthController::isAuthenticated()) {
+        if ($this->auth->getCurrentUser() !== null) {
             throw new PasskeyRequestException('Please log out before using passkey sign-in.', 409);
         }
         $remaining = $this->auth->getLoginLockRemaining();
@@ -483,23 +483,7 @@ final class PasskeyController
 
     private function ensureCredentialTable(): void
     {
-        $this->db->exec("
-            CREATE TABLE IF NOT EXISTS passkey_credentials (
-                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-                user_id INT UNSIGNED NOT NULL,
-                credential_id VARCHAR(1400) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-                public_key TEXT NOT NULL,
-                signature_counter INT UNSIGNED NOT NULL DEFAULT 0,
-                user_handle VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-                device_name VARCHAR(80) NOT NULL,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                last_used_at TIMESTAMP NULL DEFAULT NULL,
-                PRIMARY KEY (id),
-                UNIQUE KEY uk_passkey_credential_id (credential_id),
-                KEY idx_passkey_user_id (user_id),
-                CONSTRAINT fk_passkey_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-        ");
+        // Canonical schema installed via hbfitess.sql; no per-request DDL.
     }
 
     private function base64UrlEncode(string $value): string

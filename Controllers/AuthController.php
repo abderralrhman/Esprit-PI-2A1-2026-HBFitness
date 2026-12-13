@@ -79,15 +79,25 @@ class AuthController
         if (!self::isAuthenticated()) {
             return null;
         }
-        $user = $this->findById((int)$_SESSION['user_id']);
-        if (!$user || $user->getStatusName() !== 'active') {
+        try {
+            $user = $this->findById((int)$_SESSION['user_id']);
+        } catch (Throwable $e) {
+            error_log('[AuthController::getCurrentUser] Live account lookup failed: ' . $e->getMessage());
+            return null;
+        }
+        $sessionAuthVersion = $_SESSION['auth_version'] ?? null;
+        $authVersionValid = is_int($sessionAuthVersion) && $sessionAuthVersion === $user->getAuthVersion();
+        if (!$user || $user->getStatusName() !== 'active' || !$authVersionValid) {
             $wasSuspended = $user && $user->getStatusName() === 'suspended';
+            $wasRevoked   = $user && $user->getStatusName() === 'active' && !$authVersionValid;
             $this->logout();
             session_start();
             self::flash(
                 $wasSuspended
                     ? 'Your account has been suspended. Please contact an administrator.'
-                    : 'Your session is no longer valid. Please log in again.',
+                    : ($wasRevoked
+                        ? 'Your session has expired or been revoked. Please log in again.'
+                        : 'Your session is no longer valid. Please log in again.'),
                 'error'
             );
             return null;
@@ -267,22 +277,106 @@ class AuthController
     // =========================================================================
     // LOGIN (Email + Password, CSRF, brute-force protection, status check)
     // =========================================================================
-    public function getLoginLockRemaining(): int
+    private function rateLimitFile(string $scopeKey): string
     {
-        return max(0, (int)($_SESSION['login_lock_until'] ?? 0) - time());
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hbfit_rl_' . hash('sha256', $ip . '|' . strtolower(trim($scopeKey))) . '.json';
     }
 
-    public function recordLoginFailure(): bool
+    private function readRateLimitState(string $file): array
     {
+        if (!is_file($file)) {
+            return ['attempts' => 0, 'lock_until' => 0, 'updated_at' => 0];
+        }
+        $raw  = @file_get_contents($file);
+        $data = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($data)) {
+            return ['attempts' => 0, 'lock_until' => 0, 'updated_at' => 0];
+        }
+        $now = time();
+        if (($now - (int)($data['updated_at'] ?? 0)) > 900 && $now > (int)($data['lock_until'] ?? 0)) {
+            @unlink($file);
+            return ['attempts' => 0, 'lock_until' => 0, 'updated_at' => 0];
+        }
+        return [
+            'attempts'   => (int)($data['attempts'] ?? 0),
+            'lock_until' => (int)($data['lock_until'] ?? 0),
+            'updated_at' => (int)($data['updated_at'] ?? 0),
+        ];
+    }
+
+    private function writeRateLimitState(string $file, array $state): void
+    {
+        $state['updated_at'] = time();
+        @file_put_contents($file, json_encode($state), LOCK_EX);
+    }
+
+    public function getLoginLockRemaining(string $identifier = ''): int
+    {
+        $sessionRem = max(0, (int)($_SESSION['login_lock_until'] ?? 0) - time());
+        $ipState    = $this->readRateLimitState($this->rateLimitFile('ip_global'));
+        $ipRem      = max(0, $ipState['lock_until'] - time());
+        $idRem      = 0;
+        if (trim($identifier) !== '') {
+            $idState = $this->readRateLimitState($this->rateLimitFile($identifier));
+            $idRem   = max(0, $idState['lock_until'] - time());
+        }
+        return max($sessionRem, $ipRem, $idRem);
+    }
+
+    public function recordLoginFailure(string $identifier = ''): bool
+    {
+        $locked   = false;
         $attempts = (int)($_SESSION['login_attempts'] ?? 0) + 1;
         if ($attempts >= self::MAX_LOGIN_ATTEMPTS) {
             $_SESSION['login_lock_until'] = time() + self::LOCKOUT_SECONDS;
-            $_SESSION['login_attempts'] = 0;
-            return true;
+            $_SESSION['login_attempts']   = 0;
+            $locked = true;
+        } else {
+            $_SESSION['login_attempts'] = $attempts;
         }
 
-        $_SESSION['login_attempts'] = $attempts;
-        return false;
+        $keys = ['ip_global'];
+        if (trim($identifier) !== '') {
+            $keys[] = $identifier;
+        }
+        foreach ($keys as $k) {
+            $file  = $this->rateLimitFile($k);
+            $limit = $k === 'ip_global' ? (self::MAX_LOGIN_ATTEMPTS * 3) : self::MAX_LOGIN_ATTEMPTS;
+            $fp    = @fopen($file, 'c+');
+            if ($fp !== false) {
+                if (@flock($fp, LOCK_EX)) {
+                    $raw   = stream_get_contents($fp);
+                    $data  = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+                    $now   = time();
+                    $state = (is_array($data) && (($now - (int)($data['updated_at'] ?? 0)) <= 900 || $now <= (int)($data['lock_until'] ?? 0)))
+                        ? ['attempts' => (int)($data['attempts'] ?? 0), 'lock_until' => (int)($data['lock_until'] ?? 0), 'updated_at' => $now]
+                        : ['attempts' => 0, 'lock_until' => 0, 'updated_at' => $now];
+                    $state['attempts']++;
+                    if ($state['attempts'] >= $limit) {
+                        $state['lock_until'] = $now + self::LOCKOUT_SECONDS;
+                        $state['attempts']   = 0;
+                        $locked = true;
+                    }
+                    rewind($fp);
+                    ftruncate($fp, 0);
+                    fwrite($fp, (string)json_encode($state));
+                    fflush($fp);
+                    @flock($fp, LOCK_UN);
+                }
+                fclose($fp);
+                @chmod($file, 0600);
+            }
+        }
+
+        return $locked;
+    }
+
+    private function clearRateLimit(string $identifier = ''): void
+    {
+        if (trim($identifier) !== '') {
+            @unlink($this->rateLimitFile($identifier));
+        }
     }
 
     public function establishUserSession(User $user): void
@@ -294,6 +388,8 @@ class AuthController
         $_SESSION['status']        = $user->getStatusName();
         $_SESSION['last_activity'] = time();
         $_SESSION['login_time']    = date('Y-m-d H:i:s');
+        $_SESSION['auth_version']  = $user->getAuthVersion();
+        $this->clearRateLimit($user->getEmail());
         unset(
             $_SESSION['login_attempts'],
             $_SESSION['login_lock_until'],
@@ -309,13 +405,13 @@ class AuthController
             return ['Invalid security token. Please try again.'];
         }
 
-        $remaining = $this->getLoginLockRemaining();
+        $email    = trim((string)($post['email'] ?? ''));
+        $password = (string)($post['password'] ?? '');
+
+        $remaining = $this->getLoginLockRemaining($email);
         if ($remaining > 0) {
             return ["Too many failed login attempts. Please wait {$remaining} second(s) and try again."];
         }
-
-        $email    = trim((string)($post['email'] ?? ''));
-        $password = (string)($post['password'] ?? '');
 
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
             return ['Please enter a valid email address and password.'];
@@ -324,10 +420,12 @@ class AuthController
         $user = $this->findByEmail($email);
 
         if (!$user || !password_verify($password, $user->getPasswordHash())) {
-            if ($this->recordLoginFailure()) {
+            if ($this->recordLoginFailure($email)) {
                 return ['Too many failed login attempts. Login locked for ' . self::LOCKOUT_SECONDS . ' seconds.'];
             }
-            $left = self::MAX_LOGIN_ATTEMPTS - (int)($_SESSION['login_attempts'] ?? 0);
+            $idState = $this->readRateLimitState($this->rateLimitFile($email));
+            $used    = max((int)($_SESSION['login_attempts'] ?? 0), $idState['attempts']);
+            $left    = max(1, self::MAX_LOGIN_ATTEMPTS - $used);
             return ["Incorrect email or password. ({$left} attempt(s) remaining)"];
         }
 
@@ -347,30 +445,7 @@ class AuthController
         if ($this->passwordResetTableReady) {
             return;
         }
-
-        $this->db->exec('
-            CREATE TABLE IF NOT EXISTS password_reset_tokens (
-                id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-                user_id INT UNSIGNED NOT NULL,
-                token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-                expires_at DATETIME NOT NULL,
-                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (id),
-                UNIQUE KEY uk_password_reset_token_hash (token_hash),
-                KEY idx_password_reset_user_id (user_id),
-                KEY idx_password_reset_expires_at (expires_at),
-                CONSTRAINT fk_password_reset_user
-                    FOREIGN KEY (user_id) REFERENCES users (id)
-                    ON DELETE CASCADE
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-        ');
-        $index = $this->db->query("
-            SHOW INDEX FROM password_reset_tokens
-            WHERE Key_name = 'idx_password_reset_expires_at'
-        ");
-        if (!$index->fetch()) {
-            $this->db->exec('CREATE INDEX idx_password_reset_expires_at ON password_reset_tokens (expires_at)');
-        }
+        // Canonical schema installed via hbfitess.sql; only prune expired tokens (zero DDL).
         $this->db->exec('DELETE FROM password_reset_tokens WHERE expires_at <= CURRENT_TIMESTAMP');
         $this->passwordResetTableReady = true;
     }
@@ -522,29 +597,41 @@ class AuthController
         }
 
         $this->db->beginTransaction();
-        $stmt = $this->db->prepare('
-            SELECT user_id
-            FROM password_reset_tokens
-            WHERE token_hash = :token_hash AND expires_at > CURRENT_TIMESTAMP
-            LIMIT 1
-            FOR UPDATE
-        ');
-        $stmt->execute(['token_hash' => hash('sha256', $token)]);
-        $userId = $stmt->fetchColumn();
-        if (!$userId) {
-            $this->db->rollBack();
-            return ['This password reset link is invalid or has expired. Request a new link.'];
+        try {
+            $stmt = $this->db->prepare('
+                SELECT user_id
+                FROM password_reset_tokens
+                WHERE token_hash = :token_hash AND expires_at > CURRENT_TIMESTAMP
+                LIMIT 1
+                FOR UPDATE
+            ');
+            $stmt->execute(['token_hash' => hash('sha256', $token)]);
+            $userId = $stmt->fetchColumn();
+            if (!$userId) {
+                $this->db->rollBack();
+                return ['This password reset link is invalid or has expired. Request a new link.'];
+            }
+
+            $stmt = $this->db->prepare('
+                UPDATE users
+                SET password_hash = :password_hash, auth_version = auth_version + 1
+                WHERE id = :id
+            ');
+            $stmt->execute([
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'id'            => (int)$userId,
+            ]);
+
+            $stmt = $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id');
+            $stmt->execute(['user_id' => (int)$userId]);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('[AuthController::resetPassword] Transaction failed: ' . $e->getMessage());
+            return ['Unable to reset your password right now. Please try again.'];
         }
-
-        $stmt = $this->db->prepare('UPDATE users SET password_hash = :password_hash WHERE id = :id');
-        $stmt->execute([
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'id'            => (int)$userId,
-        ]);
-
-        $stmt = $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :user_id');
-        $stmt->execute(['user_id' => (int)$userId]);
-        $this->db->commit();
 
         return [];
     }

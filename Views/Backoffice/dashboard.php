@@ -104,6 +104,57 @@ ob_start();
     </div>
 </div>
 
+<!-- Cross-Module Platform Overview (All 7 Modules) -->
+<?php if (!empty($platformStats) && is_array($platformStats)): ?>
+<div class="hb-card mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-layer-group text-coral me-2"></i><?= tr('Platform Overview') ?></h2>
+    </div>
+    <div class="row g-3">
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=admin_articles" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Published Articles') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['published_articles'] ?? 0) ?></strong>
+                <div class="small text-silver"><?= (int)($platformStats['draft_articles'] ?? 0) ?> <?= tr('Drafts') ?></div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=admin_recipes" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Recipes') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['recipes'] ?? 0) ?></strong>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=admin_workouts" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Workout Programs') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['workout_plans'] ?? 0) ?></strong>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=market_admin" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Active Listings') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['available_listings'] ?? 0) ?></strong>
+                <div class="small text-coral"><?= (int)($platformStats['pending_orders'] ?? 0) ?> <?= tr('Pending') ?></div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=admin_sessions" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Upcoming Sessions') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['upcoming_sessions'] ?? 0) ?></strong>
+                <div class="small text-silver"><?= (int)($platformStats['confirmed_bookings'] ?? 0) ?> <?= tr('Bookings') ?></div>
+            </a>
+        </div>
+        <div class="col-6 col-md-4 col-xl-2">
+            <a href="index.php?action=admin_events" class="text-decoration-none d-block p-3 rounded border border-secondary h-100">
+                <small class="text-silver d-block"><?= tr('Upcoming Events') ?></small>
+                <strong class="h4 text-white mb-0"><?= (int)($platformStats['upcoming_events'] ?? 0) ?></strong>
+                <div class="small text-silver"><?= (int)($platformStats['event_registrations'] ?? 0) ?> <?= tr('Event Registrations') ?></div>
+            </a>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <!-- Recent Users Table -->
 <div class="hb-card">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">

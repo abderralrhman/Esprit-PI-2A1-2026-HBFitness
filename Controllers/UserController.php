@@ -274,18 +274,25 @@ class UserController
             return $errors;
         }
 
+        $shouldBumpAuthVersion = $password !== ''
+            || $roleId !== $existing->getRoleId()
+            || $statusId !== $existing->getStatusId()
+            || strtolower($email) !== strtolower($existing->getEmail());
+
+        $authVersionSql = $shouldBumpAuthVersion ? ', auth_version = auth_version + 1' : '';
+
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $this->db->prepare('
+            $stmt = $this->db->prepare("
                 UPDATE users
                 SET full_name = :full_name,
                     email = :email,
                     password_hash = :password_hash,
                     phone = :phone,
                     role_id = :role_id,
-                    status_id = :status_id
+                    status_id = :status_id{$authVersionSql}
                 WHERE id = :id
-            ');
+            ");
             $ok = $stmt->execute([
                 'full_name'     => $fullName,
                 'email'         => $email,
@@ -296,15 +303,15 @@ class UserController
                 'id'            => $id,
             ]);
         } else {
-            $stmt = $this->db->prepare('
+            $stmt = $this->db->prepare("
                 UPDATE users
                 SET full_name = :full_name,
                     email = :email,
                     phone = :phone,
                     role_id = :role_id,
-                    status_id = :status_id
+                    status_id = :status_id{$authVersionSql}
                 WHERE id = :id
-            ');
+            ");
             $ok = $stmt->execute([
                 'full_name' => $fullName,
                 'email'     => $email,
@@ -313,6 +320,16 @@ class UserController
                 'status_id' => $statusId,
                 'id'        => $id,
             ]);
+        }
+
+        if ($ok && $shouldBumpAuthVersion && $id === $currentAdminId && session_status() === PHP_SESSION_ACTIVE) {
+            $verStmt = $this->db->prepare('SELECT auth_version FROM users WHERE id = :id LIMIT 1');
+            $verStmt->execute(['id' => $id]);
+            $newVer = $verStmt->fetchColumn();
+            if ($newVer !== false) {
+                session_regenerate_id(true);
+                $_SESSION['auth_version'] = (int)$newVer;
+            }
         }
 
         return $ok ? [] : ['Failed to update user account.'];
@@ -337,9 +354,19 @@ class UserController
             return ['User account not found.'];
         }
 
-        $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
-        $ok   = $stmt->execute(['id' => $id]);
-        return ($ok && $stmt->rowCount() > 0) ? [] : ['Failed to delete user account.'];
+        try {
+            $stmt = $this->db->prepare('DELETE FROM users WHERE id = :id');
+            $ok   = $stmt->execute(['id' => $id]);
+            return ($ok && $stmt->rowCount() > 0) ? [] : ['Failed to delete user account.'];
+        } catch (PDOException $e) {
+            error_log('[UserController::deleteUser] ' . $e->getMessage());
+            $sqlState = (string)$e->getCode();
+            $driverCode = (int)($e->errorInfo[1] ?? 0);
+            if ($sqlState === '23000' || $driverCode === 1451) {
+                return ['This user cannot be deleted because they have associated records (such as coaching sessions or moderation logs). Consider suspending the account instead to preserve data integrity.'];
+            }
+            return ['Unable to delete this user account due to a database error.'];
+        }
     }
 
     // =========================================================================
@@ -351,11 +378,22 @@ class UserController
             return ['Invalid security token. Please try again.'];
         }
 
+        $credStmt = $this->db->prepare('SELECT email, password_hash FROM users WHERE id = :id LIMIT 1');
+        $credStmt->execute(['id' => $userId]);
+        $existingCred = $credStmt->fetch();
+        if (!$existingCred) {
+            return ['User account not found.'];
+        }
+
         $fullName        = trim((string)($post['full_name'] ?? ''));
         $email           = trim((string)($post['email'] ?? ''));
         $phone           = trim((string)($post['phone'] ?? ''));
+        $currentPassword = (string)($post['current_password'] ?? '');
         $newPassword     = (string)($post['new_password'] ?? '');
         $confirmPassword = (string)($post['new_password_confirm'] ?? '');
+
+        $emailChanged    = strtolower($email) !== strtolower((string)$existingCred['email']);
+        $passwordChanged = $newPassword !== '';
 
         $errors = [];
         if ($fullName === '' || mb_strlen($fullName) < 3 || mb_strlen($fullName) > 120 || !preg_match('/^[\p{L}\s\-\'\.]+$/u', $fullName)) {
@@ -369,7 +407,14 @@ class UserController
         if ($phone !== '' && !preg_match('/^\+?[0-9\s\-]{8,20}$/', $phone)) {
             $errors[] = 'Phone number must contain 8 to 20 digits.';
         }
-        if ($newPassword !== '') {
+        if ($emailChanged || $passwordChanged) {
+            if ($currentPassword === '') {
+                $errors[] = 'Current password is required to change your email address or password.';
+            } elseif (!password_verify($currentPassword, (string)$existingCred['password_hash'])) {
+                $errors[] = 'Your current password is incorrect.';
+            }
+        }
+        if ($passwordChanged) {
             if (mb_strlen($newPassword) < 8 || !preg_match('/[A-Za-z]/', $newPassword) || !preg_match('/[0-9]/', $newPassword)) {
                 $errors[] = 'New password must be at least 8 characters and include letters and digits.';
             }
@@ -382,33 +427,120 @@ class UserController
             return $errors;
         }
 
-        if ($newPassword !== '') {
-            $stmt = $this->db->prepare('
-                UPDATE users
-                SET full_name = :full_name, email = :email, phone = :phone, password_hash = :password_hash
-                WHERE id = :id
-            ');
-            $ok = $stmt->execute([
-                'full_name'     => $fullName,
-                'email'         => $email,
-                'phone'         => $phone !== '' ? $phone : null,
-                'password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
-                'id'            => $userId,
-            ]);
-        } else {
-            $stmt = $this->db->prepare('
-                UPDATE users
-                SET full_name = :full_name, email = :email, phone = :phone
-                WHERE id = :id
-            ');
-            $ok = $stmt->execute([
-                'full_name' => $fullName,
-                'email'     => $email,
-                'phone'     => $phone !== '' ? $phone : null,
-                'id'        => $userId,
-            ]);
+        $securitySensitive = $passwordChanged || $emailChanged;
+        try {
+            $this->db->beginTransaction();
+            if ($passwordChanged) {
+                $stmt = $this->db->prepare('
+                    UPDATE users
+                    SET full_name = :full_name, email = :email, phone = :phone,
+                        password_hash = :password_hash, auth_version = auth_version + 1
+                    WHERE id = :id
+                ');
+                $ok = $stmt->execute([
+                    'full_name'     => $fullName,
+                    'email'         => $email,
+                    'phone'         => $phone !== '' ? $phone : null,
+                    'password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
+                    'id'            => $userId,
+                ]);
+            } else {
+                $authBumpSql = $emailChanged ? ', auth_version = auth_version + 1' : '';
+                $stmt = $this->db->prepare("
+                    UPDATE users
+                    SET full_name = :full_name, email = :email, phone = :phone{$authBumpSql}
+                    WHERE id = :id
+                ");
+                $ok = $stmt->execute([
+                    'full_name' => $fullName,
+                    'email'     => $email,
+                    'phone'     => $phone !== '' ? $phone : null,
+                    'id'        => $userId,
+                ]);
+            }
+
+            if ($ok && $securitySensitive) {
+                $delTok = $this->db->prepare('DELETE FROM password_reset_tokens WHERE user_id = :id');
+                $delTok->execute(['id' => $userId]);
+            }
+
+            $newAuthVersion = null;
+            if ($ok && $securitySensitive) {
+                $verStmt = $this->db->prepare('SELECT auth_version FROM users WHERE id = :id LIMIT 1');
+                $verStmt->execute(['id' => $userId]);
+                $verVal = $verStmt->fetchColumn();
+                if ($verVal !== false) {
+                    $newAuthVersion = (int)$verVal;
+                }
+            }
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            error_log('[UserController::updateOwnProfile] ' . $e->getMessage());
+            return ['Unable to update your profile. Please try again.'];
+        }
+
+        if ($ok && $securitySensitive && session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+            if ($newAuthVersion !== null) {
+                $_SESSION['auth_version'] = $newAuthVersion;
+            }
         }
 
         return $ok ? [] : ['Unable to update your profile. Please try again.'];
+    }
+
+    /**
+     * Read-only cross-module activity counts for a specific user (used in Backoffice User Details).
+     */
+    public function getUserCrossModuleSummary(int $userId): array
+    {
+        $stmt = $this->db->prepare('
+            SELECT
+                (SELECT COUNT(*) FROM articles WHERE author_id = :u1 AND deleted_at IS NULL) AS articles,
+                (SELECT COUNT(*) FROM recipes WHERE author_id = :u2) AS recipes,
+                (SELECT COUNT(*) FROM booking WHERE user_id = :u3 AND status = "confirmed") AS bookings,
+                (SELECT COUNT(*) FROM event_registrations WHERE user_id = :u4) AS event_registrations,
+                (SELECT COUNT(*) FROM market_order WHERE buyer_id = :u5) AS market_orders
+        ');
+        $stmt->execute([
+            'u1' => $userId,
+            'u2' => $userId,
+            'u3' => $userId,
+            'u4' => $userId,
+            'u5' => $userId,
+        ]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        return [
+            'articles' => (int)($row['articles'] ?? 0),
+            'recipes' => (int)($row['recipes'] ?? 0),
+            'bookings' => (int)($row['bookings'] ?? 0),
+            'event_registrations' => (int)($row['event_registrations'] ?? 0),
+            'market_orders' => (int)($row['market_orders'] ?? 0),
+        ];
+    }
+
+    /**
+     * Aggregate 7-module platform statistics for the unified Admin Backoffice Dashboard.
+     */
+    public function getPlatformOverviewStats(): array
+    {
+        $row = $this->db->query("
+            SELECT
+                (SELECT COUNT(*) FROM articles WHERE status = 'published' AND deleted_at IS NULL) AS published_articles,
+                (SELECT COUNT(*) FROM articles WHERE status = 'draft' AND deleted_at IS NULL) AS draft_articles,
+                (SELECT COUNT(*) FROM recipes) AS recipes,
+                (SELECT COUNT(*) FROM workout_plans) AS workout_plans,
+                (SELECT COUNT(*) FROM listing WHERE status = 'available') AS available_listings,
+                (SELECT COUNT(*) FROM market_order WHERE status = 'pending') AS pending_orders,
+                (SELECT COUNT(*) FROM training_session WHERE start_at > NOW()) AS upcoming_sessions,
+                (SELECT COUNT(*) FROM booking WHERE status = 'confirmed') AS confirmed_bookings,
+                (SELECT COUNT(*) FROM events WHERE event_date > NOW()) AS upcoming_events,
+                (SELECT COUNT(*) FROM event_registrations) AS event_registrations
+        ")->fetch(PDO::FETCH_ASSOC) ?: [];
+
+        return array_map('intval', $row);
     }
 }
