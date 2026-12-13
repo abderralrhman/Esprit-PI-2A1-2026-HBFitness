@@ -219,6 +219,48 @@ class CommentController
         return $stmt->fetchAll();
     }
 
+    /**
+     * Fetches all reports submitted for a specific comment (Admin Comment Inspection).
+     */
+    public function getReportsForComment(int $commentId): array
+    {
+        if ($commentId <= 0) {
+            return [];
+        }
+        $stmt = $this->db->prepare("
+            SELECT cr.id, cr.comment_id, cr.reason, cr.details, cr.status, cr.created_at, cr.reviewed_at,
+                   reporter.full_name AS reporter_name,
+                   reviewer.full_name AS reviewer_name
+            FROM comment_reports cr
+            INNER JOIN users reporter ON reporter.id = cr.reporter_id
+            LEFT JOIN users reviewer ON reviewer.id = cr.reviewed_by
+            WHERE cr.comment_id = :cid
+            ORDER BY cr.created_at DESC
+        ");
+        $stmt->execute(['cid' => $commentId]);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Fetches moderation audit trail entries for a specific comment (Admin Comment Inspection).
+     */
+    public function getModerationHistoryForComment(int $commentId): array
+    {
+        if ($commentId <= 0) {
+            return [];
+        }
+        $stmt = $this->db->prepare("
+            SELECT ml.id, ml.comment_id, ml.action, ml.note, ml.created_at,
+                   u.full_name AS admin_name
+            FROM comment_moderation_logs ml
+            INNER JOIN users u ON u.id = ml.admin_id
+            WHERE ml.comment_id = :cid
+            ORDER BY ml.created_at DESC
+        ");
+        $stmt->execute(['cid' => $commentId]);
+        return $stmt->fetchAll();
+    }
+
     // =========================================================================
     // OWNERSHIP & VALIDATION
     // =========================================================================
@@ -322,7 +364,24 @@ class CommentController
                 'parent_id'  => $resolvedParentId,
             ]);
             if ($ok) {
+                $newCommentId = (int)$this->db->lastInsertId();
                 $_SESSION['last_comment_ts'] = time();
+                if ($resolvedParentId !== null && $resolvedParentId > 0) {
+                    $pStmt = $this->db->prepare('SELECT user_id FROM comments WHERE id = :pid LIMIT 1');
+                    $pStmt->execute(['pid' => $resolvedParentId]);
+                    $parentAuthorId = (int)$pStmt->fetchColumn();
+                    if ($parentAuthorId > 0 && $parentAuthorId !== (int)$currentUser['id']) {
+                        require_once __DIR__ . '/../../Models/AdvancedFeaturesRepository.php';
+                        (new AdvancedFeaturesRepository($this->db))->notify(
+                            $parentAuthorId,
+                            'blog_reply',
+                            'New Reply to Your Comment',
+                            ($currentUser['full_name'] ?? 'A member') . ' replied to your Blog comment.',
+                            'index.php?action=article_details&id=' . $articleId . '#comments',
+                            'blog_reply_' . $newCommentId
+                        );
+                    }
+                }
                 return [];
             }
             return ['Failed to save your comment.'];
@@ -451,6 +510,9 @@ class CommentController
         $details = trim((string)($post['details'] ?? ''));
         if (!isset(self::VALID_REPORT_REASONS[$reason])) {
             return ['Please select a valid report reason.'];
+        }
+        if (mb_strlen($details) > 500) {
+            return ['Report details cannot exceed 500 characters.'];
         }
 
         $dup = $this->db->prepare('SELECT id FROM comment_reports WHERE comment_id = :cid AND reporter_id = :rid LIMIT 1');

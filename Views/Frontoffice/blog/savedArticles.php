@@ -2,29 +2,29 @@
 /**
  * Views/Frontoffice/blog/savedArticles.php — User's Bookmarked / Saved Articles (Feature 03)
  */
-$title = 'My Saved Articles — HB FITNESS Blog';
+$title = tr('My Saved Articles — HB FITNESS Blog');
 ob_start();
 ?>
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Personal Library</span>
-            <h1 class="h2 mb-1">My Saved Articles</h1>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Personal Library') ?></span>
+            <h1 class="h2 mb-1"><?= tr('My Saved Articles') ?></h1>
             <p class="text-silver mb-0">
-                You have <?= count($savedArticles) ?> bookmarked article<?= count($savedArticles) === 1 ? '' : 's' ?> ready to revisit anytime.
+                <?= tr('Saved Articles') ?>: <?= count($savedArticles) ?>
             </p>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            <i class="fa-solid fa-newspaper me-1"></i>Explore All Articles
+            <i class="fa-solid fa-newspaper me-1"></i><?= tr('Explore All Articles') ?>
         </a>
     </div>
 
     <?php if (empty($savedArticles)): ?>
         <div class="hb-card hb-empty-state reveal">
             <i class="fa-regular fa-bookmark"></i>
-            <h4>No Saved Articles Yet</h4>
-            <p class="mb-3">Click the Save button on any article to keep training and nutrition guides in your personal library.</p>
-            <a href="index.php?action=articles" class="btn btn-hb-primary btn-sm">Browse Articles</a>
+            <h4><?= tr('No Saved Articles Yet') ?></h4>
+            <p class="mb-3"><?= tr('Click the Save button on any article to keep training and nutrition guides in your personal library.') ?></p>
+            <a href="index.php?action=articles" class="btn btn-hb-primary btn-sm"><?= tr('Browse Articles') ?></a>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -47,7 +47,7 @@ ob_start();
 
                         <div class="hb-article-meta">
                             <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
-                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min read</span>
+                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min read') ?></span>
                         </div>
 
                         <h2 class="hb-article-title">
@@ -65,10 +65,10 @@ ob_start();
                                     data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>"
                                     aria-pressed="true">
                                 <i class="fa-solid fa-bookmark"></i>
-                                <span class="hb-engage-label">Saved</span>
+                                <span class="hb-engage-label"><?= tr('Saved') ?></span>
                             </button>
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm">
-                                Read <i class="fa-solid fa-arrow-right ms-1"></i>
+                                <?= tr('Read') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
                             </a>
                         </div>
                     </article>
