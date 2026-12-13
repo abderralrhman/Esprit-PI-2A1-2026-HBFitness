@@ -33,7 +33,12 @@ ob_start();
                         <?= htmlspecialchars(date('M j, Y \a\t H:i', strtotime($session->getStartAt())), ENT_QUOTES, 'UTF-8') ?>
                     </p>
                     <p class="text-silver mb-2"><i class="fa-solid fa-clock me-2 text-coral"></i><?= $session->getDurationMin() ?> <?= tr('minutes') ?></p>
-                    <p class="text-silver mb-2"><i class="fa-solid fa-user-tie me-2 text-coral"></i><?= htmlspecialchars($session->getCoachName(), ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="text-silver mb-2">
+                        <i class="fa-solid fa-user-tie me-2 text-coral"></i><?= htmlspecialchars($session->getCoachName(), ENT_QUOTES, 'UTF-8') ?>
+                        <?php if (!empty($verifiedCoachIds[$session->getCoachId()])): ?>
+                            <span class="hb-badge hb-badge-active ms-1" style="font-size:0.65rem;"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
+                        <?php endif; ?>
+                    </p>
                     <p class="text-silver mb-4"><i class="fa-solid fa-map-pin me-2 text-coral"></i><?= htmlspecialchars($session->getLocation(), ENT_QUOTES, 'UTF-8') ?></p>
                     <div class="mt-auto">
                         <?php if (!$currentUser): ?>

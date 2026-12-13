@@ -28,7 +28,9 @@ final class SessionController
         if ($duration < 15 || $duration > 300) $errors['duration_min'] = 'Duration must be between 15 and 300 minutes.';
         if ($capacity < 1 || $capacity > 100) $errors['max_participants'] = 'Capacity must be between 1 and 100.';
         if ($location === '' || mb_strlen($location) > 150) $errors['location'] = 'Enter a location or meeting link (1–150 characters).';
-        if ($coachId < 1) $errors['coach_id'] = 'Choose a coach.';
+        if ($coachId < 1 || !$this->sessions->isEligibleCoach($coachId)) {
+            $errors['coach_id'] = 'Choose an active coach or administrator.';
+        }
 
         return $errors;
     }

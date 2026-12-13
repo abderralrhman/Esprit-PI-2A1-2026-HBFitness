@@ -2,13 +2,22 @@
 ob_start();
 ?>
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <div><div class="eyebrow mb-1"><?= tr('Coaching sessions') ?></div><h1 class="h3 text-uppercase mb-0"><?= $editing ? 'Edit Session' : 'Create Session' ?></h1></div>
+    <div><div class="eyebrow mb-1"><?= tr('Coaching sessions') ?></div><h1 class="h3 text-uppercase mb-0"><?= tr($editing ? 'Edit Session' : 'Create Session') ?></h1></div>
 </div>
 
 <div class="row g-4">
     <div class="col-xl-4">
         <div class="hb-card">
-            <form method="post" action="index.php?action=<?= $editing ? ($currentUser->getRoleName() === 'admin' ? 'admin_edit_session&id=' : 'coach_edit_session&id=') . $editing->getId() : ($currentUser->getRoleName() === 'admin' ? 'admin_create_session' : 'coach_create_session') ?>">
+            <?php if (!empty($errors)): ?>
+                <div class="hb-alert hb-alert-error mb-3" role="alert">
+                    <ul class="mb-0 ps-3 small">
+                        <?php foreach ($errors as $errMsg): ?>
+                            <li><?= htmlspecialchars(tr((string)$errMsg), ENT_QUOTES, 'UTF-8') ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+            <form method="post" action="index.php?action=<?= $editing ? ($currentUser->getRoleName() === 'admin' ? 'admin_edit_session&id=' : 'coach_edit_session&id=') . $editing->getId() : ($currentUser->getRoleName() === 'admin' ? 'admin_create_session' : 'coach_create_session') ?>" data-validate-form="coaching_session" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="mb-3">
                     <label class="form-label"><?= tr('Title') ?></label>
@@ -35,11 +44,13 @@ ob_start();
                 </div>
                 <div class="mb-3">
                     <label class="form-label"><?= tr('Capacity') ?></label>
-                    <input class="form-control" type="number" min="1" max="100" name="max_participants" value="<?= (int)$old['max_participants'] ?>">
+                    <input class="form-control" type="number" min="1" max="100" name="max_participants" value="<?= (int)$old['max_participants'] ?>" required>
+                    <?php if (!empty($errors['max_participants'])): ?><div class="text-danger small mt-1"><?= htmlspecialchars(tr($errors['max_participants']), ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
                 </div>
                 <div class="mb-3">
                     <label class="form-label"><?= tr('Location / meeting link') ?></label>
-                    <input class="form-control" name="location" maxlength="150" value="<?= htmlspecialchars($old['location'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input class="form-control" name="location" maxlength="150" value="<?= htmlspecialchars($old['location'], ENT_QUOTES, 'UTF-8') ?>" required>
+                    <?php if (!empty($errors['location'])): ?><div class="text-danger small mt-1"><?= htmlspecialchars(tr($errors['location']), ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
                 </div>
                 <div class="mb-4">
                     <label class="form-label"><?= tr('Coach') ?></label>
@@ -48,8 +59,9 @@ ob_start();
                             <option value="<?= (int)$coach['id'] ?>" <?= (int)$old['coach_id']===(int)$coach['id']?'selected':'' ?>><?= htmlspecialchars($coach['full_name'], ENT_QUOTES, 'UTF-8') ?></option>
                         <?php endforeach; ?>
                     </select>
+                    <?php if (!empty($errors['coach_id'])): ?><div class="text-danger small mt-1"><?= htmlspecialchars(tr($errors['coach_id']), ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
                 </div>
-                <button class="btn btn-hb-primary w-100"><i class="fa-solid fa-floppy-disk me-1"></i><?= $editing ? 'Save Changes' : 'Create Session' ?></button>
+                <button type="submit" class="btn btn-hb-primary w-100"><i class="fa-solid fa-floppy-disk me-1"></i><?= tr($editing ? 'Save Changes' : 'Create Session') ?></button>
                 <?php if ($editing): ?><a href="index.php?action=admin_sessions" class="btn btn-hb-outline w-100 mt-2"><?= tr('Cancel Editing') ?></a><?php endif; ?>
             </form>
         </div>
@@ -71,7 +83,7 @@ ob_start();
                                 <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_session_bookings' : 'coach_session_bookings' ?>&id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-users"></i></a>
                                 <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_edit_session' : 'coach_edit_session' ?>&id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-pen"></i></a>
                                 <?php if ($currentUser->getRoleName() === 'admin'): ?>
-                                    <form method="post" action="index.php?action=admin_delete_session" class="d-inline" onsubmit="return confirm('Delete this session and all bookings?');">
+                                    <form method="post" action="index.php?action=admin_delete_session" class="d-inline" data-confirm="Delete this session?">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="id" value="<?= $session->getId() ?>">
                                         <button class="btn btn-hb-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
