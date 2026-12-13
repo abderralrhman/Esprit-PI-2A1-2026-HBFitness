@@ -173,4 +173,4 @@ $title = isset($selectedListing) && $selectedListing
     ? $selectedListing['title'] . ' — ' . tr('Marketplace')
     : tr('Marketplace') . ' — ' . tr('HB FITNESS');
 $currentPage = 'store';
-require __DIR__ . '/../layout.php';
+require __DIR__ . '/../../layout.php';
