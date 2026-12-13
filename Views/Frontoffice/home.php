@@ -8,7 +8,7 @@ ob_start();
 ?>
 <section class="fo-hero">
     <div class="container">
-        <div class="row align-items-center g-5">
+        <div class="row align-items-center gy-5 gx-lg-5">
             <div class="col-lg-6 reveal">
                 <span class="hb-badge hb-badge-admin mb-3">
                     <i class="fa-solid fa-fire-flame-curved"></i> <?= tr('HB FITNESS · TRAIN SMART. REUSE MORE.') ?>
@@ -52,8 +52,8 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <div class="col-lg-6 reveal">
-                <div class="fo-hero-visual">
+            <div class="col-lg-6 reveal" style="overflow:hidden;">
+                <div class="fo-hero-visual" style="max-width:100%;overflow:hidden;">
                     <div class="pulse-ring r1"></div>
                     <div class="pulse-ring r2"></div>
                     <div class="pulse-ring r3"></div>
