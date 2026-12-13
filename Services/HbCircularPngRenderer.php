@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once dirname(__DIR__) . '/vendor/autoload.php';
+require_once __DIR__ . '/../vendor/autoload.php';
 
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Encoder\Encoder;
@@ -67,8 +67,7 @@ final class HbCircularPngRenderer
         // LOAD HB LOGO
         // ============================================
 
-        $logoPath = dirname(__DIR__) .
-            '/Views/assets/images/hb-qr-center-logo.png';
+        $logoPath = __DIR__ . '/../Views/assets/images/hb-qr-center-logo.png';
 
         if (!is_file($logoPath) || !is_readable($logoPath)) {
             throw new RuntimeException('HB QR logo not found.');

@@ -144,7 +144,7 @@ class ArticleController
         $categories       = $categoryTagController->getAllCategories(true);
         $csrfToken        = $blogAuth->getCsrfToken();
         $currentPage      = 'blog';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/home.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/home.php';
         break;
 
     case 'articles':
@@ -179,7 +179,7 @@ class ArticleController
         $authorInfo  = (!$onlyMine && $authorFilter) ? $this->getAuthorSummary($authorFilter) : null;
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = 'articles';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/listArticles.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/listArticles.php';
         break;
 
     case 'article_details':
@@ -220,11 +220,11 @@ class ArticleController
         $linkedRecipe    = $article->getRecipeId() !== null
             ? (new RecipeRepository($pdo))->find($article->getRecipeId())
             : null;
-        require_once dirname(__DIR__, 2) . '/Models/AdvancedFeaturesRepository.php';
+        require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
         $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
         $csrfToken       = $blogAuth->getCsrfToken();
         $currentPage     = 'articles';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/articleDetails.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/articleDetails.php';
         break;
 
     case 'saved_articles':
@@ -232,7 +232,7 @@ class ArticleController
         $savedArticles = $engagementController->getSavedArticles((int)$currentUser['id']);
         $csrfToken     = $blogAuth->getCsrfToken();
         $currentPage   = 'saved_articles';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/savedArticles.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/savedArticles.php';
         break;
 
     case 'ajax_toggle_like':
@@ -312,7 +312,7 @@ class ArticleController
         }
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = 'articles';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/createComment.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/createComment.php';
         break;
 
     case 'update_comment':
@@ -354,7 +354,7 @@ class ArticleController
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
         $pageHeading = $isAdminContext ? 'Edit Comment' : '';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/updateComment.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/updateComment.php';
         break;
 
     case 'delete_comment':
@@ -387,14 +387,14 @@ class ArticleController
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = $isAdminContext ? 'admin_comments' : 'my_comments';
         $pageHeading = $isAdminContext ? 'Confirm Comment Deletion' : '';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/deleteComment.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/deleteComment.php';
         break;
 
     case 'my_comments':
         $currentUser = $blogAuth->requireAuth();
         $comments    = $commentController->getCommentsByUser((int)$currentUser['id']);
         $currentPage = 'my_comments';
-        require dirname(__DIR__, 2) . '/Views/Frontoffice/blog/myComments.php';
+        require __DIR__ . '/../../Views/Frontoffice/blog/myComments.php';
         break;
 
     // =========================================================================
@@ -464,7 +464,7 @@ class ArticleController
         }
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = $currentUser['role'] === 'admin' ? 'admin_create_article' : 'create_article';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/createArticle.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/createArticle.php';
         break;
 
     case 'update_article':
@@ -543,7 +543,7 @@ class ArticleController
         }
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/updateArticle.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/updateArticle.php';
         break;
 
     case 'delete_article':
@@ -570,7 +570,7 @@ class ArticleController
         }
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = $currentUser['role'] === 'admin' ? 'admin_articles' : 'articles';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/deleteArticle.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/deleteArticle.php';
         break;
 
     case 'restore_article':
@@ -610,7 +610,7 @@ class ArticleController
         $csrfToken      = $blogAuth->getCsrfToken();
         $currentPage    = 'admin_blog_dashboard';
         $pageHeading    = 'Blog Overview & Analytics';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/dashboard.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/dashboard.php';
         break;
 
     case 'admin_articles':
@@ -637,7 +637,7 @@ class ArticleController
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = 'admin_articles';
         $pageHeading = 'Manage Blog Articles';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/listArticles.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/listArticles.php';
         break;
 
     case 'admin_article_details':
@@ -674,12 +674,12 @@ class ArticleController
         $linkedRecipe    = $article->getRecipeId() !== null
             ? (new RecipeRepository($pdo))->find($article->getRecipeId())
             : null;
-        require_once dirname(__DIR__, 2) . '/Models/AdvancedFeaturesRepository.php';
+        require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
         $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
         $csrfToken       = $blogAuth->getCsrfToken();
         $currentPage     = $isPreviewMode ? 'admin_article_preview' : 'admin_article_details';
         $pageHeading     = $isPreviewMode ? 'Article Preview (Backoffice)' : 'Article Details (Backoffice)';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/articleDetails.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/articleDetails.php';
         break;
 
     case 'admin_comment_details':
@@ -704,7 +704,7 @@ class ArticleController
         $csrfToken      = $blogAuth->getCsrfToken();
         $currentPage    = 'admin_comment_details';
         $pageHeading    = 'Comment Moderation Details';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/commentDetails.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/commentDetails.php';
         break;
 
     case 'admin_toggle_featured':
@@ -747,7 +747,7 @@ class ArticleController
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = 'admin_blog_taxonomy';
         $pageHeading = 'Categories & Tags';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/taxonomy.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/taxonomy.php';
         break;
 
     case 'admin_blog_trash':
@@ -756,7 +756,7 @@ class ArticleController
         $csrfToken   = $blogAuth->getCsrfToken();
         $currentPage = 'admin_blog_trash';
         $pageHeading = 'Blog Recycle Bin (Trash)';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/trash.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/trash.php';
         break;
 
     case 'admin_comments':
@@ -795,7 +795,7 @@ class ArticleController
         $csrfToken     = $blogAuth->getCsrfToken();
         $currentPage   = 'admin_comments';
         $pageHeading   = 'Comments Moderation';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/manageComments.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/manageComments.php';
         break;
 
     case 'admin_blog_analytics':
@@ -805,7 +805,7 @@ class ArticleController
         $analytics   = $this->getAdvancedAnalytics($dateFrom ?: null, $dateTo ?: null);
         $currentPage = 'admin_blog_analytics';
         $pageHeading = 'Blog Analytics & Reports';
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/analytics.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/analytics.php';
         break;
 
     case 'export_blog_csv':
@@ -850,7 +850,7 @@ class ArticleController
         $rows        = $this->getExportRows($dateFrom ?: null, $dateTo ?: null, $authorScope);
         $analytics   = $currentUser['role'] === 'admin' ? $this->getAdvancedAnalytics($dateFrom ?: null, $dateTo ?: null) : null;
         $coachStats  = $currentUser['role'] === 'coach' ? $this->getCoachOwnStats((int)$currentUser['id']) : null;
-        require dirname(__DIR__, 2) . '/Views/Backoffice/blog/printReport.php';
+        require __DIR__ . '/../../Views/Backoffice/blog/printReport.php';
         exit;
 
         }

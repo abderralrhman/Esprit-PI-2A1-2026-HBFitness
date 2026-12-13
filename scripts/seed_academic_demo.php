@@ -31,8 +31,8 @@ if (mb_strlen($demoPass) < 8 || !preg_match('/[A-Za-z]/', $demoPass) || !preg_ma
     exit(1);
 }
 
-require_once dirname(__DIR__) . '/config/database.php';
-require_once dirname(__DIR__) . '/Models/AdvancedFeaturesRepository.php';
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../Models/Shared/AdvancedFeaturesRepository.php';
 
 $pdo = Database::getConnexion();
 if (Database::getDatabaseName() !== $targetDb) {

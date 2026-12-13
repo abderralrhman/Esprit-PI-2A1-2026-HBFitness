@@ -62,26 +62,26 @@ require_once __DIR__ . '/config/database.php';
 
 initialize_language($isHttps);
 
-require_once __DIR__ . '/Controllers/AuthController.php';
-require_once __DIR__ . '/Controllers/UserController.php';
-require_once __DIR__ . '/Controllers/RoleController.php';
-require_once __DIR__ . '/Controllers/WorkoutController.php';
-require_once __DIR__ . '/Controllers/RecipeController.php';
-require_once __DIR__ . '/Controllers/SessionController.php';
-require_once __DIR__ . '/Controllers/FitnessAssistantController.php';
-require_once __DIR__ . '/Controllers/EventController.php';
-require_once __DIR__ . '/Controllers/SponsorController.php';
-require_once __DIR__ . '/Controllers/PageController.php';
-require_once __DIR__ . '/Controllers/AdvancedFeaturesController.php';
-require_once __DIR__ . '/Controllers/QrCheckinController.php';
-require_once __DIR__ . '/Controllers/PasskeyController.php';
+require_once __DIR__ . '/Controllers/User/AuthController.php';
+require_once __DIR__ . '/Controllers/User/UserController.php';
+require_once __DIR__ . '/Controllers/User/RoleController.php';
+require_once __DIR__ . '/Controllers/Workout/WorkoutController.php';
+require_once __DIR__ . '/Controllers/Nutrition/RecipeController.php';
+require_once __DIR__ . '/Controllers/Coaching/SessionController.php';
+require_once __DIR__ . '/Controllers/Shared/FitnessAssistantController.php';
+require_once __DIR__ . '/Controllers/Events/EventController.php';
+require_once __DIR__ . '/Controllers/Events/SponsorController.php';
+require_once __DIR__ . '/Controllers/Marketplace/PageController.php';
+require_once __DIR__ . '/Controllers/Shared/AdvancedFeaturesController.php';
+require_once __DIR__ . '/Controllers/Shared/QrCheckinController.php';
+require_once __DIR__ . '/Controllers/User/PasskeyController.php';
 
-require_once __DIR__ . '/Models/RecipeRepository.php';
-require_once __DIR__ . '/Models/SessionRepository.php';
-require_once __DIR__ . '/Models/MarketplaceRepository.php';
-require_once __DIR__ . '/Models/SponsorRepository.php';
-require_once __DIR__ . '/Models/EventRepository.php';
-require_once __DIR__ . '/Models/EventRegistrationRepository.php';
+require_once __DIR__ . '/Models/Nutrition/RecipeRepository.php';
+require_once __DIR__ . '/Models/Coaching/SessionRepository.php';
+require_once __DIR__ . '/Models/Marketplace/MarketplaceRepository.php';
+require_once __DIR__ . '/Models/Events/SponsorRepository.php';
+require_once __DIR__ . '/Models/Events/EventRepository.php';
+require_once __DIR__ . '/Models/Events/EventRegistrationRepository.php';
 
 require_once __DIR__ . '/Controllers/Blog/BlogAuthAdapter.php';
 require_once __DIR__ . '/Controllers/Blog/BlogContentService.php';

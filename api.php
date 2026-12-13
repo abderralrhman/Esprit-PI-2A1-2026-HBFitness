@@ -23,9 +23,9 @@ if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activit
 $_SESSION['last_activity'] = time();
 
 require_once __DIR__ . '/config/database.php';
-require_once __DIR__ . '/Controllers/AuthController.php';
-require_once __DIR__ . '/Models/MarketplaceRepository.php';
-require_once __DIR__ . '/Controllers/ApiController.php';
+require_once __DIR__ . '/Controllers/User/AuthController.php';
+require_once __DIR__ . '/Models/Marketplace/MarketplaceRepository.php';
+require_once __DIR__ . '/Controllers/Marketplace/ApiController.php';
 
 try {
     $authController = new AuthController();

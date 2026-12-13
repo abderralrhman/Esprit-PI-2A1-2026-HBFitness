@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../Models/Blog/Comment.php';
+require_once __DIR__ . '/Comment.php';
 require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
 
 /**
@@ -372,7 +372,7 @@ class CommentRepository
                     $pStmt->execute(['pid' => $resolvedParentId]);
                     $parentAuthorId = (int)$pStmt->fetchColumn();
                     if ($parentAuthorId > 0 && $parentAuthorId !== (int)$currentUser['id']) {
-                        require_once __DIR__ . '/../../Models/AdvancedFeaturesRepository.php';
+                        require_once __DIR__ . '/../Shared/AdvancedFeaturesRepository.php';
                         (new AdvancedFeaturesRepository($this->db))->notify(
                             $parentAuthorId,
                             'blog_reply',

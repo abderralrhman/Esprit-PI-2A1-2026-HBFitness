@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../Models/Blog/Article.php';
+require_once __DIR__ . '/Article.php';
 require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
 
 /**

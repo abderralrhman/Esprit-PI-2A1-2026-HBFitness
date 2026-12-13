@@ -76,7 +76,7 @@ if (mb_strlen($password) < 8 || !preg_match('/[A-Za-z]/', $password) || !preg_ma
     exit(1);
 }
 
-require_once dirname(__DIR__) . '/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 
 try {
     $pdo = Database::getConnexion();
