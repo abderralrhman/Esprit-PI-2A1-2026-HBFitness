@@ -21,13 +21,13 @@ $isAuthenticated = $currentUser !== null;
 $isActive        = static fn(string $page): string => $currentPage === $page ? 'active' : '';
 $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'saved_articles', 'create_article'], true) ? 'active' : '';
 ?>
-<nav class="navbar navbar-expand-lg fo-navbar sticky-top">
-    <div class="container">
-        <a class="navbar-brand d-flex align-items-center gap-2 text-white font-heading" href="index.php?action=home">
+<nav class="navbar navbar-expand-xl fo-navbar sticky-top">
+    <div class="container-fluid px-3 px-xl-4">
+        <a class="navbar-brand d-flex align-items-center gap-2 text-white font-heading me-2" href="index.php?action=home">
             <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="fo-brand-img">
             <div>
                 <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
-                <small class="d-block eyebrow" style="font-size:0.62rem;"><?= tr('Train smart. Reuse more.') ?></small>
+                <small class="d-block eyebrow d-none d-xxl-block" style="font-size:0.62rem;"><?= tr('Train smart. Reuse more.') ?></small>
             </div>
         </a>
 
@@ -36,7 +36,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
         </button>
 
         <div class="collapse navbar-collapse" id="foNavMenu">
-            <ul class="navbar-nav mx-auto gap-1">
+            <ul class="navbar-nav mx-auto gap-0 align-items-xl-center" style="font-size:0.82rem;">
                 <?php if (!$isAuthenticated): ?>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('home') ?>" href="index.php?action=home">
@@ -75,16 +75,44 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
                         <i class="fa-solid fa-calendar-days me-1"></i> <?= tr('Events') ?>
                     </a>
                 </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle <?= in_array($currentPage, ['smart_dashboard', 'hb_life', 'green_impact', 'hb_points', 'transformation_journey', 'notifications', 'accessibility'], true) ? 'active' : '' ?>"
+                       href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fa-solid fa-compass me-1"></i> <?= tr('Hub') ?>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-dark">
+                        <?php if ($isAuthenticated): ?>
+                            <li><a class="dropdown-item <?= $isActive('smart_dashboard') ?>" href="index.php?action=smart_dashboard"><i class="fa-solid fa-gauge me-2 text-coral"></i> <?= tr('HB Smart Dashboard') ?></a></li>
+                        <?php endif; ?>
+                        <li><a class="dropdown-item <?= $isActive('hb_life') ?>" href="index.php?action=hb_life"><i class="fa-solid fa-heart-pulse me-2 text-coral"></i> <?= tr('HB LIFE') ?></a></li>
+                        <li><a class="dropdown-item <?= $isActive('green_impact') ?>" href="index.php?action=green_impact"><i class="fa-solid fa-leaf me-2 text-success"></i> <?= tr('HB Green Impact') ?></a></li>
+                        <?php if ($isAuthenticated): ?>
+                            <li><a class="dropdown-item <?= $isActive('hb_points') ?>" href="index.php?action=hb_points"><i class="fa-solid fa-award me-2 text-warning"></i> <?= tr('HB Points') ?></a></li>
+                            <li><a class="dropdown-item <?= $isActive('transformation_journey') ?>" href="index.php?action=transformation_journey"><i class="fa-solid fa-flag-checkered me-2 text-coral"></i> <?= tr('My Journey') ?></a></li>
+                            <li><a class="dropdown-item <?= $isActive('notifications') ?>" href="index.php?action=notifications"><i class="fa-solid fa-bell me-2 text-coral"></i> <?= tr('Notifications') ?></a></li>
+                        <?php endif; ?>
+                        <li><hr class="dropdown-divider border-secondary"></li>
+                        <li><a class="dropdown-item <?= $isActive('accessibility') ?>" href="index.php?action=accessibility"><i class="fa-solid fa-universal-access me-2 text-silver"></i> <?= tr('Accessibility Settings') ?></a></li>
+                    </ul>
+                </li>
                 <?php if ($navUserRole === 'coach'): ?>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions" data-tour-target="front-coach-sessions">
-                            <i class="fa-solid fa-calendar-check me-1"></i> <?= tr('Manage Sessions') ?>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle <?= in_array($currentPage, ['admin_sessions', 'admin_recipes'], true) ? 'active' : '' ?>"
+                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" data-tour-target="front-coach-tools">
+                            <i class="fa-solid fa-sliders me-1"></i> <?= tr('Coach Tools') ?>
                         </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes" data-tour-target="front-coach-recipes">
-                            <i class="fa-solid fa-carrot me-1"></i> <?= tr('Manage Recipes') ?>
-                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark">
+                            <li>
+                                <a class="dropdown-item <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions" data-tour-target="front-coach-sessions">
+                                    <i class="fa-solid fa-calendar-check me-2 text-coral"></i> <?= tr('Manage Sessions') ?>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes" data-tour-target="front-coach-recipes">
+                                    <i class="fa-solid fa-carrot me-2 text-coral"></i> <?= tr('Manage Recipes') ?>
+                                </a>
+                            </li>
+                        </ul>
                     </li>
                 <?php endif; ?>
 
@@ -98,9 +126,9 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
                 <?php endif; ?>
             </ul>
 
-            <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+            <div class="d-flex align-items-center gap-2 mt-3 mt-xl-0 flex-shrink-0">
                 <?php if ($navUserRole !== null): ?>
-                    <span class="hb-badge <?= $navUserRole === 'admin' ? 'hb-badge-admin' : 'hb-badge-user' ?>">
+                    <span class="hb-badge <?= $navUserRole === 'admin' ? 'hb-badge-admin' : 'hb-badge-user' ?> d-none d-xxl-inline-flex">
                         <i class="fa-solid fa-user-check"></i>
                         <?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?>
                         <?php if ($navUserRole === 'admin'): ?>
@@ -109,9 +137,18 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
                     </span>
                 <?php endif; ?>
                 <?php if ($isAuthenticated): ?>
-                    <a href="index.php?action=logout" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Logout') ?>
-                    </a>
+                    <?php
+                    if (empty($_SESSION['csrf_token'])) {
+                        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                    }
+                    $navLogoutCsrf = (string)$_SESSION['csrf_token'];
+                    ?>
+                    <form method="POST" action="index.php?action=logout" class="d-inline m-0">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($navLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <button type="submit" class="btn btn-hb-outline btn-sm">
+                            <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Logout') ?>
+                        </button>
+                    </form>
                 <?php else: ?>
                     <a href="index.php?action=login" class="btn btn-hb-outline btn-sm">
                         <i class="fa-solid fa-right-to-bracket me-1"></i> <?= tr('Login') ?>
