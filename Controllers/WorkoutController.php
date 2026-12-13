@@ -295,17 +295,23 @@ final class WorkoutController
         if ($sets < 1 || $sets > 30) {
             throw new InvalidArgumentException('Sets must be from 1 to 30.');
         }
-        if (!preg_match('/^\d{1,3}(?:-\d{1,3})?$/', $reps)) {
+        if (!preg_match('/^(\d{1,3})(?:-(\d{1,3}))?$/', $reps, $repMatches)) {
             throw new InvalidArgumentException('Reps must be a number or a range such as 8-12.');
+        }
+        $repMin = (int)$repMatches[1];
+        $repMax = isset($repMatches[2]) ? (int)$repMatches[2] : $repMin;
+        if ($repMin < 1 || $repMax < $repMin) {
+            throw new InvalidArgumentException('Reps must be at least 1 and any range must be in ascending order (e.g. 8-12).');
         }
         if ($restSeconds < 0 || $restSeconds > 900) {
             throw new InvalidArgumentException('Rest time must be from 0 to 900 seconds.');
         }
         if ($videoUrl !== '' && (
-            filter_var($videoUrl, FILTER_VALIDATE_URL) === false
+            mb_strlen($videoUrl) > 500
+            || filter_var($videoUrl, FILTER_VALIDATE_URL) === false
             || strtolower((string)parse_url($videoUrl, PHP_URL_SCHEME)) !== 'https'
         )) {
-            throw new InvalidArgumentException('Exercise video links must be valid HTTPS URLs.');
+            throw new InvalidArgumentException('Exercise video links must be valid HTTPS URLs (max 500 characters).');
         }
 
         return new Exercise(
