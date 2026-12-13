@@ -188,7 +188,11 @@ final class RecipeController
         }
 
         $allowedList = implode(', ', array_keys(self::ALLOWED_EXTENSIONS));
-        $finfo = class_exists('finfo') ? new finfo(FILEINFO_MIME_TYPE) : null;
+        if (!class_exists('finfo')) {
+            error_log('[RecipeController::storeUploads] PHP fileinfo extension unavailable; rejecting upload.');
+            return [[], 'File verification service is unavailable. Please contact an administrator.'];
+        }
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
         $extensions = [];
 
         // 1) Check every file before storing any of them.
@@ -235,14 +239,75 @@ final class RecipeController
         return [$stored, null];
     }
 
-    /** Deletes stored step files from disk (only inside the recipes upload folder). */
-    public function deleteFiles(array $paths): void
+    /**
+     * Safely deletes stored step files from disk.
+     * - Restricts strictly to `uploads/recipes/<filename>` (rejects external URLs, path traversal, symlinks, `.htaccess`).
+     * - When $pdo is provided, preserves any file still referenced by another `recipe_steps` row.
+     * - Logs filesystem unlink errors without exposing internal server paths to users.
+     */
+    public function deleteFiles(array $paths, ?PDO $pdo = null): void
     {
-        $directory = dirname(__DIR__) . '/' . self::UPLOAD_FOLDER;
-        foreach ($paths as $path) {
-            $fullPath = $directory . '/' . basename((string)$path);
-            if (is_file($fullPath)) {
-                @unlink($fullPath);
+        $baseDir = realpath(dirname(__DIR__) . '/' . self::UPLOAD_FOLDER);
+        if ($baseDir === false || !is_dir($baseDir)) {
+            return;
+        }
+        $normalizedBase = rtrim($baseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+
+        $refCheck = $pdo !== null
+            ? $pdo->prepare('SELECT COUNT(*) FROM recipe_steps WHERE `file` = ?')
+            : null;
+
+        foreach (array_unique(array_map('strval', $paths)) as $rawPath) {
+            $trimmed = trim($rawPath);
+            if ($trimmed === '') {
+                continue;
+            }
+            // Reject external URLs, protocol schemes, backslashes, traversal, or unexpected directories
+            if (
+                preg_match('#^[a-z][a-z0-9+\-.]*://#i', $trimmed)
+                || str_contains($trimmed, '..')
+                || str_contains($trimmed, '\\')
+                || !preg_match('~\Auploads/recipes/([A-Za-z0-9._-]+)\z~', $trimmed, $m)
+            ) {
+                error_log('[RecipeController::deleteFiles] Skipped non-managed or unsafe media path.');
+                continue;
+            }
+
+            $fileName = $m[1];
+            if ($fileName === '.htaccess' || str_starts_with($fileName, '.')) {
+                continue;
+            }
+
+            // Preserve shared files still referenced by another recipe_steps record
+            if ($refCheck !== null) {
+                try {
+                    $refCheck->execute([$trimmed]);
+                    if ((int)$refCheck->fetchColumn() > 0) {
+                        continue;
+                    }
+                } catch (Throwable $e) {
+                    error_log('[RecipeController::deleteFiles] Shared-reference check failed; preserving file.');
+                    continue;
+                }
+            }
+
+            $candidate = $normalizedBase . $fileName;
+            if (is_link($candidate)) {
+                error_log('[RecipeController::deleteFiles] Refused to delete symbolic link.');
+                continue;
+            }
+            if (!file_exists($candidate)) {
+                continue;
+            }
+
+            $realTarget = realpath($candidate);
+            if ($realTarget === false || !str_starts_with($realTarget, $normalizedBase) || !is_file($realTarget)) {
+                error_log('[RecipeController::deleteFiles] Resolved target outside upload directory.');
+                continue;
+            }
+
+            if (!@unlink($realTarget)) {
+                error_log('[RecipeController::deleteFiles] Unable to remove step file: ' . $fileName);
             }
         }
     }
