@@ -1,6 +1,6 @@
 <?php
 /**
- * Views/admin/dashboard.php
+ * Views/Backoffice/marketplace/dashboard.php
  * Marketplace Management Backoffice View (Unified HB FITNESS Layout)
  * Expects: $currentUser (?User)
  */
@@ -9,7 +9,7 @@ declare(strict_types=1);
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
-require_once __DIR__ . '/../../Controllers/AuthController.php';
+require_once __DIR__ . '/../../../Controllers/AuthController.php';
 $auth = new AuthController();
 $currentUser = $auth->requireRole('admin');
 $csrfToken   = $csrfToken ?? $auth->getCsrfToken();
@@ -514,8 +514,8 @@ ob_start();
 <!-- Toast notification -->
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=5"></script>
+<script src="Views/assets/js/marketplace.js?v=5"></script>
 
 <?php
 $content = (string)ob_get_clean();
-require __DIR__ . '/../layout_admin.php';
+require __DIR__ . '/../../layout_admin.php';

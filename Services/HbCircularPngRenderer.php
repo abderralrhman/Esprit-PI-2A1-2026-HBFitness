@@ -68,7 +68,7 @@ final class HbCircularPngRenderer
         // ============================================
 
         $logoPath = dirname(__DIR__) .
-            '/assets/images/hb-qr-center-logo.png';
+            '/Views/assets/images/hb-qr-center-logo.png';
 
         if (!is_file($logoPath) || !is_readable($logoPath)) {
             throw new RuntimeException('HB QR logo not found.');
