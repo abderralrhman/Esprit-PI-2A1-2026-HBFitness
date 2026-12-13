@@ -6,11 +6,13 @@
  */
 declare(strict_types=1);
 
-if (!isset($currentUser) || $currentUser === null) {
-    require_once __DIR__ . '/../../Controllers/AuthController.php';
-    $auth = new AuthController();
-    $currentUser = $auth->getCurrentUser() ?? $auth->findById(1);
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
 }
+require_once __DIR__ . '/../../Controllers/AuthController.php';
+$auth = new AuthController();
+$currentUser = $auth->requireRole('admin');
+$csrfToken   = $csrfToken ?? $auth->getCsrfToken();
 
 $currentPage = 'market_admin';
 $pageHeading = 'Marketplace Management';
@@ -20,7 +22,7 @@ ob_start();
 ?>
 <link rel="stylesheet" href="Views/assets/css/market_admin.css?v=3">
 
-<div class="market-admin-container">
+<div class="market-admin-container" data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <!-- Sub-navigation & Actions Toolbar -->
     <div class="market-nav-bar">
         <div class="market-tabs main-nav" role="tablist">
@@ -37,6 +39,10 @@ ob_start();
             </button>
             <button type="button" class="nav-link" data-view="categories">
                 <i class="fa-solid fa-tags me-1"></i> <?= tr('Categories') ?>
+            </button>
+            <button type="button" class="nav-link" data-view="reviews">
+                <i class="fa-solid fa-star me-1"></i> <?= tr('Reviews') ?>
+                <span class="nav-count" id="review-nav-count">0</span>
             </button>
         </div>
 
@@ -337,6 +343,35 @@ ob_start();
             <div class="category-cards" id="category-cards"></div>
         </div>
     </section>
+
+    <!-- ================================================================= -->
+    <!-- 5. REVIEWS MODERATION VIEW -->
+    <!-- ================================================================= -->
+    <section id="reviews-view" class="view-panel hidden">
+        <div class="market-table-panel">
+            <div class="market-panel-heading">
+                <div>
+                    <h2><i class="fa-solid fa-star text-coral me-2"></i><?= tr('Customer Reviews') ?></h2>
+                    <p><?= tr('Moderate product reviews submitted by marketplace members') ?></p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="market-table">
+                    <thead>
+                        <tr>
+                            <th><?= tr('Listing') ?></th>
+                            <th><?= tr('Reviewer') ?></th>
+                            <th><?= tr('Rating') ?></th>
+                            <th><?= tr('Comment') ?></th>
+                            <th><?= tr('Date') ?></th>
+                            <th><?= tr('Actions') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody id="reviews-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
 </div>
 
 <!-- ================================================================= -->
@@ -440,7 +475,7 @@ ob_start();
                 </label>
                 <label class="form-field">
                     <?= tr('Seller') ?>
-                    <input name="seller" placeholder="<?= htmlspecialchars(tr('Seller name'), ENT_QUOTES, 'UTF-8') ?>">
+                    <select name="sellerId" id="listing-seller" required></select>
                 </label>
             </div>
             <div class="modal-actions">
@@ -479,7 +514,7 @@ ob_start();
 <!-- Toast notification -->
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 
 <?php
 $content = (string)ob_get_clean();

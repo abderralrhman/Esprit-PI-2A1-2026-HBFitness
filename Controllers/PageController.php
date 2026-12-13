@@ -3,17 +3,23 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../Models/MarketplaceRepository.php';
+require_once __DIR__ . '/AuthController.php';
 
 final class PageController
 {
-    public function __construct(private MarketplaceRepository $marketplace)
+    private AuthController $auth;
+
+    public function __construct(private MarketplaceRepository $marketplace, ?AuthController $auth = null)
     {
+        $this->auth = $auth ?? new AuthController();
     }
 
     public function handle(): void
     {
         $page = (string) ($_GET['page'] ?? 'admin');
         if ($page === 'admin') {
+            $currentUser = $this->auth->requireRole('admin');
+            $csrfToken   = $this->auth->getCsrfToken();
             require __DIR__ . '/../Views/admin/dashboard.php';
             return;
         }
@@ -31,8 +37,13 @@ final class PageController
         if (session_status() !== PHP_SESSION_ACTIVE) {
             session_start();
         }
+        $hadSessionUser = !empty($_SESSION['user_id']);
         global $currentUser;
+        if (!$currentUser instanceof User) {
+            $currentUser = $this->auth->getCurrentUser();
+        }
         $currentUserId = $currentUser instanceof User ? $currentUser->getId() : null;
+        $sessionRejected = $hadSessionUser && $currentUserId === null;
 
         $flashMessage = $_SESSION['marketplace_flash'] ?? null;
         unset($_SESSION['marketplace_flash']);
@@ -78,19 +89,57 @@ final class PageController
             return;
         }
 
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_review') {
+            $reviewId = filter_var($_POST['review_id'] ?? null, FILTER_VALIDATE_INT);
+            $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
+            $tokenValue = $_POST['csrf_token'] ?? null;
+            $token = is_string($tokenValue) ? $tokenValue : '';
+            $storedToken = (string) ($_SESSION['csrf_token'] ?? '');
+
+            if ($storedToken === '' || !hash_equals($storedToken, $token)) {
+                $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
+            } elseif ($currentUserId === null) {
+                $flashMessage = ['type' => 'error', 'text' => 'Please sign in to manage your review.'];
+            } elseif ($reviewId === false || $reviewId < 1) {
+                $flashMessage = ['type' => 'error', 'text' => 'Review not found.'];
+            } else {
+                try {
+                    $deleted = $this->marketplace->deleteReviewByOwner($reviewId, $currentUserId);
+                    $flashMessage = $deleted
+                        ? ['type' => 'success', 'text' => 'Your review has been deleted.']
+                        : ['type' => 'error', 'text' => 'Review not found or you do not have permission to delete it.'];
+                } catch (Throwable $error) {
+                    error_log(sprintf('[Atelier Market review delete] %s: %s', get_class($error), $error->getMessage()));
+                    $flashMessage = ['type' => 'error', 'text' => 'Unable to delete review right now.'];
+                }
+            }
+
+            $_SESSION['marketplace_flash'] = $flashMessage;
+            $destination = 'index.php?page=store';
+            if ($listingId !== false && $listingId > 0) {
+                $destination .= '&listing=' . $listingId;
+            }
+            header('Location: ' . $destination . '#reviews', true, 303);
+            return;
+        }
+
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'buy') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
             $buyerName = trim((string) ($_POST['buyer_name'] ?? ''));
             $buyerEmail = trim((string) ($_POST['buyer_email'] ?? ''));
-            $token = (string) ($_POST['csrf_token'] ?? '');
+            $tokenValue = $_POST['csrf_token'] ?? null;
+            $token = is_string($tokenValue) ? $tokenValue : '';
+            $storedToken = (string) ($_SESSION['csrf_token'] ?? '');
 
-            if (!hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token)) {
+            if ($storedToken === '' || !hash_equals($storedToken, $token)) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
-            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 100 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
+            } elseif ($sessionRejected) {
+                $flashMessage = ['type' => 'error', 'text' => 'Your account is suspended or your session has expired. Please sign in again.'];
+            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 120 || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
                 $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
             } else {
                 try {
-                    $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail);
+                    $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId);
                     $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
                 } catch (DomainException $error) {
                     $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
@@ -129,7 +178,12 @@ final class PageController
         $reviewCount = 0;
         $averageRating = 0.0;
         if ($selectedListing !== null) {
-            $reviews = $this->marketplace->reviewsForListing($selectedListing['id']);
+            try {
+                $reviews = $this->marketplace->reviewsForListing($selectedListing['id']);
+            } catch (Throwable $error) {
+                error_log(sprintf('[Atelier Market reviews load] %s: %s', get_class($error), $error->getMessage()));
+                $reviews = [];
+            }
             $reviewCount = count($reviews);
             if ($reviewCount > 0) {
                 $averageRating = array_sum(array_column($reviews, 'rating')) / $reviewCount;

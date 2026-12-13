@@ -1,6 +1,8 @@
 let listings = [];
 let orders = [];
 let categories = [];
+let sellers = [];
+let reviews = [];
 let currentView = "dashboard";
 let listingFilter = "All";
 let orderFilter = "All";
@@ -38,7 +40,8 @@ const viewTitles = {
   dashboard: ["Overview", "Hello Sophie", "Here’s what’s happening on your marketplace today."].map(t),
   listings: ["Listings", "Listing management", "Browse and manage items published on your marketplace."].map(t),
   orders: ["Orders", "Order tracking", "Track purchases and update their shipping status."].map(t),
-  categories: ["Categories", "Catalog categories", "Organize your marketplace catalog."].map(t)
+  categories: ["Categories", "Catalog categories", "Organize your marketplace catalog."].map(t),
+  reviews: ["Reviews", "Customer reviews", "Moderate customer reviews on marketplace listings."].map(t)
 };
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -52,6 +55,10 @@ const safeStatusClass = (status) => ({
   "To process": "pending", "Shipped": "shipped", "Completed": "done", "Cancelled": "cancelled"
 }[status] || "waiting");
 
+function getMarketCsrfToken() {
+  return document.querySelector(".market-admin-container")?.getAttribute("data-csrf") || "";
+}
+
 async function apiRequest(resource, options = {}) {
   const [resourceName, ...queryParts] = resource.split("&");
   const query = new URLSearchParams({ resource: resourceName });
@@ -59,12 +66,19 @@ async function apiRequest(resource, options = {}) {
     const [key, value] = part.split("=");
     query.set(key, value);
   });
+  const method = (options.method || "GET").toUpperCase();
+  const headers = { "Accept": "application/json" };
+  if (options.body) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (method !== "GET") {
+    headers["X-CSRF-Token"] = getMarketCsrfToken();
+  }
   const response = await fetch(`api.php?${query.toString()}`, {
-    method: options.method || "GET",
+    method,
+    credentials: "same-origin",
     cache: "no-store",
-    headers: options.body
-      ? { "Content-Type": "application/json", "Accept": "application/json" }
-      : { "Accept": "application/json" },
+    headers,
     body: options.body ? JSON.stringify(options.body) : undefined
   });
   let data;
@@ -83,6 +97,8 @@ async function loadDashboard() {
     listings = data.listings;
     orders = data.orders;
     categories = data.categories;
+    sellers = Array.isArray(data.sellers) ? data.sellers : [];
+    reviews = Array.isArray(data.reviews) ? data.reviews : [];
     render();
   } catch (error) {
     console.error("Unable to load marketplace data.", error);
@@ -279,12 +295,36 @@ function renderOrders() {
   if (clearButton) clearButton.classList.toggle("visible", orderSearchTerm !== "");
 }
 
+function renderReviews() {
+  const navCount = document.getElementById("review-nav-count");
+  if (navCount) navCount.textContent = String(reviews.length);
+  const tbody = document.getElementById("reviews-table-body");
+  if (!tbody) return;
+  if (!reviews.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">${escapeHTML(t("No reviews yet."))}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = reviews.map((rev) => `
+    <tr>
+      <td><strong>${escapeHTML(rev.listingTitle)}</strong><div class="small text-silver">#${rev.listingId}</div></td>
+      <td><strong>${escapeHTML(rev.reviewer)}</strong><div class="small text-silver">${escapeHTML(rev.reviewerEmail)}</div></td>
+      <td><span class="badge-pill available">${"★".repeat(Math.max(1, Math.min(5, Number(rev.rating))))} (${Number(rev.rating)}/5)</span></td>
+      <td style="max-width:340px;white-space:normal;">${escapeHTML(rev.comment)}</td>
+      <td>${escapeHTML(String(rev.createdAt).slice(0, 10))}</td>
+      <td>
+        <button type="button" class="action-btn danger" data-review-delete="${rev.id}">${escapeHTML(t("Delete"))}</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
 function render() {
   renderStats();
   renderSalesChart();
   renderCategoryRows();
   renderListings();
   renderOrders();
+  renderReviews();
 }
 
 function changeView(view) {
@@ -297,16 +337,40 @@ function changeView(view) {
   document.getElementById("page-title").textContent = viewTitles[view][1];
   document.getElementById("page-subtitle").textContent = viewTitles[view][2];
   const addButton = document.getElementById("add-listing-button");
-  addButton.classList.toggle("hidden", view === "categories");
+  addButton.classList.toggle("hidden", view === "categories" || view === "reviews");
   addButton.innerHTML = `<span class="plus">+</span> ${t(view === "orders" ? "New order" : "New listing")}`;
   document.getElementById("sidebar").classList.remove("open");
   render();
+}
+
+function populateSellerOptions(selectedSellerId = null, selectedSellerName = "") {
+  const sellerSelect = document.querySelector('#listing-form select[name="sellerId"]');
+  if (!sellerSelect) return;
+  const options = sellers.map((seller) => ({
+    id: Number(seller.id),
+    label: `${seller.fullName} (${t(seller.role)})`
+  }));
+  if (selectedSellerId && !options.some((opt) => opt.id === Number(selectedSellerId))) {
+    options.unshift({
+      id: Number(selectedSellerId),
+      label: `${selectedSellerName || ("#" + selectedSellerId)} (${t("Historical seller")})`
+    });
+  }
+  sellerSelect.innerHTML = options
+    .map((opt) => `<option value="${opt.id}">${escapeHTML(opt.label)}</option>`)
+    .join("");
+  if (selectedSellerId) {
+    sellerSelect.value = String(selectedSellerId);
+  } else if (sellerSelect.options.length) {
+    sellerSelect.selectedIndex = 0;
+  }
 }
 
 function openListingModal() {
   const categorySelect = document.querySelector('#listing-form select[name="category"]');
   categorySelect.innerHTML = categories.map((category) => `<option value="${escapeHTML(category.name)}">${escapeHTML(category.label)}</option>`).join("");
   document.getElementById("listing-form").reset();
+  populateSellerOptions(null, "");
   document.getElementById("listing-modal").classList.remove("hidden");
   document.querySelector('#listing-form input[name="title"]').focus();
 }
@@ -353,7 +417,7 @@ function openListingEdit(listing) {
   form.elements.category.value = listing.category;
   form.elements.price.value = String(listing.price);
   form.elements.condition.value = listing.condition;
-  form.elements.seller.value = listing.seller;
+  populateSellerOptions(listing.sellerId, listing.seller);
   document.getElementById("modal-title").textContent = t("Edit listing");
   document.getElementById("listing-modal").classList.remove("hidden");
   form.elements.title.focus();
@@ -527,6 +591,23 @@ document.getElementById("category-search-clear").addEventListener("click", () =>
   renderCategoryRows();
 });
 
+document.getElementById("reviews-table-body")?.addEventListener("click", (event) => {
+  const delBtn = event.target.closest("[data-review-delete]");
+  if (!delBtn) return;
+  const revId = Number(delBtn.dataset.reviewDelete);
+  const rev = reviews.find((item) => item.id === revId);
+  if (!rev) return;
+  openConfirm(`${t("Delete review by")} ${rev.reviewer}?`, async () => {
+    try {
+      await apiRequest(`reviews&id=${revId}`, { method: "DELETE" });
+      await loadDashboard();
+      showToast(t("Review deleted."));
+    } catch (error) {
+      showToast(error.message);
+    }
+  });
+});
+
 document.getElementById("category-cards").addEventListener("click", (event) => {
   const editButton = event.target.closest("[data-category-edit]");
   const deleteButton = event.target.closest("[data-category-delete]");
@@ -577,11 +658,11 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
     title: String(formData.get("title")).trim(),
     category: String(formData.get("category")),
     price: Number(formData.get("price")),
-    seller: String(formData.get("seller")).trim(),
+    sellerId: Number(formData.get("sellerId") || 0),
     condition: String(formData.get("condition")),
     status: "Available"
   };
-  if (!listing.title || listing.title.length > 120 || /[<>]/.test(listing.title) || !listing.category || !listing.seller || listing.seller.length > 100 || /[<>]/.test(listing.seller) || !Number.isFinite(listing.price) || listing.price <= 0 || listing.price > 999999.99) {
+  if (!listing.title || listing.title.length > 120 || /[<>]/.test(listing.title) || !listing.category || !Number.isInteger(listing.sellerId) || listing.sellerId < 1 || !Number.isFinite(listing.price) || listing.price <= 0 || listing.price > 999999.99) {
     showToast(t("Check the listing details: title, seller and valid price are required."));
     return;
   }
