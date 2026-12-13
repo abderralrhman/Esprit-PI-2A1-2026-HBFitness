@@ -43,14 +43,14 @@ ob_start();
 <div class="hb-card mb-4" id="recipe-form">
     <h2 class="h5 mb-3">
         <i class="fa-solid fa-<?= $editing ? 'pen' : 'plus' ?> text-coral me-2"></i>
-        <?= $editing ? 'Edit recipe' : 'New recipe' ?>
+        <?= tr($editing ? 'Edit recipe' : 'New recipe') ?>
     </h2>
 
     <?php if (!empty($errors['csrf'])): ?>
         <div class="hb-alert hb-alert-error mb-3"><?= $e(tr($errors['csrf'])) ?></div>
     <?php endif; ?>
 
-    <form method="post" action="<?= $e($formAction) ?>" enctype="multipart/form-data" novalidate>
+    <form method="post" action="<?= $e($formAction) ?>" enctype="multipart/form-data" data-validate-form="recipe" novalidate>
         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
         <?php if ($editing): ?>
             <input type="hidden" name="id" value="<?= (int)$editing['id'] ?>">
@@ -153,7 +153,7 @@ ob_start();
 
         <div class="d-flex gap-2 mt-4">
             <button type="submit" class="btn btn-hb-primary">
-                <?= $editing ? 'Save changes' : 'Create recipe' ?>
+                <?= tr($editing ? 'Save changes' : 'Create recipe') ?>
             </button>
             <?php if ($editing): ?>
                 <a class="btn btn-hb-outline" href="index.php?action=<?= $e($prefix) ?>_recipes"><?= tr('Cancel') ?></a>
@@ -163,7 +163,7 @@ ob_start();
 </div>
 
 <div class="hb-card">
-    <h2 class="h5 mb-3"><i class="fa-solid fa-list text-coral me-2"></i><?= $isAdmin ? 'All recipes' : 'My recipes' ?></h2>
+    <h2 class="h5 mb-3"><i class="fa-solid fa-list text-coral me-2"></i><?= tr($isAdmin ? 'All recipes' : 'My recipes') ?></h2>
 
     <?php if ($recipes === []): ?>
         <p class="text-silver mb-0"><?= tr('No recipes yet. Use the form above to add the first one.') ?></p>
@@ -185,7 +185,7 @@ ob_start();
                         <tr>
                             <td>
                                 <a class="text-white text-decoration-none"
-                                   href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= $e($recipe['title']) ?></a>
+                                   href="index.php?action=<?= $e($prefix) ?>_recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= $e($recipe['title']) ?></a>
                             </td>
                             <td><?= $e(tr($recipe['category'])) ?></td>
                             <td><?= $e($recipe['author']) ?></td>
@@ -194,9 +194,11 @@ ob_start();
                             <td class="text-end">
                                 <div class="d-inline-flex gap-2">
                                     <a class="btn btn-hb-outline btn-sm"
+                                       href="index.php?action=<?= $e($prefix) ?>_recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= tr('Details') ?></a>
+                                    <a class="btn btn-hb-outline btn-sm"
                                        href="index.php?action=<?= $e($prefix) ?>_edit_recipe&amp;id=<?= (int)$recipe['id'] ?>#recipe-form"><?= tr('Edit') ?></a>
                                     <form method="post" action="index.php?action=<?= $e($prefix) ?>_delete_recipe"
-                                          onsubmit="return confirm('Delete this recipe?');">
+                                          data-confirm="Delete this recipe?">
                                         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
                                         <input type="hidden" name="id" value="<?= (int)$recipe['id'] ?>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><?= tr('Delete') ?></button>

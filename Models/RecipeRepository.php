@@ -13,7 +13,7 @@ final class RecipeRepository
 {
     public function __construct(private PDO $pdo)
     {
-        $this->ensureTables();
+        // Schema is managed canonically by hbfitess.sql; no per-request DDL.
     }
 
     private function ensureTables(): void
@@ -240,12 +240,29 @@ final class RecipeRepository
      */
     public function delete(int $id): ?array
     {
-        $files = array_column($this->steps($id), 'file');
+        $this->pdo->beginTransaction();
+        try {
+            $exists = $this->pdo->prepare('SELECT 1 FROM recipes WHERE id = ? FOR UPDATE');
+            $exists->execute([$id]);
+            if (!$exists->fetchColumn()) {
+                $this->pdo->rollBack();
+                return null;
+            }
 
-        $delete = $this->pdo->prepare('DELETE FROM recipes WHERE id = ?');
-        $delete->execute([$id]);
+            $files = array_column($this->steps($id), 'file');
 
-        return $delete->rowCount() === 1 ? $files : null;
+            $delete = $this->pdo->prepare('DELETE FROM recipes WHERE id = ?');
+            $delete->execute([$id]);
+            $deleted = $delete->rowCount() === 1;
+            $this->pdo->commit();
+
+            return $deleted ? $files : null;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
     }
 
     /** @param string[] $files */

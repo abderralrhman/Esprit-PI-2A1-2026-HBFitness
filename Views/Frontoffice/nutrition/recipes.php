@@ -80,7 +80,12 @@ ob_start();
                             <span><?= tr('F') ?> <?= $e($fmt($recipe['fat_g'])) ?><?= tr('g') ?></span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
-                            <small class="text-silver"><?= tr('By') ?> <?= $e($recipe['author']) ?></small>
+                            <small class="text-silver">
+                                <?= tr('By') ?> <?= $e($recipe['author']) ?>
+                                <?php if (!empty($verifiedCoachIds[(int)($recipe['author_id'] ?? 0)])): ?>
+                                    <span class="hb-badge hb-badge-active ms-1" style="font-size:0.62rem;"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
+                                <?php endif; ?>
+                            </small>
                             <a class="btn btn-hb-outline btn-sm"
                                href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= tr('View recipe') ?></a>
                         </div>
