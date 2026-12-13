@@ -31,7 +31,7 @@ $old    = $old ?? [];
             </div>
         <?php endif; ?>
 
-        <form method="POST" action="index.php?action=edit_profile" data-validate="true" novalidate>
+        <form method="POST" action="index.php?action=edit_profile" data-validate="true" data-original-email="<?= htmlspecialchars($currentUser->getEmail(), ENT_QUOTES, 'UTF-8') ?>" novalidate>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
 
             <div class="mb-3">
@@ -58,7 +58,15 @@ $old    = $old ?? [];
             </div>
 
             <hr class="my-4" style="border-color:var(--hb-border);">
-            <div class="eyebrow mb-3"><?= tr('Change Password (Optional)') ?></div>
+            <div class="eyebrow mb-3"><?= tr('Security Verification & Password Change') ?></div>
+
+            <div class="mb-3">
+                <label for="current_password" class="hb-label"><?= tr('Current Password') ?></label>
+                <input type="password" id="current_password" name="current_password" class="form-control hb-input"
+                       placeholder="<?= htmlspecialchars(tr('Required only when changing your email address or password'), ENT_QUOTES, 'UTF-8') ?>" autocomplete="current-password">
+                <div class="small text-muted-hb mt-1"><?= tr('Required only when changing your email address or password.') ?></div>
+                <div class="field-error"></div>
+            </div>
 
             <div class="row g-3 mb-4">
                 <div class="col-md-6">

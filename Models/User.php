@@ -18,6 +18,7 @@ class User
     private string $statusName;
     private string $createdAt;
     private string $updatedAt;
+    private int $authVersion;
 
     public function __construct(
         int $id = 0,
@@ -30,7 +31,8 @@ class User
         string $roleName = 'user',
         string $statusName = 'active',
         string $createdAt = '',
-        string $updatedAt = ''
+        string $updatedAt = '',
+        int $authVersion = 1
     ) {
         $this->id           = $id;
         $this->fullName     = $fullName;
@@ -43,6 +45,7 @@ class User
         $this->statusName   = $statusName;
         $this->createdAt    = $createdAt;
         $this->updatedAt    = $updatedAt;
+        $this->authVersion  = max(1, $authVersion);
     }
 
     public function getId(): int { return $this->id; }
@@ -78,6 +81,9 @@ class User
     public function getUpdatedAt(): string { return $this->updatedAt; }
     public function setUpdatedAt(string $updatedAt): void { $this->updatedAt = $updatedAt; }
 
+    public function getAuthVersion(): int { return $this->authVersion; }
+    public function setAuthVersion(int $authVersion): void { $this->authVersion = max(1, $authVersion); }
+
     public function getInitials(): string
     {
         $parts = preg_split('/\s+/', trim($this->fullName)) ?: [];
@@ -103,7 +109,8 @@ class User
             (string)($row['role_name'] ?? 'user'),
             (string)($row['status_name'] ?? 'active'),
             (string)($row['created_at'] ?? ''),
-            (string)($row['updated_at'] ?? '')
+            (string)($row['updated_at'] ?? ''),
+            (int)($row['auth_version'] ?? 1)
         );
     }
 }

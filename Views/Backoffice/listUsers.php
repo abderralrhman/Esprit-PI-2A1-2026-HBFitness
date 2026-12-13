@@ -113,6 +113,9 @@ ob_start();
                         <td class="small text-silver"><?= htmlspecialchars($u->getCreatedAt(), ENT_QUOTES, 'UTF-8') ?></td>
                         <td>
                             <div class="d-flex gap-2">
+                                <a href="index.php?action=admin_user_details&id=<?= $u->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('User Details'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
                                 <a href="index.php?action=admin_update_user&id=<?= $u->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit User'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-pen me-1"></i> <?= tr('Edit') ?>
                                 </a>
