@@ -89,7 +89,7 @@ This creates:
 - `schema_migrations` version `2026_12_13_0001_unified_canonical_schema`
 - **Zero default user accounts** (no hardcoded credentials)
 
-> **Note:** Do not import legacy per-module SQL files (`blog.sql`, `nutrition_setup.sql`, `session_setup.sql`, `module4_setup.sql`, `marketplace_setup.sql`). All tables are already unified in `hbfitess.sql`.
+> **Note:** All 7 modules share the single canonical schema in `hbfitess.sql` plus the additive migrations in `migrations/`. Legacy per-module SQL files have been retired.
 
 ### Step 4: Configure Environment Variables
 `config/database.php` reads the following environment variables (recommended via a directory-scoped Apache `<Directory>` config or `.htaccess` / virtual host):
@@ -209,19 +209,19 @@ mysql -u root hbfitess_restore < hbfitess_backup.sql
 
 ## 9. MVC Architecture & Code-Location Map
 
-- **Front Controller & Router:** `index.php` (handles session initialization, security headers, global fail-safe exception handler, and dispatches `?action=` / `?page=` routes), `api.php` (Admin Marketplace JSON API).
-- **Database Layer (Shared PDO Singleton):** `config/database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL) and `db.php` (delegate to `Database::getConnexion()`).
-- **Shared Helpers:** `includes/i18n.php` (EN/AR localization), `includes/HttpHelper.php` (HTTP `405` POST enforcement & safe return allowlists), `Views/assets/js/validation.js` (shared accessible client-side validation across all modules).
+- **Front Controller & Thin Router:** `index.php` (~282 lines — handles security headers, session/inactivity lifecycle, localization, global fail-safe exception handling, and dispatches all routes to their MVC Controllers), `api.php` (Marketplace JSON API entry point delegating to `ApiController`).
+- **Database Layer (Single Canonical PDO Singleton):** `config/database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL, zero legacy DB adapters).
+- **Shared Helpers:** `includes/i18n.php` (EN/AR localization), `includes/HttpHelper.php` (HTTP `405` POST enforcement & safe return allowlists), `includes/QrCodeEncoder.php` (pure-PHP ISO/IEC 18004 QR encoder), `Views/assets/js/validation.js` (shared accessible client-side validation).
 - **Authentication & Authorization Lifecycle:** `Controllers/AuthController.php` verifies live DB account `status='active'`, current `role`, and `users.auth_version` on every protected request (multi-device session revocation on password change/reset, email change, role change, or suspension). `Controllers/Blog/BlogAuthAdapter.php` delegates fail-closed to `AuthController`.
 - **Module Responsibilities & Transaction Boundaries:**
-  - **User Management:** `Models/User.php`, `Controllers/UserController.php`, `Controllers/RoleController.php`, `Controllers/PasskeyController.php`, `Views/Frontoffice/{login,register,profile,editProfile,forgotPassword,resetPassword}.php`, `Views/Backoffice/{dashboard,listUsers,userDetails,createUser,updateUser,deleteUser,manageRoles}.php`.
-  - **Blog:** `Models/Blog/*`, `Controllers/Blog/*`, `Views/Frontoffice/blog/*`, `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
-  - **Nutrition:** `Models/RecipeRepository.php` (transactional recipe + step persistence/delete), `Controllers/RecipeController.php` (validated uploads + `realpath()`-contained safe media cleanup), `Views/Frontoffice/nutrition/*`, `Views/Backoffice/nutrition/*`.
-  - **Workout:** `Models/WorkoutPlan.php`, `Models/Exercise.php`, `Controllers/WorkoutController.php`, `Views/Frontoffice/workouts.php`, `Views/Backoffice/workouts.php`.
-  - **Marketplace:** `Models/MarketplaceRepository.php` (`SELECT ... FOR UPDATE` checkout locking & order snapshots), `Controllers/PageController.php`, `Controllers/ApiController.php`, `Views/front/store.php`, `Views/admin/dashboard.php`, `app.js`.
-  - **Coaching:** `Models/SessionRepository.php` (`SELECT ... FOR UPDATE` booking capacity lock), `Controllers/SessionController.php`, `Views/Frontoffice/{sessions,bookings}.php`, `Views/Backoffice/{sessions,sessionBookings}.php`.
-  - **Events & Sponsors:** `Models/EventRepository.php`, `Models/EventRegistrationRepository.php` (`FOR UPDATE` capacity lock), `Models/SponsorRepository.php`, `Controllers/EventController.php`, `Controllers/SponsorController.php`, `Views/Frontoffice/events/*`, `Views/Backoffice/{events,sponsors}/*`.
-  - **Phase 8 Advanced Features:** `Models/AdvancedFeaturesRepository.php`, `Controllers/AdvancedFeaturesController.php`, `Views/Frontoffice/{smartDashboard,greenImpact,hbLife,hbPoints,transformationJourney,notifications,accessibility}.php`, `Views/Backoffice/verifiedCoaches.php`, `Views/assets/{css,js}/accessibility.*`.
+  - **User Management:** `Models/{User,Role,UserStatus}.php`, `Controllers/{Auth,User,Role,Passkey}Controller.php`, `Views/Frontoffice/{login,register,profile,editProfile,forgotPassword,resetPassword}.php`, `Views/Backoffice/{dashboard,listUsers,userDetails,createUser,updateUser,deleteUser,manageRoles}.php`.
+  - **Blog:** `Models/Blog/{Article,Comment,Category,Tag}.php` (entities) + `Models/Blog/{Article,Comment,CategoryTag,Engagement}Repository.php` (PDO repositories), `Controllers/Blog/{Article,Comment,CategoryTag,Engagement}Controller.php`, `Views/Frontoffice/blog/*`, `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
+  - **Nutrition:** `Models/RecipeRepository.php` (transactional recipe + step persistence/delete, zero runtime DDL), `Controllers/RecipeController.php` (route dispatch, validated uploads + `realpath()`-contained safe media cleanup), `Views/Frontoffice/nutrition/*`, `Views/Backoffice/nutrition/*`.
+  - **Workout:** `Models/{WorkoutPlan,Exercise}.php`, `Controllers/WorkoutController.php`, `Views/Frontoffice/workouts.php`, `Views/Backoffice/workouts.php`.
+  - **Marketplace:** `Models/MarketplaceRepository.php` (`SELECT ... FOR UPDATE` checkout locking & order snapshots), `Controllers/{Page,Api}Controller.php`, `Views/Frontoffice/marketplace/store.php`, `Views/Backoffice/marketplace/dashboard.php`, `Views/assets/js/marketplace.js`, `api.php`.
+  - **Coaching:** `Models/{SessionRepository,TrainingSession,Booking}.php` (`SELECT ... FOR UPDATE` booking capacity lock, `ON DELETE RESTRICT`), `Controllers/SessionController.php`, `Views/Frontoffice/{sessions,bookings}.php`, `Views/Backoffice/{sessions,sessionBookings}.php`.
+  - **Events & Sponsors:** `Models/{Event,EventRegistration,Sponsor}.php`, `Models/{Event,EventRegistration,Sponsor}Repository.php`, `Services/{SponsorQrCodeService,HbCircularPngRenderer,HbCircularSvgRenderer}.php` (requires PHP `gd` extension for branded circular Sponsor QR PNG/SVG posters), `Controllers/{Event,Sponsor}Controller.php`, `Views/Frontoffice/{events,sponsors}/*`, `Views/Backoffice/{events,sponsors}/*`, `Views/assets/{css,js}/events-sponsors-admin.*`.
+  - **Advanced Platform Features & QR Attendance:** `Models/{AdvancedFeatures,QrCheckin}Repository.php`, `Controllers/{AdvancedFeatures,QrCheckin}Controller.php`, `Views/Frontoffice/{smartDashboard,greenImpact,hbLife,hbPoints,transformationJourney,notifications,accessibility,qrTicket}.php`, `Views/Backoffice/{verifiedCoaches,qrScanner}.php`, `Views/assets/{css,js}/accessibility.*`, `Views/assets/js/{qr-scanner.js,vendor/jsQR.js}`.
 
 ---
 
@@ -262,4 +262,4 @@ php scripts/seed_academic_demo.php --confirm-db=my_disposable_db
 - Verified end-to-end (registration, login, session regeneration, suspension revocation, step-up credential deletion, and password login compatibility) using a Chrome DevTools Protocol CTAP2 virtual platform authenticator.
 - **Manual Windows Hello Hardware Walkthrough:** Sign in at `http://localhost/Esprit-PI-2A1-2026-HBFitness/index.php?action=login` -> open **Profile -> Passkeys** -> enter device name + current password -> complete the Windows Hello biometric/PIN prompt -> sign out -> test **Sign in with a passkey** -> remove test credential.
 
-> **Deferred Items & Known Limitations:** Legacy SQL files (`blog.sql`, `nutrition_setup.sql`, `session_setup.sql`, `module4_setup.sql`, `marketplace_setup.sql`, `config/BlogSchemaInitializer.php`) are intentionally preserved until final team sign-off. The AI Fitness Assistant remains deferred (`OPENAI_API_KEY` not configured; zero external API calls). Physical webcam QR scanning and physical Windows Hello biometric prompt require interactive local hardware verification.
+> **Deferred Items & Known Limitations:** The AI Fitness Assistant remains deferred (`OPENAI_API_KEY` not configured; zero external API calls). Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Physical webcam QR scanning and physical Windows Hello biometric prompt require interactive local hardware verification. Dedicated per-step recipe editing remains a known Nutrition UI limitation. All database access uses the single canonical PDO Singleton (`config/database.php`) with schema installation via `hbfitess.sql` and additive migrations (`migrations/`).
