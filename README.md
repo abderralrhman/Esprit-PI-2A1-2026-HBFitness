@@ -1,897 +1,265 @@
-# 🏋️ HB FITNESS
+# HB FITNESS
 
 ### Train Smart. Eat Well. Reuse More.
 
-**Academic Year:** 2026–2027  
-**Institution:** ESPRIT School of Engineering – Tunisia  
-**Project Type:** Integrated Project (PIDEV)  
-**Technologies:** PHP, MySQL, HTML5, CSS3, JavaScript, Bootstrap 5  
-**Architecture:** MVC (Model–View–Controller)  
-**Status:** Under Development — Integration & Testing
+- **Academic Year:** 2026â€“2027
+- **Institution:** ESPRIT School of Engineering â€“ Tunisia
+- **Project Type:** Integrated Web Project (PIDEV 2A)
+- **Stack:** PHP 8.1+, MariaDB / MySQL (InnoDB, `utf8mb4`), Apache 2.4+, HTML5, CSS3, JavaScript, Bootstrap 5
+- **Architecture:** PHP MVC + OOP + Shared PDO Singleton
+- **Localization:** English (LTR) & Arabic (RTL)
 
 ---
 
-## 📌 1. Project Overview
+## 1. Project Overview
 
-**HB Fitness** is a web platform designed to promote a healthy, active, and sustainable lifestyle.
-
-The application aims to bring several fitness-related services together in one place, including workout programs, healthy nutrition, fitness articles, coaching sessions, events, and a marketplace for second-hand sports equipment.
-
-Our main objectives are to:
-
-- Encourage healthy lifestyles and physical activity.
-- Provide accessible fitness information.
-- Support personalized training and healthy nutrition.
-- Build an interactive fitness community.
-- Promote sustainability through the reuse of sports equipment.
-
-**Our vision:** Make fitness smarter, more accessible, and more sustainable.
+**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (`hbfitess.sql`, 31 tables, 43 foreign keys), a single shared PDO Singleton (`config/database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
 
 ---
 
-## 🎯 2. Project Objectives
+## 2. Seven Integrated Modules
 
-The platform is designed to provide:
-
-- Secure account management and authentication.
-- Different access permissions for Admin, User, and Coach.
-- Fitness articles and community discussions.
-- Workout plans and exercises.
-- Healthy recipes and nutritional information.
-- Fitness events and coaching sessions.
-- Buying and selling of second-hand sports equipment.
-- Responsive Front Office and Back Office interfaces.
-
----
-
-## 🧩 3. Project Modules
-
-HB Fitness is organized into six main functional modules, supported by a shared User Management system.
-
-### Module 1 — Blog Management
-
-**Responsible: Abdulrahman**
-
-The Blog Management module allows users to explore fitness articles, share opinions, and interact with the fitness community.
-
-#### Main Entities
-
-**Article**
-
-- `id` — Primary Key
-- `title`
-- `content`
-- `published_at`
-- `author_id` — Foreign Key
-- `recipe_id` — Optional future relationship
-
-**Comment**
-
-- `id` — Primary Key
-- `content`
-- `created_at`
-- `article_id` — Foreign Key
-- `user_id` — Foreign Key
-
-**Relationship:**
-
-One Article can contain multiple Comments.
-
-`Article (1) → (N) Comment`
-
-#### Front Office Features
-
-- Browse fitness articles.
-- Read complete articles.
-- Display article authors.
-- View comments.
-- Add comments.
-- Edit personal comments.
-- Delete personal comments.
-- View comment history.
-
-#### Back Office Features
-
-- Create articles.
-- View and manage articles.
-- Update articles.
-- Delete articles.
-- Moderate comments.
-- View Blog statistics.
-
-#### Technical Features
-
-- PHP Object-Oriented Programming.
-- MVC architecture.
-- Complete Article CRUD.
-- Complete Comment CRUD.
-- PDO prepared statements.
-- SQL JOIN queries.
-- Input validation.
-- CSRF protection.
-- Role-based access control.
-- Comment ownership verification.
-
-**Current Status:** All 16 advanced Blog enhancements (Featured Articles, Categories & Tags, Likes/Bookmarks/Views, Threaded & Pinned Comments, Personalized Recommendations, Draft/Scheduled Publishing, Preview, Cover Images, Moderation Queue, Analytics, Soft Delete Trash, CSV & Printable Reports, Safe Markdown Toolbar, Verified Coach Badges, Interactive Blocks) plus Profile Blog Activity (Liked, Saved, and Coach/Admin My Articles) are integrated into `main` with non-destructive `BlogSchemaInitializer`.
+1. **User Management & Shared Authentication**
+   - Registration, password login (`password_hash`/`password_verify`), session inactivity timeout, CSRF protection, `POST`-only logout, account status enforcement (`active` / `suspended`), multi-device session revocation (`users.auth_version`), role management (`admin`, `coach`, `user`), password reset tokens, and WebAuthn Passkeys.
+2. **Blog Management**
+   - Articles, categories, tags, threaded & pinned comments, likes, bookmarks, view tracking, featured articles, personalized recommendations, draft/scheduled publishing, cover image uploads, moderation queue, soft-delete Recycle Bin, analytics, CSV/printable reports, safe Markdown toolbar, interactive quiz/checklist/tip blocks, Profile Blog Activity, and dedicated Backoffice detail views.
+3. **Nutrition & Healthy Recipes**
+   - Recipes with calories and macronutrients, ordered preparation step media (`uploads/recipes/`), category filtering and search, Admin/Coach ownership management, transactional persistence, and safe server-side media cleanup.
+4. **Workout Programs**
+   - Structured workout plans (`workout_plans`) and exercises (`exercises`) with goal/level filtering, Backoffice plan and exercise CRUD, and shared author attribution.
+5. **Marketplace (Atelier Market)**
+   - Second-hand sports equipment storefront (`equipment_category`, `listing`, `market_order`, `listing_review`), authenticated and guest reservation checkout with historical buyer snapshots, transactional `FOR UPDATE` double-order protection, authenticated user reviews, and Admin Backoffice CRUD via `api.php`.
+6. **Coaching & Training Sessions**
+   - In-person and online coaching sessions (`training_session`), coach assignment, capacity-enforced member bookings (`booking`) with transactional locking, cancellation, and Coach/Admin Backoffice management.
+7. **Events & Sponsors**
+   - Fitness events (`events`), sponsors (`sponsors`), capacity-enforced member registrations (`event_registrations`) with transactional locking, and Admin Backoffice CRUD.
 
 ---
 
-### Module 2 — Nutrition & Healthy Recipes
+## 3. System Requirements
 
-**Responsible: Meriem**
-
-This module focuses on healthy nutrition and meal preparation. Members can browse healthy recipes with calories and macronutrients, while admins and coaches publish and manage them. Preparation steps are shared as files (video, image or PDF).
-
-#### Main Entities
-
-**Recipe** (`recipes`)
-
-- `id` — Primary Key
-- `title`, `description`
-- `category` — attribute (Breakfast, Lunch, Dinner, Snacks, Smoothies, High Protein)
-- `author_id` — Foreign Key → `users.id`
-- `prep_minutes`, `servings`
-- `calories`, `protein_g`, `carbs_g`, `fat_g`
-- `created_at`, `updated_at`
-
-**Step** (`recipe_steps`)
-
-- `id` — Primary Key
-- `recipe_id` — Foreign Key → `recipes.id`
-- `file` — uploaded video, image or PDF
-
-**Relationships:**
-
-`Recipe (1) → (N) Step`  
-`User (1) → (N) Recipe`
-
-#### Front Office Features
-
-- Browse healthy recipes.
-- View calories and macronutrients (protein, carbs, fat) per serving.
-- Filter recipes by category.
-- Search recipes by title, description or category.
-- Follow the preparation steps as videos, images or documents.
-
-#### Back Office Features
-
-- Create, edit and delete recipes (Admin: all recipes, Coach: own recipes).
-- Upload and remove step files (mp4, webm, jpg, png, webp, gif, pdf; 20 MB maximum per file).
-- View recipe statistics.
-
-#### Technical Features
-
-- PHP Object-Oriented Programming and MVC architecture (`RecipeRepository`, `RecipeController`).
-- PDO prepared statements and SQL JOIN queries (recipe + author).
-- Database transactions when saving a recipe together with its step files.
-- Secure file upload: extension and real file type checks, size limit and random file names.
-- Input validation, CSRF protection and role-based access control.
-- Ownership checks: a coach can only edit or delete their own recipes.
-
-**Current Status:** Implemented and merged into `main`. Shared authentication is used (`users.id`). Cross-module integration testing remains in progress.
+### Required Software
+- **PHP:** `>= 8.1` (verified on PHP `8.1.25`)
+- **Required PHP Extensions:**
+  - `pdo`, `pdo_mysql` (database connectivity)
+  - `mbstring` (UTF-8 string validation & localization)
+  - `fileinfo` (MIME verification for Blog and Nutrition uploads)
+  - `json`, `openssl`, `session` (CSRF, tokens, WebAuthn, API responses)
+  - `curl` (optional; required only if enabling the OpenAI Fitness Assistant)
+- **Database:** MariaDB `10.4+` or MySQL `8.0+` with `InnoDB` engine and `utf8mb4` support
+- **Web Server:** Apache `2.4+` (e.g., XAMPP) with `.htaccess` / `AllowOverride` enabled for upload directory protection
+- **Dependency Manager:** Composer `2.x`
 
 ---
 
-### Module 3 — Workout Programs
+## 4. Installation Guide (Clean Machine)
 
-**Responsible: Sofiane**
+### Step 1: Clone the Repository
+Place the project inside your web server document root (for example, `htdocs/Esprit-PI-2A1-2026-HBFitness`).
 
-This module helps users discover workout programs based on their fitness goals.
-
-**Main Entities:**
-
-- WorkoutPlan
-- Exercise
-
-**Planned Features:**
-
-- Browse workout programs.
-- View exercises.
-- Filter plans by difficulty and goal.
-- Access exercise instructions.
-- Manage training programs.
-
-**Status:** Team module — integration pending verification.
-
----
-
-### Module 4 — Events & Sponsors
-
-**Responsible: Mouadh**
-
-This module manages fitness-related activities and sponsorships.
-
-**Main Entities:**
-
-- Sponsor
-- Event
-- EventRegistration
-
-**Planned Features:**
-
-- Browse fitness events.
-- Register for events.
-- View event information.
-- Manage event registrations.
-- Manage sponsors.
-
-**Status:** Team module — integration pending verification.
-
----
-
-### Module 5 — Sports Equipment Marketplace
-
-**Responsible: Ali**
-
-The Marketplace promotes sustainability by allowing users to buy and sell second-hand sports equipment.
-
-**Main Entities:**
-
-- EquipmentCategory
-- Listing
-- MarketOrder
-
-**Features Present in the Current Source:**
-
-- Equipment listings.
-- Equipment categories.
-- Product search and filtering.
-- Marketplace orders.
-- Public listing reviews; signed-in users can submit or update one review per listing.
-- Marketplace administration interfaces.
-- API endpoints.
-
-**Current Status:** Implementation present. Shared database integration and security verification remain necessary.
-
----
-
-### Module 6 — Coaching Sessions
-
-**Responsible: Hanine**
-
-This module supports fitness coaching activities.
-
-**Main Entities:**
-
-- TrainingSession
-- Booking
-
-**Planned Features:**
-
-- Browse coaching sessions.
-- Book training sessions.
-- View personal bookings.
-- Manage coaching sessions.
-- Manage session participants.
-
-**Status:** Team module — integration pending verification.
-
----
-
-## 👥 4. User Management
-
-User Management is a shared component used across the HB Fitness platform.
-
-### Main Entities
-
-- User
-- Role
-- UserStatus
-
-### Features
-
-- User registration.
-- Secure login and logout.
-- User CRUD operations.
-- User profile management.
-- Role management.
-- Account status management.
-- PHP session handling.
-- Access control and authorization.
-
-### User Roles
-
-| Role  | Permissions                                                                |
-| ----- | -------------------------------------------------------------------------- |
-| Admin | Manage users, content, and authorized Back Office operations               |
-| User  | Access Front Office features and manage personal content                   |
-| Coach | Access permitted coaching functions and publish authorized fitness content |
-
-### Authentication
-
-The application uses:
-
-- Email and password authentication.
-- PHP sessions.
-- Password hashing and verification.
-- Role-based access restrictions.
-
-**Current Status:** Implementation present, with integrated authorization testing still required.
-
----
-
-## 💻 5. Technologies Used
-
-### Frontend
-
-- HTML5
-- CSS3
-- JavaScript
-- Bootstrap 5
-- Flexbox
-- CSS Grid
-- Responsive Web Design
-
-### Backend
-
-- PHP 8+
-- PHP Object-Oriented Programming
-- PHP Data Objects (PDO)
-- MVC Architecture
-
-### Database
-
-- MySQL / MariaDB
-- SQL CRUD operations
-- SQL JOIN queries
-- Primary Keys
-- Foreign Keys
-- Relational Database Design
-
-### Development Tools
-
-- XAMPP
-- phpMyAdmin
-- Visual Studio Code / Antigravity
-- Git
-- GitHub
-- GitHub Projects
-
----
-
-## 🏗️ 6. MVC Architecture
-
-The project follows the **Model–View–Controller (MVC)** architectural pattern.
-
-### Model
-
-Represents the application entities and their attributes.
-
-Examples:
-
-- User
-- Article
-- Comment
-- Role
-- UserStatus
-
-### View
-
-Responsible for displaying the user interface.
-
-Includes:
-
-- HTML pages.
-- Forms.
-- Tables.
-- Front Office templates.
-- Back Office templates.
-- Reusable PHP layouts.
-
-### Controller
-
-Responsible for:
-
-- Processing requests.
-- Business logic.
-- CRUD operations.
-- SQL queries using PDO.
-- Input validation.
-- Authentication and authorization.
-- Connecting Models and Views.
-
-### Main Project Structure
-
-```text
-HB-Fitness/
-│
-├── Controllers/
-│   ├── Blog/
-│   │   ├── ArticleController.php
-│   │   ├── CommentController.php
-│   │   └── BlogAuthAdapter.php
-│   │
-│   ├── AuthController.php
-│   ├── UserController.php
-│   ├── RoleController.php
-│   ├── RecipeController.php
-│   ├── PageController.php
-│   └── ApiController.php
-│
-├── Models/
-│   ├── Blog/
-│   │   ├── Article.php
-│   │   └── Comment.php
-│   │
-│   ├── User.php
-│   ├── Role.php
-│   ├── UserStatus.php
-│   ├── RecipeRepository.php
-│   └── MarketplaceRepository.php
-│
-├── Views/
-│   ├── Frontoffice/
-│   │   ├── forgotPassword.php
-│   │   ├── resetPassword.php
-│   │   ├── profile.php
-│   │   ├── blog/
-│   │   └── nutrition/
-│   │
-│   ├── Backoffice/
-│   │   ├── profile.php
-│   │   ├── editProfile.php
-│   │   ├── blog/
-│   │   └── nutrition/
-│   │
-│   ├── front/
-│   ├── admin/
-│   ├── includes/
-│   ├── assets/
-│   ├── layout.php
-│   └── layout_admin.php
-│
-├── config/
-│   └── database.php
-│
-├── index.php
-├── api.php
-├── db.php
-├── composer.json
-├── composer.lock
-├── blog.sql
-├── hbfitess.sql
-├── marketplace_setup.sql
-├── nutrition_setup.sql
-├── seed_nutrition_demo.php
-└── README.md
-```
-
-This structure represents the reviewed project snapshot and may evolve during integration.
-
----
-
-## 🗄️ 7. Database Design
-
-The platform uses relational databases with MySQL.
-
-### Blog Relationships
-
-**Article and Comment**
-
-`articles.id → comments.article_id`
-
-**User and Article**
-
-`users.id → articles.author_id`
-
-**User and Comment**
-
-`users.id → comments.user_id`
-
-### Nutrition Relationships
-
-**User and Recipe**
-
-`users.id → recipes.author_id`
-
-**Recipe and Step**
-
-`recipes.id → recipe_steps.recipe_id`
-
-### SQL JOIN
-
-SQL JOIN queries are used to:
-
-- Retrieve articles with their authors.
-- Display comments with their authors.
-- Retrieve comments related to a specific article.
-- Display article comment counts.
-- Retrieve recipes with their author.
-- Connect related entities across tables.
-
-### Current SQL Files
-
-| File                    | Description                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| `hbfitess.sql`          | Shared User Management schema, including password reset tokens                               |
-| `blog.sql`              | Blog Article and Comment schema                                                              |
-| `marketplace_setup.sql` | Marketplace schema                                                                           |
-| `nutrition_setup.sql`   | Nutrition schema: recipes and steps (the tables are also created automatically on first use) |
-
-**Important:** Database integration is still in progress. The final project must use a consistent shared user identity across modules.
-
----
-
-## ⚙️ 8. Installation and Setup
-
-### Prerequisites
-
-Before running the application, install:
-
-- XAMPP
-- PHP 8+
-- MySQL / MariaDB
-- A modern web browser
-
-### Step 1 — Download the Project
-
-Clone the GitHub repository:
+### Step 2: Install PHP Dependencies
+Run Composer using the committed `composer.lock` file (do **not** run `composer update`):
 
 ```bash
-git clone https://github.com/abderralrhman/Esprit-PI-2A1-2026-HBFitness.git
+composer install --no-interaction
 ```
 
-### Step 2 — Place the Project in XAMPP
+This installs:
+- `phpmailer/phpmailer` (`^6.10`) â€” local SMTP password reset delivery
+- `lbuchs/webauthn` (`^2.2`) â€” WebAuthn Passkey support
 
-Move or clone the project into the XAMPP `htdocs` folder.
+### Step 3: Create the Database and Import Canonical Schema
+Create a fresh `utf8mb4` database (choose any database name, e.g., `hbfitess_unified_dev`):
 
-Example:
-
-```text
-C:\xampp\htdocs\fitness
+```sql
+CREATE DATABASE `hbfitess_unified_dev`
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 ```
 
-### Step 3 — Start XAMPP
+Import **only** the canonical unified schema `hbfitess.sql`:
 
-Open XAMPP Control Panel and start:
+```bash
+mysql -u root hbfitess_unified_dev < hbfitess.sql
+```
 
-- Apache
-- MySQL
+This creates:
+- **31 tables** and **43 foreign keys**
+- Seeded lookup records (`roles`: `admin`, `user`, `coach`; `user_statuses`: `active`, `suspended`; default blog taxonomy and marketplace categories)
+- `schema_migrations` version `2026_12_13_0001_unified_canonical_schema`
+- **Zero default user accounts** (no hardcoded credentials)
 
-### Step 4 — Configure the Database
+> **Note:** Do not import legacy per-module SQL files (`blog.sql`, `nutrition_setup.sql`, `session_setup.sql`, `module4_setup.sql`, `marketplace_setup.sql`). All tables are already unified in `hbfitess.sql`.
 
-Open phpMyAdmin:
+### Step 4: Configure Environment Variables
+`config/database.php` reads the following environment variables (recommended via a directory-scoped Apache `<Directory>` config or `.htaccess` / virtual host):
 
-`http://localhost/phpmyadmin/`
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `HBFITESS_DB_HOST` | No | `localhost` | MariaDB/MySQL host |
+| `HBFITESS_DB_PORT` | No | *(standard 3306)* | MariaDB/MySQL port |
+| `HBFITESS_DB_NAME` | Recommended | `hbfitess_unified_dev` | Target unified database name |
+| `HBFITESS_DB_USER` | No | `root` | Database username |
+| `HBFITESS_DB_PASS` | No | *(empty)* | Database password |
 
-For a fresh local installation:
+Example directory-scoped Apache configuration (`conf/extra/hbfitness.conf`, included from `httpd.conf`):
 
-1. Create or select the database `hbfitess_db`.
-2. Import `hbfitess.sql`.
-3. Import `blog.sql` into the compatible database.
-4. Check database configuration in `config/database.php`.
-5. Install PHP dependencies from the project directory:
+```apache
+<Directory "/path/to/htdocs/Esprit-PI-2A1-2026-HBFitness">
+    AllowOverride All
+    SetEnv HBFITESS_DB_HOST "127.0.0.1"
+    SetEnv HBFITESS_DB_NAME "hbfitess_unified_dev"
+    SetEnv HBFITESS_DB_USER "root"
+    SetEnv HBFITESS_DB_PASS ""
+</Directory>
+```
 
-   ```bash
-   composer install
-   ```
+Restart Apache after editing Apache configuration.
 
-Do not import SQL over an existing database without a backup and schema review.
+### Step 5: Provision the First Administrator (CLI Only)
+Web-based administrator setup (`index.php?action=setup`) is **disabled by default**. Provision the initial administrator from the command line using `scripts/create_admin.php`:
 
-### AI Fitness Assistant
-
-The signed-in assistant sends chat requests from PHP to the OpenAI Responses API. Keep its key in the Apache/PHP environment, outside the repository:
-
-- `OPENAI_API_KEY` — required API key.
-- `OPENAI_MODEL` — optional model name; defaults to `gpt-4.1-mini`.
-
-Enable PHP's `curl` and `mbstring` extensions, then restart Apache after changing its environment. The chat keeps a short history in browser memory only and sends that history to OpenAI with each message. Avoid entering sensitive health or personal information. Use HTTPS in production.
-
-### Passkey sign-in (Windows Hello)
-
-Passkey sign-in is optional; the existing email-and-password login remains available. After a password sign-in, accounts without a passkey see an enrollment prompt with **Add passkey** and **Cancel** actions. The add action starts the authenticator directly without asking for a device name or password; passkeys can also be managed from the profile. Use a browser/device with WebAuthn support and serve the site over HTTPS in production. For local XAMPP testing, open the site consistently at `http://localhost/` (not a different hostname); the app derives the local RP ID and origin for `localhost` and `127.0.0.1`.
-
-For production, configure these Apache/PHP environment variables outside the project:
-
-- `HBFITESS_WEBAUTHN_RP_ID` — the exact host name, without scheme or port (for example, `fitness.example.com`).
-- `HBFITESS_WEBAUTHN_ORIGIN` — the exact HTTPS origin, with any non-default port and no path (for example, `https://fitness.example.com`).
-
-The origin must match the URL users visit. Keep HTTPS enabled, and do not use a parent RP ID or a broad origin. The application stores passkey credentials in `passkey_credentials`; fresh imports of `hbfitess.sql` include this table. On an existing installation, import only the reviewed `passkey_credentials` table definition from that file or allow the application database account to create the table on first use. Never import the full schema over an existing database without a backup and review.
-
-The Marketplace uses a separate `hb_fitness` database configured in `db.php`. Import `marketplace_setup.sql` for its categories, listings, orders, and listing reviews; review existing data before importing over an existing database.
-
-The Nutrition tables (`recipes`, `recipe_steps`) are created automatically the first time a recipe page is opened. `nutrition_setup.sql` contains the same schema if you prefer to import it manually. Uploaded step files are stored in the `uploads/recipes/` folder, which is created automatically.
-
-### Step 5 — Run the Application
-
-Open:
-
-`http://localhost/Esprit-PI-2A1-2026-HBFitness/`
-
-If your local project folder has a different name, adjust the URL accordingly.
-
-### Optional — Load Demo Recipes
-
-To fill the Nutrition module with sample recipes, open the following page once. It is local-only and requires an active admin or coach account:
-
-`http://localhost/Esprit-PI-2A1-2026-HBFitness/seed_nutrition_demo.php`
-
-Running it again is safe: recipes that already exist are skipped.
-
-### Local Password Reset Demo
-
-The password reset flow is local-only and sends messages to MailCatcher, not to real email addresses. Start MailCatcher with its SMTP service on `127.0.0.1:1025`, then open its inbox at `http://127.0.0.1:1080`. On the login page, select **Forgot password?**, enter an active account email, and follow the captured link. Reset links expire after 30 minutes and can be used once.
-
-The SMTP host and port can be overridden with `HBFITESS_SMTP_HOST` and `HBFITESS_SMTP_PORT`. Password reset requests are unavailable to non-localhost connections.
-
----
-
-## Module 4 — Events & Sponsors
-
-The public Events page is `index.php?action=events`. Sign in as an active User Management account to register or cancel before an event starts. An administrator can open `index.php?action=admin_events` and `index.php?action=admin_sponsors` from the Backoffice sidebar.
-
-### XAMPP development setup
-
-1. Use PHP 8.1 or later with `pdo_mysql` and `mbstring`. Keep this snapshot in a separate XAMPP development copy.
-2. Configure the Apache environment for that copy with `HBFITESS_DB_NAME=hbfitess_muadh_dev` and the matching `HBFITESS_DB_HOST`, `HBFITESS_DB_USER`, and `HBFITESS_DB_PASS`. Set credentials in local Apache configuration outside the project archive. Use a MySQL account with privileges only on `hbfitess_muadh_dev`. The existing connection fallback can attempt to run the team setup script if a connection fails. The scoped account prevents it from writing to the team schema.
-3. Connect to `hbfitess_muadh_dev` with the same account in phpMyAdmin or the MySQL client and verify the schema. The development copy needs the plural `users`, `roles`, and `user_statuses` tables, as well as `sponsors`, `events`, and `event_registrations`. The team setup scripts explicitly select their own schemas. Use the existing development database for Module 4.
-4. Confirm the definitions with these read-only queries. Verify that the Module 4 tables and `users` use InnoDB before testing concurrent operations, and confirm `uk_event_user` covers `(event_id, user_id)`. Compare existing columns and timestamp defaults with `MODULE4_DATABASE_VERIFICATION.txt`.
-   ```sql
-   SELECT DATABASE();
-   SHOW CREATE TABLE hbfitess_muadh_dev.users;
-   SHOW CREATE TABLE hbfitess_muadh_dev.roles;
-   SHOW CREATE TABLE hbfitess_muadh_dev.user_statuses;
-   SHOW CREATE TABLE hbfitess_muadh_dev.sponsors;
-   SHOW CREATE TABLE hbfitess_muadh_dev.events;
-   SHOW CREATE TABLE hbfitess_muadh_dev.event_registrations;
-   ```
-5. The included `module4_setup.sql` is a reference and optional fresh setup for the three Module 4 tables. Review it and obtain approval before executing schema changes. The existing development tables can be used directly once verified.
-
-Event start times use Africa/Tunis. A capacity of zero closes registration. Sponsor logos are optional and use an existing asset path such as `Views/assets/images/hb-fitness-logo.svg`. Sponsors linked to events and events with registrations are protected from deletion. Registrations left behind by User Management account deletion still occupy a seat and appear as **Deleted account** in the admin participant list.
-
-### Local verification
-
-Run PHP lint from the project root in XAMPP PowerShell. Each file should report **No syntax errors detected**.
-
+**Windows (PowerShell):**
 ```powershell
-Get-ChildItem -Recurse -Filter *.php | ForEach-Object { & 'C:\xampp\php\php.exe' -l $_.FullName }
+$env:HBFITESS_DB_NAME = "hbfitess_unified_dev"
+php scripts/create_admin.php --confirm-db=hbfitess_unified_dev --allow-unified --name="Site Admin" --email="admin@example.local"
 ```
 
-| Area                   | Checks against `hbfitess_muadh_dev`                                                                                                                                                                                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sponsor CRUD           | Create a sponsor, edit its details, and link an event. Confirm deletion is blocked while linked. Unlink it and confirm deletion succeeds. Try an invalid website and logo path.                                                                                               |
-| Event CRUD             | Create future and past events, edit capacity and sponsor, and verify both public and admin displays. Check that an event with a registration cannot be deleted and capacity cannot be reduced below attendance.                                                               |
-| Registration           | Use two separate active user sessions and a future event with one seat. Submit both registration forms at nearly the same time. Exactly one should succeed. Verify duplicate refusal, cancellation by the registered account, and cutoff when the event starts.               |
-| Access and validation  | Verify guest browsing, sign-in requirements for registration and cancellation, and denial for suspended users and non-admins on restricted routes. Submit a form missing its CSRF token and verify a 403. Try a malformed date or negative capacity with JavaScript disabled. |
-| Team-module regression | Sign in, open the profile and User Management pages as appropriate, and check existing navigation. Review the Marketplace links without submitting changes to any team database.                                                                                              |
+**Linux / macOS:**
+```bash
+HBFITESS_DB_NAME=hbfitess_unified_dev \
+php scripts/create_admin.php --confirm-db=hbfitess_unified_dev --allow-unified --name="Site Admin" --email="admin@example.local"
+```
+
+- The utility prompts interactively for a password without echoing it to the terminal (minimum 8 characters, containing both letters and digits).
+- For automated/non-interactive provisioning, supply the password via the `HBFITESS_ADMIN_PASSWORD` environment variable (never pass passwords as CLI arguments).
+- By default, `scripts/create_admin.php` enforces concurrency-safe first-administrator-only provisioning (using MariaDB `GET_LOCK`) and refuses to overwrite existing accounts.
+- Executing `scripts/create_admin.php` over HTTP is rejected with `403 Forbidden`.
+
+### Step 6: Verify Upload Directories and Script-Execution Protection
+Ensure the web server user can write to:
+- `Views/assets/uploads/blog/` (Blog cover images â€” contains `.htaccess` disabling PHP/script execution)
+- `uploads/recipes/` (Nutrition step files â€” contains `.htaccess` disabling PHP/script execution)
+
+Ensure Apache has `AllowOverride All` (or `AllowOverride FileInfo Options Limit`) so both `.htaccess` files are enforced and uploaded scripts cannot execute.
+
+### Step 7: Start the Application
+Start Apache and MariaDB (e.g., via XAMPP Control Panel), then open:
+
+- **Frontoffice:** `http://localhost/Esprit-PI-2A1-2026-HBFitness/index.php`
+- **Login:** `http://localhost/Esprit-PI-2A1-2026-HBFitness/index.php?action=login`
+- **Backoffice (Admin login required):** `http://localhost/Esprit-PI-2A1-2026-HBFitness/index.php?action=admin_dashboard`
 
 ---
 
-## 🔗 9. Application Navigation
+## 5. Optional Services Configuration
 
-The shared PHP router uses `index.php`.
+All seven core modules work without configuring any external paid service. Optional services degrade gracefully when unconfigured:
 
-Examples of application routes in the reviewed source:
-
-| Function               | Route                                                               |
-| ---------------------- | ------------------------------------------------------------------- |
-| Home                   | `?action=home`                                                      |
-| Login                  | `?action=login`                                                     |
-| Register               | `?action=register`                                                  |
-| User Profile           | `?action=profile`                                                   |
-| Legacy Dashboard       | `?action=dashboard` (redirects to the role-appropriate destination) |
-| Admin Dashboard        | `?action=admin_dashboard`                                           |
-| Admin Profile          | `?action=admin_profile`                                             |
-| Forgot Password        | `?action=forgot_password`                                           |
-| Reset Password         | `?action=reset_password&token=...`                                  |
-| Blog                   | `?action=blog`                                                      |
-| Articles               | `?action=articles`                                                  |
-| Blog Admin             | `?action=admin_blog_dashboard`                                      |
-| Manage Articles        | `?action=admin_articles`                                            |
-| Manage Comments        | `?action=admin_comments`                                            |
-| Marketplace            | `?action=store`                                                     |
-| Recipes                | `?action=recipes`                                                   |
-| Events                 | `?action=events`                                                    |
-| Recipe Details         | `?action=recipe_details&id=...`                                     |
-| Event Details          | `?action=event&id=...`                                              |
-| Admin Events           | `?action=admin_events`                                              |
-| Admin Sponsors         | `?action=admin_sponsors`                                            |
-| Manage Recipes (Admin) | `?action=admin_recipes`                                             |
-| Manage Recipes (Coach) | `?action=coach_recipes`                                             |
-
-Some features require authentication or specific user permissions.
-
-After login, Admins are sent to the Backoffice Dashboard; Users and Coaches are sent to their Profile. Coaches retain a dedicated **Manage Sessions** entry and a **Manage Recipes** entry, and the main Marketplace, Blog, Workouts, Recipes, and Sessions links remain available.
+| Optional Service | Environment Variables | Default / Dependency | Behavior When Unconfigured |
+| --- | --- | --- | --- |
+| **Local Password Reset Email** | `HBFITESS_SMTP_HOST`, `HBFITESS_SMTP_PORT`, `HBFITESS_MAIL_FROM` | `127.0.0.1:1025`, `no-reply@hbfitess.local`, MailCatcher + `phpmailer/phpmailer` | Logs delivery error safely; does not disclose whether an email exists. |
+| **AI Fitness Assistant** | `OPENAI_API_KEY`, `OPENAI_MODEL` | `gpt-4.1-mini`, PHP `curl` extension | Returns HTTP `503` JSON notice asking to configure `OPENAI_API_KEY`; never makes unapproved requests. |
+| **WebAuthn Passkeys** | *(none â€” uses host/RP ID)* | `lbuchs/webauthn`, `openssl`, HTTPS or `localhost` | Password login remains fully functional; returns `503` JSON if library is unavailable. |
+| **Interactive Website Tour** | *(none)* | Built-in client-side JS | Works out of the box in Frontoffice/Backoffice. |
+| **Arabic / English i18n** | *(none)* | Built-in `includes/i18n.php` | Works out of the box (`?lang=en` / `?lang=ar`, LTR/RTL). |
 
 ---
 
-## 🔐 10. Security
+## 6. Database Backup & Recovery
 
-HB Fitness applies web security practices taught during the PHP Security workshop.
+**Create a consistent backup (store outside the web root and Git repository):**
+```bash
+mysqldump -u root --single-transaction --routines --triggers hbfitess_unified_dev > hbfitess_backup.sql
+```
 
-The current implementation includes:
-
-- PDO prepared statements.
-- Password hashing and verification.
-- PHP sessions.
-- Role-based authorization.
-- CSRF protections in Blog and Nutrition operations.
-- Input validation.
-- XSS output escaping.
-- Ownership checks for articles, comments and recipes.
-
-### Security Work in Progress
-
-- Verify permission changes during active sessions.
-- Test all three roles after module integration.
-- Review Marketplace API authorization.
-- Verify account suspension behavior.
-- Complete cross-module security testing.
+**Restore into a fresh database:**
+```bash
+mysql -u root -e "CREATE DATABASE hbfitess_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root hbfitess_restore < hbfitess_backup.sql
+```
 
 ---
 
-## ✅ 11. Development Progress
+## 7. Common Installation Errors & Troubleshooting
 
-### Implemented in the Reviewed Source
-
-- [x] Article Model and Comment Model.
-- [x] Article CRUD using PHP PDO.
-- [x] Comment CRUD using PHP PDO.
-- [x] SQL JOIN queries.
-- [x] Blog Front Office pages.
-- [x] Blog Back Office pages.
-- [x] Blog input validation.
-- [x] Blog ownership checks.
-- [x] User Management controllers and interfaces.
-- [x] Marketplace source components.
-- [x] Nutrition: recipe and step (file upload) CRUD with PDO, category filter, search and role checks.
-
-### In Progress
-
-- [ ] Integrate Blog authentication with shared User Management.
-- [ ] Verify Admin, User, and Coach permissions.
-- [ ] Unify database relationships across modules.
-- [ ] Test shared Front Office and Back Office navigation.
-- [ ] Review Marketplace security.
-- [ ] Update integration documentation.
-
-### Pending
-
-- [ ] Complete end-to-end integration testing.
-- [ ] Test user deletion with related content.
-- [ ] Verify foreign-key constraints after database unification.
-- [ ] Integrate and verify the remaining team modules.
-- [ ] Perform final project validation.
-
-Checked items indicate that source-code implementations were identified, not that every browser or database test has passed.
+- **HTTP `503 Service Unavailable` ("Database schema version is missing or incompatible"):**
+  - Verify `HBFITESS_DB_NAME` points to a database initialized with canonical `hbfitess.sql` containing `schema_migrations` version `2026_12_13_0001_unified_canonical_schema` and all required tables.
+- **HTTP `503` on database connection failure:**
+  - Confirm MariaDB/MySQL is running and `HBFITESS_DB_HOST`, `HBFITESS_DB_USER`, `HBFITESS_DB_PASS`, and `HBFITESS_DB_NAME` are valid.
+- **Uploads rejected with "File verification service is unavailable":**
+  - Enable `extension=fileinfo` in `php.ini` and restart Apache.
+- **Composer autoload missing (`vendor/autoload.php`):**
+  - Run `composer install --no-interaction` from the project root.
+- **Passkeys unavailable over LAN IP:**
+  - WebAuthn requires `https://` or `http://localhost` (secure context). Use `localhost` for local testing.
 
 ---
 
-## 🧪 12. Testing
+## 8. Production Security Considerations
 
-Testing includes the following areas:
-
-| Test                     | Status                                                       |
-| ------------------------ | ------------------------------------------------------------ |
-| PHP Syntax               | Passed in reviewed snapshot                                  |
-| Article CRUD             | Implemented — integrated testing pending                     |
-| Comment CRUD             | Implemented — integrated testing pending                     |
-| Recipe and Step CRUD     | Implemented — manually tested locally (admin, coach, public) |
-| SQL JOIN                 | Implemented — runtime testing pending                        |
-| User Authentication      | Integration testing pending                                  |
-| Admin Authorization      | Further testing required                                     |
-| Coach Authorization      | Further testing required                                     |
-| User Authorization       | Further testing required                                     |
-| Marketplace Security     | Review required                                              |
-| Full Project Integration | In Progress                                                  |
-
-The reviewed snapshot passed syntax checks for 53 PHP files.
-
-Additional runtime tests are required before the final project validation.
+- Use a dedicated least-privilege MySQL user (never `root` with an empty password).
+- Serve the application exclusively over HTTPS so `session.cookie_secure` and WebAuthn secure contexts are active.
+- Keep `display_errors = Off` in `php.ini` (also enforced in `index.php`).
+- Keep `HBFITESS_ALLOW_WEB_SETUP` unset (disabled).
+- Store database backups, `.env` files, and logs outside the public web root.
+- Verify that Apache enforces `.htaccess` rules in `uploads/recipes/` and `Views/assets/uploads/blog/` to block script execution.
 
 ---
 
-## 🌍 13. Sustainable Development Goals
+## 9. MVC Architecture & Code-Location Map
 
-HB Fitness supports the following United Nations Sustainable Development Goals:
-
-**SDG 3 — Good Health and Well-Being**
-
-Encouraging fitness, healthy nutrition, and physical activity.
-
-**SDG 10 — Reduced Inequalities**
-
-Supporting accessible fitness information and services.
-
-**SDG 12 — Responsible Consumption and Production**
-
-Promoting the resale and reuse of sports equipment.
-
-**SDG 13 — Climate Action**
-
-Encouraging more sustainable consumption habits.
+- **Front Controller & Router:** `index.php` (handles session initialization, security headers, global fail-safe exception handler, and dispatches `?action=` / `?page=` routes), `api.php` (Admin Marketplace JSON API).
+- **Database Layer (Shared PDO Singleton):** `config/database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL) and `db.php` (delegate to `Database::getConnexion()`).
+- **Shared Helpers:** `includes/i18n.php` (EN/AR localization), `includes/HttpHelper.php` (HTTP `405` POST enforcement & safe return allowlists), `Views/assets/js/validation.js` (shared accessible client-side validation across all modules).
+- **Authentication & Authorization Lifecycle:** `Controllers/AuthController.php` verifies live DB account `status='active'`, current `role`, and `users.auth_version` on every protected request (multi-device session revocation on password change/reset, email change, role change, or suspension). `Controllers/Blog/BlogAuthAdapter.php` delegates fail-closed to `AuthController`.
+- **Module Responsibilities & Transaction Boundaries:**
+  - **User Management:** `Models/User.php`, `Controllers/UserController.php`, `Controllers/RoleController.php`, `Controllers/PasskeyController.php`, `Views/Frontoffice/{login,register,profile,editProfile,forgotPassword,resetPassword}.php`, `Views/Backoffice/{dashboard,listUsers,userDetails,createUser,updateUser,deleteUser,manageRoles}.php`.
+  - **Blog:** `Models/Blog/*`, `Controllers/Blog/*`, `Views/Frontoffice/blog/*`, `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
+  - **Nutrition:** `Models/RecipeRepository.php` (transactional recipe + step persistence/delete), `Controllers/RecipeController.php` (validated uploads + `realpath()`-contained safe media cleanup), `Views/Frontoffice/nutrition/*`, `Views/Backoffice/nutrition/*`.
+  - **Workout:** `Models/WorkoutPlan.php`, `Models/Exercise.php`, `Controllers/WorkoutController.php`, `Views/Frontoffice/workouts.php`, `Views/Backoffice/workouts.php`.
+  - **Marketplace:** `Models/MarketplaceRepository.php` (`SELECT ... FOR UPDATE` checkout locking & order snapshots), `Controllers/PageController.php`, `Controllers/ApiController.php`, `Views/front/store.php`, `Views/admin/dashboard.php`, `app.js`.
+  - **Coaching:** `Models/SessionRepository.php` (`SELECT ... FOR UPDATE` booking capacity lock), `Controllers/SessionController.php`, `Views/Frontoffice/{sessions,bookings}.php`, `Views/Backoffice/{sessions,sessionBookings}.php`.
+  - **Events & Sponsors:** `Models/EventRepository.php`, `Models/EventRegistrationRepository.php` (`FOR UPDATE` capacity lock), `Models/SponsorRepository.php`, `Controllers/EventController.php`, `Controllers/SponsorController.php`, `Views/Frontoffice/events/*`, `Views/Backoffice/{events,sponsors}/*`.
+  - **Phase 8 Advanced Features:** `Models/AdvancedFeaturesRepository.php`, `Controllers/AdvancedFeaturesController.php`, `Views/Frontoffice/{smartDashboard,greenImpact,hbLife,hbPoints,transformationJourney,notifications,accessibility}.php`, `Views/Backoffice/verifiedCoaches.php`, `Views/assets/{css,js}/accessibility.*`.
 
 ---
 
-## 🤝 14. Team Members
+## 10. Activated Migrations (`0002` & `0003`), QR Check-in, Passkeys, and Academic Demo Kit
 
-| Team Member | Responsibility               |
-| ----------- | ---------------------------- |
-| Abdulrahman | Blog Management              |
-| Meriem      | Nutrition & Recipes          |
-| Sofiane     | Workout Programs             |
-| Mouadh      | Events & Sponsors            |
-| Ali         | Sports Equipment Marketplace |
-| Hanine      | Coaching Sessions            |
+The active local unified database (`hbfitess_unified_dev`) runs the **37-table, 54-foreign-key** schema (`hbfitess.sql` + `0002` + `0003`).
 
-User Management is a shared application component. Individual contributions are tracked through GitHub Issues, branches, and commits.
+### Migration `0002` — Phase 8 Advanced Features (31 -> 36 tables, 43 -> 52 FKs)
+Applied (`2026_12_13_0002_phase8_advanced_features`). Activates `HB Points` (cycle-aware transactional net-balance policy: legitimate rebooking/re-registration restores at most 1 eligible reward without inflating totals), `HB Transformation Journey` (private-by-default goals & progress entries with inline editing), `Verified Coach Workflow`, and `Notification Center` (including Blog comment reply notifications):
 
----
+```bash
+mysql -u root my_db < migrations/2026_12_13_0002_phase8_advanced_features.sql
+# Rollback (restores 31 tables / 43 FKs):
+mysql -u root my_db < migrations/2026_12_13_0002_phase8_advanced_features_rollback.sql
+```
 
-## 🔄 15. GitHub Collaboration
+### Migration `0003` — Event & Coaching QR Check-in (36 -> 37 tables, 52 -> 54 FKs)
+Applied (`2026_12_13_0003_qr_checkin`). Adds `qr_checkin_tokens` for Event Registration (`?action=my_qr_ticket&scope=event&id=...`) and Coaching Booking (`?action=my_qr_ticket&scope=session&id=...`) check-in passes:
+- **QR Generation (`includes/QrCodeEncoder.php`):** Pure-PHP ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1–6) rendering inline SVG locally with zero external APIs or paid dependencies.
+- **Browser Camera & Image Scanner (`Views/assets/js/qr-scanner.js` + `Views/assets/js/vendor/jsQR.js`):** Performs 100% local in-browser decoding via bundled Apache-2.0 `jsQR` (see `Views/assets/js/vendor/jsQR.LICENSE.txt`; zero frames uploaded externally). Provides **Start Scanner** / **Stop Scanner**, rear-camera preference (`facingMode: environment`), camera selector, local QR image-file decoding, and manual/handheld barcode-wedge fallback. Camera access requires a secure context (`https://` or `http://localhost`).
+- **Security Rules:** Opaque 256-bit random tokens stored as SHA-256 hashes (zero PII), strict 64-hex token parsing (never navigates to arbitrary URLs), scope/entity binding, expiry, immediate cancellation revocation, Admin/owning-Coach authorization, POST + CSRF enforcement, and transactional `FOR UPDATE` single-use idempotency.
 
-The team uses Git and GitHub to manage development.
+```bash
+mysql -u root my_db < migrations/2026_12_13_0003_qr_checkin.sql
+# Rollback (restores 36 tables / 52 FKs):
+mysql -u root my_db < migrations/2026_12_13_0003_qr_checkin_rollback.sql
+```
 
-### Workflow
+### Optional Academic Demo Kit Seeder (Disposable Databases Only)
+```powershell
+$env:HBFITESS_DB_NAME = "my_disposable_db"
+$env:HBFITESS_DEMO_PASSWORD = "ChooseStrongDemoPassword1!"
+php scripts/seed_academic_demo.php --confirm-db=my_disposable_db
+```
 
-1. Create a GitHub Issue for the assigned task.
-2. Assign the issue to the responsible team member.
-3. Create a dedicated Git branch.
-4. Implement and test the feature.
-5. Commit the changes.
-6. Push the feature branch.
-7. Open a Pull Request.
-8. Review and integrate the changes.
-9. Update the GitHub Project Board.
+### WebAuthn / Windows Hello Passkeys
+- Requires `https://` or `http://localhost` (raw IP addresses such as `127.0.0.1` are rejected by WebAuthn RP ID validation).
+- Verified end-to-end (registration, login, session regeneration, suspension revocation, step-up credential deletion, and password login compatibility) using a Chrome DevTools Protocol CTAP2 virtual platform authenticator.
+- **Manual Windows Hello Hardware Walkthrough:** Sign in at `http://localhost/Esprit-PI-2A1-2026-HBFitness/index.php?action=login` -> open **Profile -> Passkeys** -> enter device name + current password -> complete the Windows Hello biometric/PIN prompt -> sign out -> test **Sign in with a passkey** -> remove test credential.
 
-### Project Board Status
-
-- **Todo** — Not started.
-- **In Progress** — Currently being developed or tested.
-- **Done** — Completed and verified according to the task's scope.
-
-### Repository
-
-[HB Fitness — GitHub Repository](https://github.com/abderralrhman/Esprit-PI-2A1-2026-HBFitness)
-
----
-
-## 🚀 16. Future Improvements
-
-Future development priorities include:
-
-- Complete integration of all six modules.
-- Unified authentication and database management.
-- Improved security and authorization testing.
-- Better integration between fitness content and nutrition (linking Blog articles to recipes).
-- Enhanced user experience.
-- Mobile-friendly improvements.
-- Additional personalization features.
-
----
-
-## 🎓 17. Academic Context
-
-This project was developed as part of the integrated project curriculum at:
-
-**ESPRIT School of Engineering — Tunisia**
-
-**Academic Year: 2026–2027**
-
-The project applies technical concepts learned throughout the academic year, including:
-
-- HTML5
-- CSS3
-- JavaScript
-- PHP Object-Oriented Programming
-- MVC architecture
-- PDO and CRUD
-- SQL JOIN
-- Database relationships
-- Session Management
-- Web Security
-- Git and GitHub collaboration
-
----
-
-## 🙏 18. Acknowledgments
-
-We would like to thank our teachers and project supervisors at ESPRIT School of Engineering for their support, technical workshops, and valuable feedback.
-
----
-
-### HB FITNESS
-
-**Train Smart. Eat Well. Reuse More.**
-
-_Building a healthier and more sustainable fitness community._
+> **Deferred Items & Known Limitations:** Legacy SQL files (`blog.sql`, `nutrition_setup.sql`, `session_setup.sql`, `module4_setup.sql`, `marketplace_setup.sql`, `config/BlogSchemaInitializer.php`) are intentionally preserved until final team sign-off. The AI Fitness Assistant remains deferred (`OPENAI_API_KEY` not configured; zero external API calls). Physical webcam QR scanning and physical Windows Hello biometric prompt require interactive local hardware verification.
