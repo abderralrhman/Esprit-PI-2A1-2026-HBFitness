@@ -2,8 +2,8 @@
 /**
  * Views/Backoffice/blog/taxonomy.php — Admin Categories (1:N) & Tags (M:N) Management
  */
-$title       = 'Categories & Tags — HB FITNESS Backoffice';
-$pageHeading = $pageHeading ?? 'Categories & Tags';
+$title       = tr('Categories & Tags — HB FITNESS Backoffice');
+$pageHeading = tr($pageHeading ?? 'Categories & Tags');
 $categories  = $categories ?? [];
 $tags        = $tags ?? [];
 $errors      = $errors ?? [];
@@ -11,14 +11,13 @@ ob_start();
 ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h2 class="h4 mb-1">Blog Taxonomy Management</h2>
+        <h2 class="h4 mb-1"><?= tr('Blog Taxonomy Management') ?></h2>
         <p class="small text-silver mb-0">
-            Manage Categories (1:N via <code>articles.category_id</code>) and Tags (M:N via <code>article_tags</code>).
-            Deleting a category safely uncategorizes its articles without deleting them.
+            <?= tr('Manage Categories and Tags. Deleting a category safely uncategorizes its articles without deleting them.') ?>
         </p>
     </div>
     <a href="index.php?action=admin_articles" class="btn btn-hb-outline btn-sm">
-        <i class="fa-solid fa-arrow-left me-1"></i>Back to Articles
+        <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Articles') ?>
     </a>
 </div>
 
@@ -33,26 +32,26 @@ ob_start();
     <!-- CATEGORIES COLUMN -->
     <div class="col-lg-7">
         <div class="hb-card mb-4">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-folder-plus me-2 text-coral"></i>Add New Category</h3>
-            <form method="POST" action="index.php?action=admin_blog_taxonomy">
+            <h3 class="h5 mb-3"><i class="fa-solid fa-folder-plus me-2 text-coral"></i><?= tr('Add New Category') ?></h3>
+            <form method="POST" action="index.php?action=admin_blog_taxonomy" data-validate="category" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="op" value="create_category">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-5">
-                        <label class="form-label small text-silver">Category Name *</label>
-                        <input type="text" name="name" class="form-control hb-input" placeholder="e.g. Strength &amp; Conditioning" required maxlength="80">
+                        <label class="form-label small text-silver"><?= tr('Category Name') ?> *</label>
+                        <input type="text" name="name" class="form-control hb-input" placeholder="<?= htmlspecialchars(tr('e.g. Strength & Conditioning'), ENT_QUOTES, 'UTF-8') ?>" required maxlength="80">
                     </div>
                     <div class="col-md-5">
-                        <label class="form-label small text-silver">Short Description</label>
-                        <input type="text" name="description" class="form-control hb-input" placeholder="Optional topic summary" maxlength="255">
+                        <label class="form-label small text-silver"><?= tr('Short Description') ?></label>
+                        <input type="text" name="description" class="form-control hb-input" placeholder="<?= htmlspecialchars(tr('Optional topic summary'), ENT_QUOTES, 'UTF-8') ?>" maxlength="255">
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small text-silver">Color</label>
+                        <label class="form-label small text-silver"><?= tr('Color') ?></label>
                         <input type="color" name="color" class="form-control form-control-color w-100" value="#E8405E" style="height:38px;">
                     </div>
                     <div class="col-12 mt-2">
                         <button type="submit" class="btn btn-hb-primary btn-sm">
-                            <i class="fa-solid fa-plus me-1"></i>Create Category
+                            <i class="fa-solid fa-plus me-1"></i><?= tr('Create Category') ?>
                         </button>
                     </div>
                 </div>
@@ -61,39 +60,40 @@ ob_start();
 
         <div class="hb-card p-0 overflow-hidden">
             <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
-                <h3 class="h6 mb-0">Existing Categories (<?= count($categories) ?>)</h3>
+                <h3 class="h6 mb-0"><?= tr('Existing Categories') ?> (<?= count($categories) ?>)</h3>
             </div>
             <?php if (empty($categories)): ?>
-                <div class="p-4 text-center text-muted-hb small">No categories defined yet.</div>
+                <div class="p-4 text-center text-muted-hb small"><?= tr('No categories defined yet.') ?></div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="hb-table">
                         <thead>
                             <tr>
-                                <th>Category</th>
-                                <th>Articles</th>
-                                <th class="text-end">Actions</th>
+                                <th><?= tr('Category') ?></th>
+                                <th><?= tr('Articles') ?></th>
+                                <th class="text-end"><?= tr('Actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($categories as $cat): ?>
                                 <tr>
                                     <td>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex flex-wrap gap-2 align-items-center">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex flex-wrap gap-2 align-items-center" data-validate="category" novalidate>
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="update_category">
                                             <input type="hidden" name="id" value="<?= $cat->getId() ?>">
-                                            <input type="color" name="color" value="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-color" style="width:36px;height:32px;padding:2px;" title="Badge Color">
+                                            <input type="color" name="color" value="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-color" style="width:36px;height:32px;padding:2px;" title="<?= htmlspecialchars(tr('Badge Color'), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="text" name="name" value="<?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" style="max-width:170px;" required maxlength="80">
-                                            <input type="text" name="description" value="<?= htmlspecialchars($cat->getDescription() ?? '', ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" style="max-width:190px;" placeholder="Description" maxlength="255">
-                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="Save Category"><i class="fa-solid fa-check"></i></button>
+                                            <input type="text" name="description" value="<?= htmlspecialchars($cat->getDescription() ?? '', ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" style="max-width:190px;" placeholder="<?= htmlspecialchars(tr('Description'), ENT_QUOTES, 'UTF-8') ?>" maxlength="255">
+                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Save Category'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-check"></i></button>
                                         </form>
                                     </td>
                                     <td class="small text-silver">
                                         <span class="badge bg-dark border"><?= $cat->getArticlesCount() ?></span>
                                     </td>
                                     <td class="text-end">
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm('Delete category <?= htmlspecialchars(addslashes($cat->getName()), ENT_QUOTES, 'UTF-8') ?>? Articles will remain intact as uncategorized.');">
+                                        <?php $delCatConfirm = tr('Delete this category? Articles will remain intact as uncategorized.'); ?>
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delCatConfirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>);">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="delete_category">
                                             <input type="hidden" name="id" value="<?= $cat->getId() ?>">
@@ -112,50 +112,51 @@ ob_start();
     <!-- TAGS COLUMN -->
     <div class="col-lg-5">
         <div class="hb-card mb-4">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-hashtag me-2 text-coral"></i>Add New Tag</h3>
-            <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-2">
+            <h3 class="h5 mb-3"><i class="fa-solid fa-hashtag me-2 text-coral"></i><?= tr('Add New Tag') ?></h3>
+            <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-2" data-validate="tag" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="op" value="create_tag">
-                <input type="text" name="name" class="form-control hb-input" placeholder="e.g. Protein, HIIT, Beginner" required maxlength="60">
+                <input type="text" name="name" class="form-control hb-input" placeholder="<?= htmlspecialchars(tr('e.g. Protein, HIIT, Beginner'), ENT_QUOTES, 'UTF-8') ?>" required maxlength="60">
                 <button type="submit" class="btn btn-hb-primary btn-sm text-nowrap">
-                    <i class="fa-solid fa-plus me-1"></i>Add Tag
+                    <i class="fa-solid fa-plus me-1"></i><?= tr('Add Tag') ?>
                 </button>
             </form>
         </div>
 
         <div class="hb-card p-0 overflow-hidden">
             <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
-                <h3 class="h6 mb-0">Existing Tags (<?= count($tags) ?>)</h3>
+                <h3 class="h6 mb-0"><?= tr('Existing Tags') ?> (<?= count($tags) ?>)</h3>
             </div>
             <?php if (empty($tags)): ?>
-                <div class="p-4 text-center text-muted-hb small">No tags defined yet.</div>
+                <div class="p-4 text-center text-muted-hb small"><?= tr('No tags defined yet.') ?></div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="hb-table">
                         <thead>
                             <tr>
-                                <th>Tag</th>
-                                <th>Uses</th>
-                                <th class="text-end">Actions</th>
+                                <th><?= tr('Tag') ?></th>
+                                <th><?= tr('Uses') ?></th>
+                                <th class="text-end"><?= tr('Actions') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($tags as $tag): ?>
                                 <tr>
                                     <td>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-1 align-items-center">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-flex gap-1 align-items-center" data-validate="tag" novalidate>
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="update_tag">
                                             <input type="hidden" name="id" value="<?= $tag->getId() ?>">
                                             <input type="text" name="name" value="<?= htmlspecialchars($tag->getName(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" required maxlength="60">
-                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="Save Tag"><i class="fa-solid fa-check"></i></button>
+                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Save Tag'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-check"></i></button>
                                         </form>
                                     </td>
                                     <td class="small text-silver">
                                         <span class="badge bg-dark border"><?= $tag->getArticlesCount() ?></span>
                                     </td>
                                     <td class="text-end">
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm('Delete tag #<?= htmlspecialchars(addslashes($tag->getName()), ENT_QUOTES, 'UTF-8') ?>?');">
+                                        <?php $delTagConfirm = tr('Delete this tag?'); ?>
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delTagConfirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>);">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="delete_tag">
                                             <input type="hidden" name="id" value="<?= $tag->getId() ?>">

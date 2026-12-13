@@ -4,7 +4,7 @@
  * Preserves existing hero & brand identity; adds Featured Articles, Category Bar,
  * Trending Articles, Recommended for You, and Latest Articles.
  */
-$title = 'HB FITNESS — Blog & Community Articles';
+$title = tr('HB FITNESS — Blog & Community Articles');
 $role  = $currentUser['role'] ?? null;
 ob_start();
 ?>
@@ -15,44 +15,44 @@ ob_start();
             <div class="col-lg-6 reveal">
                 <span class="hb-eyebrow">
                     <i class="fa-solid fa-fire text-coral"></i>
-                    HB FITNESS · TRAIN SMART. REUSE MORE.
+                    <?= tr('HB FITNESS · TRAIN SMART. REUSE MORE.') ?>
                 </span>
 
                 <h1 class="hb-hero-title">
-                    TRAIN SMART AND GROW<br>
-                    <span id="typedWord" class="typed-word">STRONGER</span>
+                    <?= tr('TRAIN SMART AND GROW') ?><br>
+                    <span id="typedWord" class="typed-word"><?= tr('STRONGER') ?></span>
                 </h1>
 
                 <p class="text-silver fs-5 mb-4" style="max-width: 540px;">
-                    Explore science-backed training articles, nutrition guides, and athlete discussions crafted by HB FITNESS Coaches and Administrators.
+                    <?= tr('Explore science-backed training articles, nutrition guides, and athlete discussions crafted by HB FITNESS Coaches and Administrators.') ?>
                 </p>
 
                 <div class="d-flex flex-wrap gap-2">
                     <a href="index.php?action=articles" class="btn btn-hb-primary">
-                        <i class="fa-solid fa-newspaper me-2"></i>Explore Articles
+                        <i class="fa-solid fa-newspaper me-2"></i><?= tr('Explore Articles') ?>
                     </a>
 
                     <?php if ($role === 'coach' || $role === 'admin'): ?>
                         <a href="index.php?action=create_article" class="btn btn-hb-outline">
-                            <i class="fa-solid fa-pen-nib me-2"></i>Publish Article
+                            <i class="fa-solid fa-pen-nib me-2"></i><?= tr('Publish Article') ?>
                         </a>
                         <a href="index.php?action=articles&mine=1" class="btn btn-hb-outline">
-                            <i class="fa-solid fa-folder-open me-2"></i>My Articles
+                            <i class="fa-solid fa-folder-open me-2"></i><?= tr('My Articles') ?>
                         </a>
                     <?php endif; ?>
 
                     <?php if ($currentUser): ?>
                         <a href="index.php?action=saved_articles" class="btn btn-hb-outline">
-                            <i class="fa-solid fa-bookmark me-2"></i>Saved
+                            <i class="fa-solid fa-bookmark me-2"></i><?= tr('Saved') ?>
                         </a>
                         <a href="index.php?action=my_comments" class="btn btn-hb-outline">
-                            <i class="fa-solid fa-comments me-2"></i>My Comments
+                            <i class="fa-solid fa-comments me-2"></i><?= tr('My Comments') ?>
                         </a>
                     <?php endif; ?>
 
                     <?php if ($role === 'admin'): ?>
                         <a href="index.php?action=admin_blog_dashboard" class="btn btn-hb-outline">
-                            <i class="fa-solid fa-gauge-high me-2"></i>Blog Backoffice
+                            <i class="fa-solid fa-gauge-high me-2"></i><?= tr('Blog Backoffice') ?>
                         </a>
                     <?php endif; ?>
                 </div>
@@ -65,17 +65,17 @@ ob_start();
 
                     <div class="floating-chip chip-1">
                         <i class="fa-solid fa-newspaper text-coral"></i>
-                        <span><strong data-count="<?= (int)($stats['total_articles'] ?? 0) ?>"><?= (int)($stats['total_articles'] ?? 0) ?></strong> published articles</span>
+                        <span><strong data-count="<?= (int)($stats['total_articles'] ?? 0) ?>"><?= (int)($stats['total_articles'] ?? 0) ?></strong> <?= tr('published articles') ?></span>
                     </div>
 
                     <div class="floating-chip chip-2">
                         <i class="fa-solid fa-comments text-coral"></i>
-                        <span><strong data-count="<?= (int)($stats['total_comments'] ?? 0) ?>"><?= (int)($stats['total_comments'] ?? 0) ?></strong> community replies</span>
+                        <span><strong data-count="<?= (int)($stats['total_comments'] ?? 0) ?>"><?= (int)($stats['total_comments'] ?? 0) ?></strong> <?= tr('community replies') ?></span>
                     </div>
 
                     <div class="floating-chip chip-3">
                         <i class="fa-solid fa-medal text-warning"></i>
-                        <span><strong data-count="<?= (int)($stats['coach_articles'] ?? 0) ?>"><?= (int)($stats['coach_articles'] ?? 0) ?></strong> coach guides</span>
+                        <span><strong data-count="<?= (int)($stats['coach_articles'] ?? 0) ?>"><?= (int)($stats['coach_articles'] ?? 0) ?></strong> <?= tr('coach guides') ?></span>
                     </div>
 
                     <img src="Views/assets/images/hb-fitness-logo.svg" alt="HB FITNESS" class="img-fluid position-relative" style="max-height: 210px; z-index: 2;">
@@ -89,8 +89,8 @@ ob_start();
 <?php if (!empty($categories)): ?>
 <section class="container pt-4 pb-2 reveal">
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="small text-uppercase fw-bold text-silver me-2" style="letter-spacing:0.08em;">Topics:</span>
-        <a href="index.php?action=articles" class="hb-tag-chip active">All Topics</a>
+        <span class="small text-uppercase fw-bold text-silver me-2" style="letter-spacing:0.08em;"><?= tr('Topics:') ?></span>
+        <a href="index.php?action=articles" class="hb-tag-chip active"><?= tr('All Topics') ?></a>
         <?php foreach ($categories as $cat): ?>
             <a href="index.php?action=articles&category_id=<?= $cat->getId() ?>" class="hb-tag-chip">
                 <span style="width:8px;height:8px;border-radius:50%;background:<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>;display:inline-block;"></span>
@@ -108,12 +108,12 @@ ob_start();
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
             <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">
-                <?= !empty($featuredFallback) ? 'Editor Picks · Recent Highlights' : 'Editor Picks · Featured' ?>
+                <?= !empty($featuredFallback) ? tr('Editor Picks · Recent Highlights') : tr('Editor Picks · Featured') ?>
             </span>
-            <h2 class="h2 mb-0">Featured Articles</h2>
+            <h2 class="h2 mb-0"><?= tr('Featured Articles') ?></h2>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            Browse All <i class="fa-solid fa-arrow-right ms-1"></i>
+            <?= tr('Browse All') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
         </a>
     </div>
 
@@ -132,7 +132,7 @@ ob_start();
                         </a>
                         <div class="hb-cover-badges">
                             <?php if ($art->isFeatured()): ?>
-                                <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> Featured</span>
+                                <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> <?= tr('Featured') ?></span>
                             <?php endif; ?>
                             <?php if ($art->getCategoryName()): ?>
                                 <span class="hb-badge" style="background:rgba(3,3,3,0.82);color:#fff;border:1px solid <?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
@@ -143,11 +143,11 @@ ob_start();
                     </div>
 
                     <div class="hb-article-meta">
-                        <span class="hb-badge <?= $bCls ?>"><?= htmlspecialchars($aRole, ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="hb-badge <?= $bCls ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
                         <a href="index.php?action=articles&author_id=<?= $art->getAuthorId() ?>" class="text-silver text-decoration-none">
                             <i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
                         </a>
-                        <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min</span>
+                        <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                     </div>
 
                     <h3 class="hb-article-title">
@@ -164,7 +164,7 @@ ob_start();
                             <span title="Comments"><i class="fa-regular fa-comments text-coral me-1"></i><?= $art->getCommentsCount() ?></span>
                         </div>
                         <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm">
-                            Read <i class="fa-solid fa-arrow-right ms-1"></i>
+                            <?= tr('Read') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
                         </a>
                     </div>
                 </article>
@@ -181,13 +181,13 @@ ob_start();
             <div class="hb-card h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
-                        <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;">Most Popular</span>
-                        <h2 class="h4 mb-0"><i class="fa-solid fa-fire text-coral me-2"></i>Trending Now</h2>
+                        <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;"><?= tr('Most Popular') ?></span>
+                        <h2 class="h4 mb-0"><i class="fa-solid fa-fire text-coral me-2"></i><?= tr('Trending Now') ?></h2>
                     </div>
-                    <a href="index.php?action=articles&sort=popular" class="small">View Popular</a>
+                    <a href="index.php?action=articles&sort=popular" class="small"><?= tr('View Popular') ?></a>
                 </div>
                 <?php if (empty($trendingArticles)): ?>
-                    <p class="text-silver small mb-0">No published articles yet.</p>
+                    <p class="text-silver small mb-0"><?= tr('No published articles yet.') ?></p>
                 <?php else: ?>
                     <div class="d-flex flex-column gap-3">
                         <?php foreach ($trendingArticles as $idx => $tArt): ?>
@@ -216,14 +216,14 @@ ob_start();
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
                         <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;">
-                            <?= $currentUser ? 'Tailored To Your Activity' : 'Fresh From HB FITNESS' ?>
+                            <?= $currentUser ? tr('Tailored To Your Activity') : tr('Fresh From HB FITNESS') ?>
                         </span>
-                        <h2 class="h4 mb-0"><i class="fa-solid fa-compass text-coral me-2"></i>Recommended for You</h2>
+                        <h2 class="h4 mb-0"><i class="fa-solid fa-compass text-coral me-2"></i><?= tr('Recommended for You') ?></h2>
                     </div>
-                    <a href="index.php?action=articles" class="small">Explore Hub</a>
+                    <a href="index.php?action=articles" class="small"><?= tr('Explore Hub') ?></a>
                 </div>
                 <?php if (empty($recommended)): ?>
-                    <p class="text-silver small mb-0">Start reading and liking articles to unlock tailored suggestions.</p>
+                    <p class="text-silver small mb-0"><?= tr('Start reading and liking articles to unlock tailored suggestions.') ?></p>
                 <?php else: ?>
                     <div class="d-flex flex-column gap-3">
                         <?php foreach ($recommended as $rIdx => $rArt): ?>
@@ -252,19 +252,19 @@ ob_start();
 <section class="container pb-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Latest From The Hub</span>
-            <h2 class="h2 mb-0">Recent Fitness Articles</h2>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Latest From The Hub') ?></span>
+            <h2 class="h2 mb-0"><?= tr('Recent Fitness Articles') ?></h2>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
-            View All Articles <i class="fa-solid fa-arrow-right ms-1"></i>
+            <?= tr('View All Articles') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
         </a>
     </div>
 
     <?php if (empty($latestArticles)): ?>
         <div class="hb-card hb-empty-state reveal">
             <i class="fa-solid fa-newspaper"></i>
-            <h4>No Articles Published Yet</h4>
-            <p class="mb-0">Coaches and Administrators can publish the first HB FITNESS training guide.</p>
+            <h4><?= tr('No Articles Published Yet') ?></h4>
+            <p class="mb-0"><?= tr('Coaches and Administrators can publish the first HB FITNESS training guide.') ?></p>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -290,9 +290,9 @@ ob_start();
                         </div>
 
                         <div class="hb-article-meta">
-                            <span class="hb-badge <?= $bClass ?>"><?= htmlspecialchars($aRole, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="hb-badge <?= $bClass ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
                             <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
-                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min</span>
+                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                         </div>
 
                         <h3 class="hb-article-title">

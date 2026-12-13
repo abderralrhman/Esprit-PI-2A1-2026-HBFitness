@@ -4,8 +4,8 @@
  * Real SQL-aggregated KPIs, pure CSS/SVG charts (no external CDN), top articles,
  * coach/author performance, and CSV / Printable PDF-ready exports.
  */
-$title       = 'Blog Analytics & Reports — HB FITNESS Backoffice';
-$pageHeading = $pageHeading ?? 'Blog Analytics & Reports';
+$title       = tr('Blog Analytics & Reports — HB FITNESS Backoffice');
+$pageHeading = tr($pageHeading ?? 'Blog Analytics & Reports');
 $kpi         = $analytics['kpi'] ?? [];
 $topArticles = $analytics['top_articles'] ?? [];
 $byCategory  = $analytics['by_category'] ?? [];
@@ -29,27 +29,27 @@ ob_start();
     <form method="GET" action="index.php" class="row g-2 align-items-end">
         <input type="hidden" name="action" value="admin_blog_analytics">
         <div class="col-6 col-md-3">
-            <label class="form-label small text-silver mb-1">From Date</label>
+            <label class="form-label small text-silver mb-1"><?= tr('From Date') ?></label>
             <input type="date" name="from" class="form-control hb-input" value="<?= htmlspecialchars($dateFrom, ENT_QUOTES, 'UTF-8') ?>">
         </div>
         <div class="col-6 col-md-3">
-            <label class="form-label small text-silver mb-1">To Date</label>
+            <label class="form-label small text-silver mb-1"><?= tr('To Date') ?></label>
             <input type="date" name="to" class="form-control hb-input" value="<?= htmlspecialchars($dateTo, ENT_QUOTES, 'UTF-8') ?>">
         </div>
         <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-hb-primary btn-sm flex-grow-1">
-                <i class="fa-solid fa-filter me-1"></i>Apply Range
+                <i class="fa-solid fa-filter me-1"></i><?= tr('Apply Range') ?>
             </button>
             <?php if ($dateFrom !== '' || $dateTo !== ''): ?>
-                <a href="index.php?action=admin_blog_analytics" class="btn btn-hb-outline btn-sm" title="Reset Range"><i class="fa-solid fa-xmark"></i></a>
+                <a href="index.php?action=admin_blog_analytics" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Reset Range'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-xmark"></i></a>
             <?php endif; ?>
         </div>
         <div class="col-md-3 d-flex gap-2 justify-content-md-end">
             <a href="index.php?action=export_blog_csv<?= htmlspecialchars($exportSuffix, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-outline btn-sm">
-                <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+                <i class="fa-solid fa-file-csv me-1"></i><?= tr('Export CSV') ?>
             </a>
             <a href="index.php?action=print_blog_report<?= htmlspecialchars($exportSuffix, ENT_QUOTES, 'UTF-8') ?>" target="_blank" class="btn btn-hb-primary btn-sm">
-                <i class="fa-solid fa-print me-1"></i>Print / PDF
+                <i class="fa-solid fa-print me-1"></i><?= tr('Print / PDF') ?>
             </a>
         </div>
     </form>
@@ -59,44 +59,44 @@ ob_start();
 <div class="row g-3 mb-4">
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Total Active</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Total Active') ?></div>
             <div class="h3 mb-0 fw-bold text-white"><?= (int)($kpi['total_articles'] ?? 0) ?></div>
-            <div class="small text-silver mt-1"><?= (int)($kpi['published_articles'] ?? 0) ?> live · <?= (int)($kpi['draft_articles'] ?? 0) ?> draft</div>
+            <div class="small text-silver mt-1"><?= (int)($kpi['published_articles'] ?? 0) ?> <?= tr('Published') ?> · <?= (int)($kpi['draft_articles'] ?? 0) ?> <?= tr('Draft') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Total Views</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Total Views') ?></div>
             <div class="h3 mb-0 fw-bold text-white"><?= number_format((int)($kpi['total_views'] ?? 0)) ?></div>
-            <div class="small text-silver mt-1">Deduplicated</div>
+            <div class="small text-silver mt-1"><?= tr('Deduplicated') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Article Likes</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Article Likes') ?></div>
             <div class="h3 mb-0 fw-bold text-coral"><?= number_format((int)($kpi['total_likes'] ?? 0)) ?></div>
-            <div class="small text-silver mt-1">Unique user likes</div>
+            <div class="small text-silver mt-1"><?= tr('Unique user likes') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Bookmarks</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Bookmarks') ?></div>
             <div class="h3 mb-0 fw-bold" style="color:#38bdf8;"><?= number_format((int)($kpi['total_bookmarks'] ?? 0)) ?></div>
-            <div class="small text-silver mt-1">Saved reads</div>
+            <div class="small text-silver mt-1"><?= tr('Saved reads') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Comments</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Comments') ?></div>
             <div class="h3 mb-0 fw-bold text-white"><?= number_format((int)($kpi['total_comments'] ?? 0)) ?></div>
-            <div class="small text-silver mt-1"><?= (int)($kpi['open_reports'] ?? 0) ?> open reports</div>
+            <div class="small text-silver mt-1"><?= (int)($kpi['open_reports'] ?? 0) ?> <?= tr('Open Reports') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
-            <div class="small text-muted-hb mb-1">Scheduled / Trash</div>
+            <div class="small text-muted-hb mb-1"><?= tr('Scheduled / Trash') ?></div>
             <div class="h3 mb-0 fw-bold text-warning"><?= (int)($kpi['scheduled_articles'] ?? 0) ?> / <?= (int)($kpi['trashed_articles'] ?? 0) ?></div>
-            <div class="small text-silver mt-1"><?= (int)($kpi['featured_articles'] ?? 0) ?> featured</div>
+            <div class="small text-silver mt-1"><?= (int)($kpi['featured_articles'] ?? 0) ?> <?= tr('Featured') ?></div>
         </div>
     </div>
 </div>
@@ -106,9 +106,9 @@ ob_start();
     <!-- Daily Views Trend (Last 14 Days) -->
     <div class="col-lg-6">
         <div class="hb-card h-100">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-chart-line me-2 text-coral"></i>Daily Article Views (Last 14 Days)</h3>
+            <h3 class="h5 mb-3"><i class="fa-solid fa-chart-line me-2 text-coral"></i><?= tr('Daily Article Views (Last 14 Days)') ?></h3>
             <?php if (empty($viewsByDay)): ?>
-                <p class="small text-muted-hb mb-0">No view events recorded in the last 14 days yet. Open public articles to generate live trend data.</p>
+                <p class="small text-muted-hb mb-0"><?= tr('No view events recorded in the last 14 days yet. Open public articles to generate live trend data.') ?></p>
             <?php else: ?>
                 <div class="d-flex align-items-end gap-2" style="height:170px;padding-top:1rem;">
                     <?php foreach ($viewsByDay as $vd): ?>
@@ -127,7 +127,7 @@ ob_start();
     <!-- Category Distribution + Publication Status -->
     <div class="col-lg-6">
         <div class="hb-card h-100">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-chart-bar me-2 text-coral"></i>Articles by Category &amp; Status</h3>
+            <h3 class="h5 mb-3"><i class="fa-solid fa-chart-bar me-2 text-coral"></i><?= tr('Articles by Category & Status') ?></h3>
             <div class="mb-4">
                 <?php foreach ($byCategory as $bc): ?>
                     <?php $pct = round(((int)$bc['cnt'] / $maxCat) * 100); ?>
@@ -144,7 +144,7 @@ ob_start();
             </div>
 
             <div class="pt-3 border-top" style="border-color:var(--hb-border) !important;">
-                <div class="small text-muted-hb mb-2">Lifecycle Distribution</div>
+                <div class="small text-muted-hb mb-2"><?= tr('Lifecycle Distribution') ?></div>
                 <?php
                 $pubPct = round(((int)($kpi['published_articles'] ?? 0) / $totalLifecycle) * 100);
                 $drfPct = round(((int)($kpi['draft_articles'] ?? 0) / $totalLifecycle) * 100);
@@ -169,27 +169,27 @@ ob_start();
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="hb-card h-100">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-trophy me-2 text-warning"></i>Top Performing Articles</h3>
+            <h3 class="h5 mb-3"><i class="fa-solid fa-trophy me-2 text-warning"></i><?= tr('Top Performing Articles') ?></h3>
             <?php if (empty($topArticles)): ?>
-                <p class="small text-muted-hb mb-0">No published articles available yet.</p>
+                <p class="small text-muted-hb mb-0"><?= tr('No published articles available yet.') ?></p>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="hb-table">
                         <thead>
                             <tr>
-                                <th>Article</th>
-                                <th>Category</th>
-                                <th class="text-end">Views</th>
-                                <th class="text-end">Likes</th>
-                                <th class="text-end">Saved</th>
-                                <th class="text-end">Comments</th>
+                                <th><?= tr('Article') ?></th>
+                                <th><?= tr('Category') ?></th>
+                                <th class="text-end"><?= tr('Views') ?></th>
+                                <th class="text-end"><?= tr('Likes') ?></th>
+                                <th class="text-end"><?= tr('Saved') ?></th>
+                                <th class="text-end"><?= tr('Comments') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($topArticles as $ta): ?>
                                 <tr>
                                     <td>
-                                        <a href="index.php?action=article_details&id=<?= (int)$ta['id'] ?>" class="text-white fw-semibold d-block">
+                                        <a href="index.php?action=admin_article_details&id=<?= (int)$ta['id'] ?>&return_to=admin_blog_analytics" class="text-white fw-semibold d-block">
                                             <?= htmlspecialchars(mb_strimwidth((string)$ta['title'], 0, 42, '...'), ENT_QUOTES, 'UTF-8') ?>
                                         </a>
                                         <span class="small text-muted-hb">By <?= htmlspecialchars((string)$ta['author_name'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -210,25 +210,25 @@ ob_start();
 
     <div class="col-lg-5">
         <div class="hb-card h-100">
-            <h3 class="h5 mb-3"><i class="fa-solid fa-medal me-2 text-coral"></i>Coach &amp; Author Performance</h3>
+            <h3 class="h5 mb-3"><i class="fa-solid fa-medal me-2 text-coral"></i><?= tr('Coach & Author Performance') ?></h3>
             <?php if (empty($authorPerf)): ?>
-                <p class="small text-muted-hb mb-0">No author activity yet.</p>
+                <p class="small text-muted-hb mb-0"><?= tr('No author activity yet.') ?></p>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="hb-table">
                         <thead>
                             <tr>
-                                <th>Author</th>
-                                <th class="text-end">Articles</th>
-                                <th class="text-end">Views</th>
-                                <th class="text-end">Likes</th>
+                                <th><?= tr('Author') ?></th>
+                                <th class="text-end"><?= tr('Articles') ?></th>
+                                <th class="text-end"><?= tr('Views') ?></th>
+                                <th class="text-end"><?= tr('Likes') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($authorPerf as $ap): ?>
                                 <tr>
                                     <td>
-                                        <a href="index.php?action=articles&author_id=<?= (int)$ap['id'] ?>" class="text-white fw-semibold d-block">
+                                        <a href="index.php?action=admin_articles&author_id=<?= (int)$ap['id'] ?>" class="text-white fw-semibold d-block">
                                             <?= htmlspecialchars((string)$ap['full_name'], ENT_QUOTES, 'UTF-8') ?>
                                         </a>
                                         <span class="hb-badge <?= $ap['role_name'] === 'admin' ? 'hb-badge-admin' : 'hb-badge-coach' ?>">

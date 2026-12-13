@@ -4,13 +4,13 @@
  * Supports cover replace/remove, Markdown toolbar, Draft/Publish/Schedule/Unpublish, Preview.
  */
 $isAdmin      = ($currentUser['role'] ?? '') === 'admin';
-$title        = 'Edit Article #' . $article->getId() . ' — HB FITNESS Blog';
-$pageHeading  = 'Update Article #' . $article->getId();
+$title        = tr('Edit Article') . ' #' . $article->getId() . ' — HB FITNESS Blog';
+$pageHeading  = tr('Update Article') . ' #' . $article->getId();
 $returnTo     = ($returnTo ?? '') === 'profile_articles' ? 'profile_articles' : '';
 $cancelAction = $returnTo === 'profile_articles'
     ? 'profile&tab=articles#hbProfileBlogActivity'
     : ($isAdmin ? 'admin_articles' : 'articles&mine=1');
-$backLabel    = $returnTo === 'profile_articles' ? 'Back to My Articles' : 'Back to Articles';
+$backLabel    = $returnTo === 'profile_articles' ? tr('Back to My Articles') : tr('Back to Articles');
 $selectedTags = $old['tag_ids'] ?? [];
 
 // Pre-populate interactive blocks if present
@@ -30,19 +30,19 @@ ob_start();
             <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline btn-sm">
                 <i class="fa-solid fa-arrow-left me-1"></i><?= $backLabel ?>
             </a>
-            <a href="index.php?action=article_preview&id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
-                <i class="fa-regular fa-eye me-1"></i>Preview Article
+            <a href="index.php?action=<?= $isAdmin ? 'admin_article_preview' : 'article_preview' ?>&id=<?= $article->getId() ?><?= $isAdmin ? '&return_to=update_article' : '' ?>" class="btn btn-hb-outline btn-sm">
+                <i class="fa-regular fa-eye me-1"></i><?= tr('Preview Article') ?>
             </a>
         </div>
 
         <div class="hb-card">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">Update Article #<?= $article->getId() ?></span>
-                    <h1 class="h3 mb-0 mt-1">Edit Article</h1>
+                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Update Article') ?> #<?= $article->getId() ?></span>
+                    <h1 class="h3 mb-0 mt-1"><?= tr('Edit Article') ?></h1>
                 </div>
                 <span class="hb-badge hb-badge-<?= htmlspecialchars($article->getStatus(), ENT_QUOTES, 'UTF-8') ?>">
-                    Current: <?= htmlspecialchars($article->getStatus(), ENT_QUOTES, 'UTF-8') ?>
+                    <?= tr('Current:') ?> <?= htmlspecialchars(tr(ucfirst($article->getStatus())), ENT_QUOTES, 'UTF-8') ?>
                 </span>
             </div>
 
@@ -51,13 +51,13 @@ ob_start();
                     <i class="fa-solid fa-triangle-exclamation mt-1"></i>
                     <ul class="mb-0 ps-3">
                         <?php foreach ($errors as $err): ?>
-                            <li><?= htmlspecialchars((string)$err, ENT_QUOTES, 'UTF-8') ?></li>
+                            <li><?= htmlspecialchars(tr((string)$err), ENT_QUOTES, 'UTF-8') ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="index.php?action=update_article&id=<?= $article->getId() ?>" enctype="multipart/form-data" novalidate>
+            <form method="POST" action="index.php?action=update_article&id=<?= $article->getId() ?>" enctype="multipart/form-data" data-validate="article" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="id" value="<?= $article->getId() ?>">
                 <input type="hidden" name="content_format" value="markdown">
@@ -67,14 +67,14 @@ ob_start();
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-8">
-                        <label for="article-title" class="hb-label">Article Title <span class="text-coral">*</span></label>
+                        <label for="article-title" class="hb-label"><?= tr('Article Title') ?> <span class="text-coral">*</span></label>
                         <input type="text" id="article-title" name="title" class="form-control hb-input"
                                value="<?= htmlspecialchars((string)($old['title'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" maxlength="200" required>
                     </div>
                     <div class="col-md-4">
-                        <label for="article-category" class="hb-label">Category</label>
+                        <label for="article-category" class="hb-label"><?= tr('Category') ?></label>
                         <select id="article-category" name="category_id" class="form-select hb-input">
-                            <option value="">Uncategorized</option>
+                            <option value=""><?= tr('Uncategorized') ?></option>
                             <?php foreach ($categories as $cat): ?>
                                 <option value="<?= $cat->getId() ?>" <?= ((string)($old['category_id'] ?? '') === (string)$cat->getId()) ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>
@@ -86,7 +86,7 @@ ob_start();
 
                 <?php if (!empty($tags)): ?>
                 <div class="mb-3">
-                    <label class="hb-label">Tags</label>
+                    <label class="hb-label"><?= tr('Tags') ?></label>
                     <div class="d-flex flex-wrap gap-2">
                         <?php foreach ($tags as $tg): ?>
                             <label class="hb-tag-chip" style="cursor:pointer;">
@@ -102,7 +102,7 @@ ob_start();
 
                 <div class="row g-3 mb-3">
                     <div class="col-md-6">
-                        <label for="article-cover-input" class="hb-label">Replace Cover Image (Optional)</label>
+                        <label for="article-cover-input" class="hb-label"><?= tr('Replace Cover Image (Optional)') ?></label>
                         <input type="file" id="article-cover-input" name="cover_image" class="form-control hb-input" accept="image/jpeg,image/png,image/webp">
                         <img id="hb-cover-preview" src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                              alt="<?= htmlspecialchars($article->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>"
@@ -110,12 +110,12 @@ ob_start();
                         <?php if ($article->getCoverImage() !== null): ?>
                             <label class="d-flex align-items-center gap-2 small text-silver mt-2" style="cursor:pointer;">
                                 <input type="checkbox" name="remove_cover" value="1" class="form-check-input mt-0">
-                                <span>Remove custom cover image (revert to default)</span>
+                                <span><?= tr('Remove custom cover image (revert to default)') ?></span>
                             </label>
                         <?php endif; ?>
                     </div>
                     <div class="col-md-6">
-                        <label for="article-cover-alt" class="hb-label">Cover Image Alt Text</label>
+                        <label for="article-cover-alt" class="hb-label"><?= tr('Cover Image Alt Text') ?></label>
                         <input type="text" id="article-cover-alt" name="cover_alt" class="form-control hb-input"
                                value="<?= htmlspecialchars((string)($old['cover_alt'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" maxlength="255">
                     </div>
@@ -123,8 +123,8 @@ ob_start();
 
                 <div class="mb-3">
                     <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label for="article-content" class="hb-label mb-0">Article Content <span class="text-coral">*</span></label>
-                        <span id="hb-editor-readtime" class="small text-silver">~<?= $article->getReadingTimeMin() ?> min read</span>
+                        <label for="article-content" class="hb-label mb-0"><?= tr('Article Content') ?> <span class="text-coral">*</span></label>
+                        <span id="hb-editor-readtime" class="small text-silver">~<?= $article->getReadingTimeMin() ?> <?= tr('min read') ?></span>
                     </div>
                     <div id="hb-md-toolbar" class="hb-md-toolbar" role="toolbar">
                         <button type="button" data-md-cmd="h2">H2</button>
@@ -145,35 +145,35 @@ ob_start();
                               data-max-chars="15000" data-counter-target="article-char-counter"
                               required><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                     <div class="d-flex justify-content-between mt-1">
-                        <span class="small text-muted-hb">Safe Markdown supported; HTML/JS is server-escaped.</span>
-                        <span id="article-char-counter" class="hb-char-counter">0 / 15000 characters</span>
+                        <span class="small text-muted-hb"><?= tr('Safe Markdown supported; HTML/JS is server-escaped.') ?></span>
+                        <span id="article-char-counter" class="hb-char-counter">0 / 15000 <?= tr('characters') ?></span>
                     </div>
                 </div>
 
                 <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-regular fa-eye text-coral me-2"></i>Live Content Preview</summary>
+                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-regular fa-eye text-coral me-2"></i><?= tr('Live Content Preview') ?></summary>
                     <div id="hb-md-live-preview" class="mt-3 text-silver small"></div>
                 </details>
 
                 <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i>Interactive Blocks (Tip, Takeaways, Checklist, Quiz)</summary>
+                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i><?= tr('Interactive Blocks (Tip, Takeaways, Checklist, Quiz)') ?></summary>
                     <div class="row g-3 mt-2">
                         <div class="col-md-6">
-                            <label class="hb-label">Tip Title</label>
+                            <label class="hb-label"><?= tr('Tip Title') ?></label>
                             <input type="text" name="block_tip_title" class="form-control hb-input mb-2" value="<?= htmlspecialchars($bTipTitle, ENT_QUOTES, 'UTF-8') ?>">
                             <textarea name="block_tip_body" rows="2" class="form-control hb-textarea"><?= htmlspecialchars($bTipBody, ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="hb-label">Key Takeaways (one per line)</label>
+                            <label class="hb-label"><?= tr('Key Takeaways (one per line)') ?></label>
                             <textarea name="block_takeaways" rows="4" class="form-control hb-textarea"><?= htmlspecialchars($bTakeaways, ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="hb-label">Checklist Title &amp; Items</label>
+                            <label class="hb-label"><?= tr('Checklist Title & Items') ?></label>
                             <input type="text" name="block_checklist_title" class="form-control hb-input mb-2" value="<?= htmlspecialchars($bCheckTitle, ENT_QUOTES, 'UTF-8') ?>">
                             <textarea name="block_checklist" rows="3" class="form-control hb-textarea"><?= htmlspecialchars($bCheckItems, ENT_QUOTES, 'UTF-8') ?></textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="hb-label">Quick Quiz</label>
+                            <label class="hb-label"><?= tr('Quick Quiz') ?></label>
                             <input type="text" name="block_quiz_question" class="form-control hb-input mb-2" value="<?= htmlspecialchars($bQuizQ, ENT_QUOTES, 'UTF-8') ?>">
                             <textarea name="block_quiz_options" rows="2" class="form-control hb-textarea mb-2"><?= htmlspecialchars($bQuizOpts, ENT_QUOTES, 'UTF-8') ?></textarea>
                             <input type="number" name="block_quiz_answer" min="0" max="4" value="<?= $bQuizAns ?>" class="form-control hb-input">
@@ -183,20 +183,26 @@ ob_start();
 
                 <div class="row g-3 mb-4">
                     <div class="col-md-4">
-                        <label for="article-scheduled" class="hb-label">Schedule Publication</label>
+                        <label for="article-scheduled" class="hb-label"><?= tr('Schedule Publication') ?></label>
                         <input type="datetime-local" id="article-scheduled" name="scheduled_at" class="form-control hb-input"
                                value="<?= htmlspecialchars((string)($old['scheduled_at'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                     </div>
                     <div class="col-md-4">
-                        <label for="article-recipe" class="hb-label">Optional Linked Recipe ID</label>
-                        <input type="number" id="article-recipe" name="recipe_id" class="form-control hb-input" min="1"
-                               value="<?= htmlspecialchars((string)($old['recipe_id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                        <label for="article-recipe" class="hb-label"><?= tr('Linked Recipe (Optional)') ?></label>
+                        <select id="article-recipe" name="recipe_id" class="form-select hb-input">
+                            <option value=""><?= tr('No linked recipe') ?></option>
+                            <?php foreach (($availableRecipes ?? []) as $rec): ?>
+                                <option value="<?= (int)$rec['id'] ?>" <?= (string)($old['recipe_id'] ?? '') === (string)$rec['id'] ? 'selected' : '' ?>>
+                                    <?= htmlspecialchars((string)$rec['title'], ENT_QUOTES, 'UTF-8') ?> (<?= (int)$rec['calories'] ?> <?= tr('kcal') ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
                     <?php if ($isAdmin): ?>
                     <div class="col-md-4 d-flex align-items-end">
                         <label class="d-flex align-items-center gap-2 text-white mb-2" style="cursor:pointer;">
                             <input type="checkbox" name="is_featured" value="1" class="form-check-input mt-0" <?= !empty($old['is_featured']) ? 'checked' : '' ?>>
-                            <span><i class="fa-solid fa-star text-warning me-1"></i>Featured Article</span>
+                            <span><i class="fa-solid fa-star text-warning me-1"></i><?= tr('Featured Article') ?></span>
                         </label>
                     </div>
                     <?php endif; ?>
@@ -204,15 +210,15 @@ ob_start();
 
                 <div class="d-flex flex-wrap gap-2">
                     <button type="submit" name="publish_action" value="published" class="btn btn-hb-primary">
-                        <i class="fa-solid fa-paper-plane me-1"></i>Save &amp; Publish
+                        <i class="fa-solid fa-paper-plane me-1"></i><?= tr('Save & Publish') ?>
                     </button>
                     <button type="submit" name="publish_action" value="draft" class="btn btn-hb-outline">
-                        <i class="fa-regular fa-floppy-disk me-1"></i>Save as Draft / Unpublish
+                        <i class="fa-regular fa-floppy-disk me-1"></i><?= tr('Save as Draft / Unpublish') ?>
                     </button>
                     <button type="submit" name="publish_action" value="scheduled" class="btn btn-hb-outline">
-                        <i class="fa-regular fa-clock me-1"></i>Schedule
+                        <i class="fa-regular fa-clock me-1"></i><?= tr('Schedule') ?>
                     </button>
-                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-dark ms-auto">Cancel</a>
+                    <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-dark ms-auto"><?= tr('Cancel') ?></a>
                 </div>
             </form>
         </div>

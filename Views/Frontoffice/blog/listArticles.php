@@ -4,7 +4,7 @@
  * Features: Search, Category & Tag filters, Author filter, Sorting, Pagination,
  * Coach My Articles (Draft/Scheduled/Published + own performance stats + CSV export).
  */
-$title = 'Fitness Articles — HB FITNESS Blog';
+$title = tr('Fitness Articles — HB FITNESS Blog');
 $role  = $currentUser['role'] ?? null;
 
 $buildUrl = static function (array $overrides = []) use ($search, $catId, $tagId, $authorFilter, $sort, $statusFilter, $onlyMine): string {
@@ -31,35 +31,35 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">HB FITNESS Knowledge Hub</span>
+            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('HB FITNESS Knowledge Hub') ?></span>
             <h1 class="h2 mb-1">
                 <?php if (!empty($onlyMine)): ?>
-                    My Articles &amp; Drafts
+                    <?= tr('My Articles & Drafts') ?>
                 <?php elseif (!empty($authorInfo)): ?>
-                    Articles by <?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= tr('Articles by') ?> <?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?>
                 <?php else: ?>
-                    All Fitness Articles
+                    <?= tr('All Fitness Articles') ?>
                 <?php endif; ?>
             </h1>
             <p class="text-silver mb-0">
-                Showing <?= count($articles) ?> of <?= (int)($pagination['total'] ?? count($articles)) ?> article<?= ($pagination['total'] ?? 0) === 1 ? '' : 's' ?>
-                <?= $search !== '' ? ' matching "' . htmlspecialchars($search, ENT_QUOTES, 'UTF-8') . '"' : '' ?>.
+                <?= tr('Showing') ?> <?= count($articles) ?> / <?= (int)($pagination['total'] ?? count($articles)) ?> <?= tr('articles') ?>
+                <?= $search !== '' ? ' · "' . htmlspecialchars($search, ENT_QUOTES, 'UTF-8') . '"' : '' ?>
             </p>
         </div>
 
         <div class="d-flex flex-wrap gap-2">
             <?php if ($currentUser): ?>
                 <a href="index.php?action=saved_articles" class="btn btn-hb-outline btn-sm">
-                    <i class="fa-solid fa-bookmark me-1"></i>Saved
+                    <i class="fa-solid fa-bookmark me-1"></i><?= tr('Saved') ?>
                 </a>
             <?php endif; ?>
             <?php if ($role === 'coach' || $role === 'admin'): ?>
-                <a href="index.php?action=articles" class="btn btn-sm <?= empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>">All Articles</a>
+                <a href="index.php?action=articles" class="btn btn-sm <?= empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>"><?= tr('All Articles') ?></a>
                 <a href="index.php?action=articles&mine=1" class="btn btn-sm <?= !empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>">
-                    <i class="fa-solid fa-medal me-1"></i>My Articles
+                    <i class="fa-solid fa-medal me-1"></i><?= tr('My Articles') ?>
                 </a>
                 <a href="index.php?action=create_article" class="btn btn-hb-primary btn-sm">
-                    <i class="fa-solid fa-pen-nib me-1"></i>New Article
+                    <i class="fa-solid fa-pen-nib me-1"></i><?= tr('New Article') ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -70,25 +70,25 @@ ob_start();
         <div class="hb-card mb-4 reveal">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;">Author Performance</span>
-                    <h2 class="h5 mb-0">Your Article Statistics</h2>
+                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;"><?= tr('Author Performance') ?></span>
+                    <h2 class="h5 mb-0"><?= tr('Your Article Statistics') ?></h2>
                 </div>
                 <div class="d-flex gap-2">
                     <a href="index.php?action=export_blog_csv" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-file-csv me-1"></i>Export CSV
+                        <i class="fa-solid fa-file-csv me-1"></i><?= tr('Export CSV') ?>
                     </a>
                     <a href="index.php?action=print_blog_report" target="_blank" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-print me-1"></i>Printable Report
+                        <i class="fa-solid fa-print me-1"></i><?= tr('Printable Report') ?>
                     </a>
                 </div>
             </div>
             <div class="row g-3 text-center">
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['published_articles'] ?></div><div class="small text-silver">Published</div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-warning"><?= $coachStats['draft_articles'] ?></div><div class="small text-silver">Drafts</div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-info"><?= $coachStats['scheduled_articles'] ?></div><div class="small text-silver">Scheduled</div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_views'] ?></div><div class="small text-silver">Views</div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_likes'] ?></div><div class="small text-silver">Likes</div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['total_comments'] ?></div><div class="small text-silver">Comments</div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['published_articles'] ?></div><div class="small text-silver"><?= tr('Published') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-warning"><?= $coachStats['draft_articles'] ?></div><div class="small text-silver"><?= tr('Drafts') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-info"><?= $coachStats['scheduled_articles'] ?></div><div class="small text-silver"><?= tr('Scheduled') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_views'] ?></div><div class="small text-silver"><?= tr('Views') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_likes'] ?></div><div class="small text-silver"><?= tr('Likes') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['total_comments'] ?></div><div class="small text-silver"><?= tr('Comments') ?></div></div></div>
             </div>
         </div>
     <?php endif; ?>
@@ -101,14 +101,14 @@ ob_start();
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <strong class="fs-5 text-white"><?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                        <span class="hb-badge hb-badge-<?= htmlspecialchars($authorInfo['role'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($authorInfo['role'], ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="hb-badge hb-badge-<?= htmlspecialchars($authorInfo['role'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(tr(ucfirst($authorInfo['role'])), ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
                     <div class="small text-silver">
-                        <?= $authorInfo['published_count'] ?> published articles &middot; <?= $authorInfo['total_views'] ?> total views &middot; <?= $authorInfo['total_likes'] ?> likes
+                        <?= $authorInfo['published_count'] ?> <?= tr('published articles') ?> &middot; <?= $authorInfo['total_views'] ?> <?= tr('total views') ?> &middot; <?= $authorInfo['total_likes'] ?> <?= tr('likes') ?>
                     </div>
                 </div>
             </div>
-            <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">Show All Authors</a>
+            <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm"><?= tr('Show All Authors') ?></a>
         </div>
     <?php endif; ?>
 
@@ -121,12 +121,12 @@ ob_start();
         <div class="row g-2 align-items-center">
             <div class="col-md-4">
                 <input type="text" name="search" class="form-control hb-input"
-                       placeholder="Search title, content, or author..."
+                       placeholder="<?= htmlspecialchars(tr('Search title, content, or author...'), ENT_QUOTES, 'UTF-8') ?>"
                        value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
             </div>
             <div class="col-md-2">
-                <select name="category_id" class="form-select hb-input" aria-label="Filter by category">
-                    <option value="">All Categories</option>
+                <select name="category_id" class="form-select hb-input" aria-label="<?= htmlspecialchars(tr('Filter by category'), ENT_QUOTES, 'UTF-8') ?>">
+                    <option value=""><?= tr('All Categories') ?></option>
                     <?php foreach ($categories as $c): ?>
                         <option value="<?= $c->getId() ?>" <?= $catId === $c->getId() ? 'selected' : '' ?>>
                             <?= htmlspecialchars($c->getName(), ENT_QUOTES, 'UTF-8') ?> (<?= $c->getArticlesCount() ?>)
@@ -135,8 +135,8 @@ ob_start();
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="tag_id" class="form-select hb-input" aria-label="Filter by tag">
-                    <option value="">All Tags</option>
+                <select name="tag_id" class="form-select hb-input" aria-label="<?= htmlspecialchars(tr('Filter by tag'), ENT_QUOTES, 'UTF-8') ?>">
+                    <option value=""><?= tr('All Tags') ?></option>
                     <?php foreach ($tags as $t): ?>
                         <option value="<?= $t->getId() ?>" <?= $tagId === $t->getId() ? 'selected' : '' ?>>
                             #<?= htmlspecialchars($t->getName(), ENT_QUOTES, 'UTF-8') ?>
@@ -145,18 +145,18 @@ ob_start();
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="sort" class="form-select hb-input" aria-label="Sort articles">
-                    <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
-                    <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>Oldest</option>
-                    <option value="popular" <?= $sort === 'popular' ? 'selected' : '' ?>>Most Popular</option>
-                    <option value="most_viewed" <?= $sort === 'most_viewed' ? 'selected' : '' ?>>Most Viewed</option>
-                    <option value="most_liked" <?= $sort === 'most_liked' ? 'selected' : '' ?>>Most Liked</option>
-                    <option value="most_discussed" <?= $sort === 'most_discussed' ? 'selected' : '' ?>>Most Discussed</option>
+                <select name="sort" class="form-select hb-input" aria-label="<?= htmlspecialchars(tr('Sort articles'), ENT_QUOTES, 'UTF-8') ?>">
+                    <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>><?= tr('Newest') ?></option>
+                    <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>><?= tr('Oldest') ?></option>
+                    <option value="popular" <?= $sort === 'popular' ? 'selected' : '' ?>><?= tr('Most Popular') ?></option>
+                    <option value="most_viewed" <?= $sort === 'most_viewed' ? 'selected' : '' ?>><?= tr('Most Viewed') ?></option>
+                    <option value="most_liked" <?= $sort === 'most_liked' ? 'selected' : '' ?>><?= tr('Most Liked') ?></option>
+                    <option value="most_discussed" <?= $sort === 'most_discussed' ? 'selected' : '' ?>><?= tr('Most Discussed') ?></option>
                 </select>
             </div>
             <div class="col-md-2 d-flex gap-2">
                 <button type="submit" class="btn btn-hb-primary flex-grow-1">
-                    <i class="fa-solid fa-filter me-1"></i>Apply
+                    <i class="fa-solid fa-filter me-1"></i><?= tr('Apply') ?>
                 </button>
                 <?php if ($search !== '' || $catId || $tagId || $sort !== 'newest' || $statusFilter !== ''): ?>
                     <a href="index.php?action=articles<?= !empty($onlyMine) ? '&mine=1' : '' ?>" class="btn btn-hb-outline" title="Reset filters">
@@ -180,9 +180,9 @@ ob_start();
     <?php if (empty($articles)): ?>
         <div class="hb-card hb-empty-state reveal">
             <i class="fa-solid fa-file-circle-question"></i>
-            <h4>No Matching Articles Found</h4>
-            <p class="mb-3">Try a different keyword or reset your active filters.</p>
-            <a href="index.php?action=articles<?= !empty($onlyMine) ? '&mine=1' : '' ?>" class="btn btn-hb-outline btn-sm">Reset Filters</a>
+            <h4><?= tr('No Matching Articles Found') ?></h4>
+            <p class="mb-3"><?= tr('Try a different keyword or reset your active filters.') ?></p>
+            <a href="index.php?action=articles<?= !empty($onlyMine) ? '&mine=1' : '' ?>" class="btn btn-hb-outline btn-sm"><?= tr('Reset Filters') ?></a>
         </div>
     <?php else: ?>
         <div class="row g-4">
@@ -206,10 +206,10 @@ ob_start();
                             <div class="hb-cover-badges">
                                 <div class="d-flex flex-wrap gap-1">
                                     <?php if ($art->isFeatured()): ?>
-                                        <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> Featured</span>
+                                        <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> <?= tr('Featured') ?></span>
                                     <?php endif; ?>
                                     <?php if (!empty($onlyMine) || $art->getStatus() !== 'published'): ?>
-                                        <span class="hb-badge <?= $stClass ?>"><?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span class="hb-badge <?= $stClass ?>"><?= htmlspecialchars(tr(ucfirst($art->getStatus())), ENT_QUOTES, 'UTF-8') ?></span>
                                     <?php endif; ?>
                                 </div>
                                 <?php if ($art->getCategoryName()): ?>
@@ -264,7 +264,7 @@ ob_start();
                                     </a>
                                 <?php endif; ?>
                                 <a href="<?= $readHref ?>" class="btn btn-hb-primary btn-sm">
-                                    <?= $art->isPubliclyVisible() ? 'Read' : 'Preview' ?>
+                                    <?= $art->isPubliclyVisible() ? tr('Read') : tr('Preview') ?>
                                 </a>
                             </div>
                         </div>

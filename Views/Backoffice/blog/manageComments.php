@@ -4,8 +4,8 @@
  * Supports moderation KPIs, Open Reports resolution, per-comment Approve/Hide/Restore/Pin,
  * and transactional Bulk Moderation.
  */
-$title         = 'Manage Comments — HB FITNESS Backoffice';
-$pageHeading   = $pageHeading ?? 'Comments Moderation';
+$title         = tr('Manage Comments — HB FITNESS Backoffice');
+$pageHeading   = tr($pageHeading ?? 'Comments Moderation');
 $modFilter     = $modFilter ?? '';
 $modStats      = $modStats ?? ['total_comments' => 0, 'visible_comments' => 0, 'pending_comments' => 0, 'hidden_comments' => 0, 'open_reports' => 0];
 $reportsQueue  = $reportsQueue ?? [];
@@ -16,25 +16,25 @@ ob_start();
     <div class="col-6 col-md-3">
         <a href="index.php?action=admin_comments&mod_status=visible" class="hb-card p-3 d-block text-decoration-none">
             <div class="h4 mb-0 fw-bold text-success"><?= (int)$modStats['visible_comments'] ?></div>
-            <div class="small text-muted-hb">Visible Comments</div>
+            <div class="small text-muted-hb"><?= tr('Visible Comments') ?></div>
         </a>
     </div>
     <div class="col-6 col-md-3">
         <a href="index.php?action=admin_comments&mod_status=pending" class="hb-card p-3 d-block text-decoration-none">
             <div class="h4 mb-0 fw-bold text-warning"><?= (int)$modStats['pending_comments'] ?></div>
-            <div class="small text-muted-hb">Pending Review</div>
+            <div class="small text-muted-hb"><?= tr('Pending Review') ?></div>
         </a>
     </div>
     <div class="col-6 col-md-3">
         <a href="index.php?action=admin_comments&mod_status=hidden" class="hb-card p-3 d-block text-decoration-none">
             <div class="h4 mb-0 fw-bold text-silver"><?= (int)$modStats['hidden_comments'] ?></div>
-            <div class="small text-muted-hb">Hidden Comments</div>
+            <div class="small text-muted-hb"><?= tr('Hidden Comments') ?></div>
         </a>
     </div>
     <div class="col-6 col-md-3">
         <a href="index.php?action=admin_comments&mod_status=reported" class="hb-card p-3 d-block text-decoration-none">
             <div class="h4 mb-0 fw-bold <?= ((int)$modStats['open_reports']) > 0 ? 'text-danger' : 'text-white' ?>"><?= (int)$modStats['open_reports'] ?></div>
-            <div class="small text-muted-hb"><i class="fa-solid fa-flag me-1"></i>Open Reports</div>
+            <div class="small text-muted-hb"><i class="fa-solid fa-flag me-1"></i><?= tr('Open Reports') ?></div>
         </a>
     </div>
 </div>
@@ -43,17 +43,17 @@ ob_start();
 <?php if (!empty($reportsQueue)): ?>
 <div class="hb-card mb-4" style="border-color: rgba(239,68,68,0.45);">
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 mb-0 text-danger"><i class="fa-solid fa-flag me-2"></i>Open Comment Reports Queue (<?= count($reportsQueue) ?>)</h2>
-        <span class="small text-muted-hb">Review reported comments and hide or dismiss</span>
+        <h2 class="h5 mb-0 text-danger"><i class="fa-solid fa-flag me-2"></i><?= tr('Open Comment Reports Queue') ?> (<?= count($reportsQueue) ?>)</h2>
+        <span class="small text-muted-hb"><?= tr('Review reported comments and hide or dismiss') ?></span>
     </div>
     <div class="table-responsive">
         <table class="hb-table">
             <thead>
                 <tr>
-                    <th>Reported Comment</th>
-                    <th>Reason &amp; Reporter</th>
-                    <th>Article</th>
-                    <th class="text-end">Resolution</th>
+                    <th><?= tr('Reported Comment') ?></th>
+                    <th><?= tr('Reason & Reporter') ?></th>
+                    <th><?= tr('Article') ?></th>
+                    <th class="text-end"><?= tr('Resolution') ?></th>
                 </tr>
             </thead>
             <tbody>
@@ -76,7 +76,7 @@ ob_start();
                             <?php endif; ?>
                         </td>
                         <td>
-                            <a href="index.php?action=article_details&id=<?= (int)$rep['article_id'] ?>#comments-section" class="small">
+                            <a href="index.php?action=admin_article_details&id=<?= (int)$rep['article_id'] ?>&return_to=admin_comments#admin-comments-section" class="small">
                                 <?= htmlspecialchars(mb_strimwidth((string)$rep['article_title'], 0, 35, '...'), ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         </td>
@@ -86,19 +86,19 @@ ob_start();
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="mod_op" value="hide">
                                     <input type="hidden" name="comment_id" value="<?= (int)$rep['comment_id'] ?>">
-                                    <button type="submit" class="btn btn-hb-danger btn-sm" title="Hide Comment &amp; Resolve"><i class="fa-solid fa-eye-slash me-1"></i>Hide</button>
+                                    <button type="submit" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Hide'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-eye-slash me-1"></i><?= tr('Hide') ?></button>
                                 </form>
                                 <form method="POST" action="index.php?action=admin_comments" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="mod_op" value="resolve_report">
                                     <input type="hidden" name="report_id" value="<?= (int)$rep['id'] ?>">
-                                    <button type="submit" class="btn btn-hb-outline btn-sm" title="Mark Resolved"><i class="fa-solid fa-check me-1"></i>Resolve</button>
+                                    <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Resolve'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-check me-1"></i><?= tr('Resolve') ?></button>
                                 </form>
                                 <form method="POST" action="index.php?action=admin_comments" class="d-inline">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="mod_op" value="dismiss_report">
                                     <input type="hidden" name="report_id" value="<?= (int)$rep['id'] ?>">
-                                    <button type="submit" class="btn btn-hb-outline btn-sm" title="Dismiss Report"><i class="fa-solid fa-xmark me-1"></i>Dismiss</button>
+                                    <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Dismiss'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-xmark me-1"></i><?= tr('Dismiss') ?></button>
                                 </form>
                             </div>
                         </td>
@@ -224,7 +224,7 @@ ob_start();
                                 <span class="hb-badge <?= $rBadge ?>"><?= htmlspecialchars($c->getAuthorRole(), ENT_QUOTES, 'UTF-8') ?></span>
                             </td>
                             <td>
-                                <a href="index.php?action=article_details&id=<?= $c->getArticleId() ?>#comments-section" class="small">
+                                <a href="index.php?action=admin_article_details&id=<?= $c->getArticleId() ?>&return_to=admin_comments#admin-comments-section" class="small">
                                     <?= htmlspecialchars(mb_strimwidth($c->getArticleTitle(), 0, 36, '...'), ENT_QUOTES, 'UTF-8') ?>
                                 </a>
                             </td>
@@ -245,7 +245,7 @@ ob_start();
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="mod_op" value="hide">
                                             <input type="hidden" name="comment_id" value="<?= $c->getId() ?>">
-                                            <button type="submit" class="btn btn-hb-outline btn-sm text-warning" title="Hide Comment"><i class="fa-solid fa-eye-slash"></i></button>
+                                            <button type="submit" class="btn btn-hb-outline btn-sm text-warning" title="<?= htmlspecialchars(tr('Hide Comment'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-eye-slash"></i></button>
                                         </form>
                                     <?php endif; ?>
 
@@ -254,16 +254,19 @@ ob_start();
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="mod_op" value="toggle_pin">
                                             <input type="hidden" name="comment_id" value="<?= $c->getId() ?>">
-                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= $c->isPinned() ? 'Unpin' : 'Pin Top Comment' ?>">
+                                            <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr($c->isPinned() ? 'Unpin' : 'Pin Top Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-solid fa-thumbtack <?= $c->isPinned() ? 'text-warning' : '' ?>"></i>
                                             </button>
                                         </form>
                                     <?php endif; ?>
 
-                                    <a href="index.php?action=update_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-outline btn-sm" title="Edit Comment">
+                                    <a href="index.php?action=admin_comment_details&id=<?= $c->getId() ?>&return_to=admin_comments" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Inspect Comment'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-magnifying-glass"></i>
+                                    </a>
+                                    <a href="index.php?action=update_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Edit Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-pen"></i>
                                     </a>
-                                    <a href="index.php?action=delete_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-danger btn-sm" title="Delete Comment">
+                                    <a href="index.php?action=delete_comment&id=<?= $c->getId() ?>&from_admin=1" class="btn btn-hb-danger btn-sm" title="<?= htmlspecialchars(tr('Delete Comment'), ENT_QUOTES, 'UTF-8') ?>">
                                         <i class="fa-solid fa-trash"></i>
                                     </a>
                                 </div>
