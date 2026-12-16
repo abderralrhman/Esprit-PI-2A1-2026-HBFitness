@@ -14,7 +14,7 @@ $old    = $old ?? [];
             <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;" class="mb-2">
             <div class="eyebrow mb-1"><?= tr('Local Demo') ?></div>
             <h1 class="h2 text-uppercase mb-1"><?= tr('Forgot Password?') ?></h1>
-            <p class="text-silver small mb-0"><?= tr('Enter your account email. Reset messages go to the local MailCatcher inbox, not to real email.') ?></p>
+            <p class="text-silver small mb-0"><?= tr('Enter your account email. Reset messages go to the local Mailpit inbox, not to real email.') ?></p>
         </div>
 
         <?php if (!empty($errors)): ?>
@@ -31,10 +31,10 @@ $old    = $old ?? [];
         <?php if (!empty($submitted)): ?>
             <div class="hb-alert hb-alert-success">
                 <i class="fa-solid fa-circle-check mt-1"></i>
-                <div><?= tr('If an active account matches that email, a reset message was sent to MailCatcher.') ?></div>
+                <div><?= tr('If an active account matches that email, a reset message was sent to the local Mailpit inbox.') ?></div>
             </div>
-            <a href="http://127.0.0.1:1080/" target="_blank" rel="noopener noreferrer" class="btn btn-hb-primary w-100">
-                <i class="fa-solid fa-inbox me-1"></i> <?= tr('Open MailCatcher Inbox') ?>
+            <a href="http://127.0.0.1:8025/" target="_blank" rel="noopener noreferrer" class="btn btn-hb-primary w-100">
+                <i class="fa-solid fa-inbox me-1"></i> <?= tr('Open Local Inbox (Mailpit)') ?>
             </a>
         <?php else: ?>
             <form method="POST" action="index.php?action=forgot_password" data-validate="true" novalidate>

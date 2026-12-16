@@ -407,7 +407,7 @@ class AuthController
     }
 
     // =========================================================================
-    // LOCAL PASSWORD RESET (delivered to MailCatcher)
+    // LOCAL PASSWORD RESET (delivered to local SMTP test inbox, e.g., Mailpit)
     // =========================================================================
     private function ensurePasswordResetTable(): void
     {
@@ -460,8 +460,8 @@ class AuthController
     }
 
     /**
-     * Sends reset messages to the local MailCatcher SMTP server.
-     * Successful requests do not disclose whether an account email exists.
+     * Sends reset messages to the local SMTP test inbox (e.g., Mailpit on 127.0.0.1:1025).
+     * Responses are kept uniform regardless of account existence, status, or SMTP delivery outcome.
      *
      * @return string[]
      */
@@ -505,7 +505,8 @@ class AuthController
 
         if (!$this->sendLocalPasswordResetEmail($user, $token)) {
             $this->userRepo->deletePasswordResetTokensForUser($user->getId());
-            return ['The reset email could not be delivered to the local test inbox. Please try again.'];
+            error_log('[AuthController::requestPasswordReset] Local SMTP delivery failed; reset token cleaned up.');
+            return [];
         }
 
         return [];
