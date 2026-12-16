@@ -266,6 +266,7 @@ function tr(string $text): string
         'User ID' => 'معرّف المستخدم',
         'Registered at' => 'تاريخ التسجيل',
         'Recipes' => 'الوصفات',
+        'Sponsor QR Poster' => 'ملصق رمز QR للراعي',
         'Average calories' => 'متوسط السعرات',
         'Step files' => 'ملفات الخطوات',
         'Choose a category' => 'اختر فئة',

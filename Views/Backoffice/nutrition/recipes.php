@@ -13,7 +13,7 @@ $isAdmin     = $currentUser->getRoleName() === 'admin';
 $prefix      = $isAdmin ? 'admin' : 'coach';
 $currentPage = 'admin_recipes';
 $pageHeading = 'Nutrition & Recipes';
-$title       = 'Recipes — HB FITNESS';
+$title       = tr('Recipes') . ' — ' . tr('HB FITNESS');
 
 $formAction = $editing
     ? 'index.php?action=' . $prefix . '_edit_recipe&id=' . (int)$editing['id']

@@ -189,26 +189,6 @@ case 'admin_update_sponsor':
 
     require __DIR__ . '/../../Views/Backoffice/events/sponsorForm.php';
     return;
-                    $method = EventModuleRequest::allow('GET', 'POST');
-                    $sponsor = $action === 'admin_create_sponsor' ? new Sponsor() : $this->find(EventModuleRequest::id());
-                    $errors = [];
-                    $values = [
-                        'name' => $sponsor->getName(),
-                        'logo' => $sponsor->getLogo() ?? '',
-                        'website' => $sponsor->getWebsite() ?? '',
-                        'contact_email' => $sponsor->getContactEmail() ?? '',
-                    ];
-                    if ($method === 'POST') {
-                        EventModuleRequest::requireCsrf($this->auth, $currentUser);
-                        $values = EventModuleRequest::values($values, $errors);
-                        $errors += $this->validate($values);
-                        if ($errors === []) {
-                            $this->save($sponsor->getId(), $values);
-                        }
-                        http_response_code(422);
-                    }
-                    require __DIR__ . '/../../Views/Backoffice/events/sponsorForm.php';
-                    return;
             }
         } catch (OutOfBoundsException $error) {
             EventModuleRequest::fail(404, $error->getMessage(), $currentUser);
@@ -221,27 +201,173 @@ case 'admin_update_sponsor':
     }
 
     /**
- * Build the absolute public URL of a sponsor.
- */
-/**
- * Build the absolute public URL of a sponsor.
- */
-private function buildSponsorUrl(int $id): string
-{
-    // LAN address of the computer running XAMPP.
-    $baseUrl = 'http://192.168.1.17/Esprit-PI-2A1-2026-HBFitness';
+     * Build the absolute public URL of a sponsor.
+     * Uses validated HBFITESS_PUBLIC_BASE_URL when configured; otherwise derives
+     * safely from trusted server configuration (never trusting HTTP_HOST or X-Forwarded-*).
+     */
+    private function buildSponsorUrl(int $id): string
+    {
+        $configured = trim((string) (getenv('HBFITESS_PUBLIC_BASE_URL') ?: ''));
+        $baseUrl = null;
 
-    return $baseUrl . '/index.php?' .
-        http_build_query(
-            [
-                'action' => 'sponsor',
-                'id' => $id
-            ],
-            '',
-            '&',
-            PHP_QUERY_RFC3986
-        );
-}
+        if ($configured !== '') {
+            $baseUrl = $this->normalizePublicBaseUrl($configured);
+            if ($baseUrl === null) {
+                error_log('[SponsorController::buildSponsorUrl] Ignoring invalid HBFITESS_PUBLIC_BASE_URL configuration.');
+            }
+        }
+
+        if ($baseUrl === null) {
+            $baseUrl = $this->deriveServerBaseUrl();
+        }
+
+        return $baseUrl . '/index.php?' .
+            http_build_query(
+                [
+                    'action' => 'sponsor',
+                    'id' => $id,
+                ],
+                '',
+                '&',
+                PHP_QUERY_RFC3986
+            );
+    }
+
+    /**
+     * Validate and normalize an explicitly configured public base URL.
+     * Rejects malformed URLs, non-HTTP(S) schemes, embedded credentials, query/fragment, and path traversal.
+     */
+    private function normalizePublicBaseUrl(string $raw): ?string
+    {
+        if (preg_match('/[\x00-\x1F\x7F]/', $raw) === 1) {
+            return null;
+        }
+
+        if (filter_var($raw, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        $parts = parse_url($raw);
+        if (!is_array($parts)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+
+        $host = trim((string) ($parts['host'] ?? ''));
+        if (!$this->isValidHost($host)) {
+            return null;
+        }
+
+        $portSuffix = '';
+        if (isset($parts['port'])) {
+            $port = (int) $parts['port'];
+            if ($port < 1 || $port > 65535) {
+                return null;
+            }
+            if (!(($scheme === 'http' && $port === 80) || ($scheme === 'https' && $port === 443))) {
+                $portSuffix = ':' . $port;
+            }
+        }
+
+        $path = $this->normalizeBasePath((string) ($parts['path'] ?? ''));
+        if ($path === null) {
+            return null;
+        }
+
+        return $scheme . '://' . $host . $portSuffix . $path;
+    }
+
+    /**
+     * Derive the application base URL safely for local installations.
+     * Because Apache defaults to UseCanonicalName Off (allowing Host headers to populate SERVER_NAME),
+     * only loopback hosts (localhost, 127.0.0.1, [::1]) are accepted automatically; LAN IPs and
+     * custom hostnames must be explicitly configured via HBFITESS_PUBLIC_BASE_URL.
+     */
+    private function deriveServerBaseUrl(): string
+    {
+        $httpsRaw = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        $port = (int) ($_SERVER['SERVER_PORT'] ?? 0);
+        $isHttps = ($httpsRaw !== '' && $httpsRaw !== 'off') || $port === 443;
+        $scheme = $isHttps ? 'https' : 'http';
+
+        $serverName = strtolower(trim((string) ($_SERVER['SERVER_NAME'] ?? '')));
+        $host = in_array($serverName, ['localhost', '127.0.0.1', '[::1]', '::1'], true)
+            ? ($serverName === '::1' ? '[::1]' : $serverName)
+            : 'localhost';
+
+        $portSuffix = '';
+        if ($port >= 1 && $port <= 65535) {
+            if (!(($scheme === 'http' && $port === 80) || ($scheme === 'https' && $port === 443))) {
+                $portSuffix = ':' . $port;
+            }
+        }
+
+        $scriptName = str_replace('\\', '/', trim((string) ($_SERVER['SCRIPT_NAME'] ?? '')));
+        if ($scriptName !== '') {
+            $rawPath = str_replace('\\', '/', dirname($scriptName));
+        } elseif (defined('BASE_URL') && is_string(BASE_URL) && BASE_URL !== '') {
+            $rawPath = BASE_URL;
+        } else {
+            $rawPath = '';
+        }
+
+        $path = $this->normalizeBasePath($rawPath) ?? '';
+
+        return $scheme . '://' . $host . $portSuffix . $path;
+    }
+
+    private function isValidHost(string $host): bool
+    {
+        if ($host === '' || preg_match('/[\s\/\\\\@#?]/', $host) === 1) {
+            return false;
+        }
+
+        $unbracketed = (str_starts_with($host, '[') && str_ends_with($host, ']'))
+            ? substr($host, 1, -1)
+            : $host;
+
+        if (strtolower($unbracketed) === 'localhost') {
+            return true;
+        }
+
+        if (filter_var($unbracketed, FILTER_VALIDATE_IP) !== false) {
+            return true;
+        }
+
+        return filter_var($unbracketed, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
+    }
+
+    private function normalizeBasePath(string $rawPath): ?string
+    {
+        $path = str_replace('\\', '/', trim($rawPath));
+        if ($path === '' || $path === '/' || $path === '.') {
+            return '';
+        }
+
+        if (preg_match('#(^|/)\.\.(/|$)#', $path) === 1) {
+            return null;
+        }
+
+        $path = preg_replace('#/+#', '/', $path) ?? $path;
+        $path = rtrim($path, '/');
+        if (str_ends_with(strtolower($path), '/index.php')) {
+            $path = substr($path, 0, -strlen('/index.php'));
+        }
+
+        if ($path === '') {
+            return '';
+        }
+
+        return '/' . ltrim($path, '/');
+    }
 
 /**
  * Build the internal QR image endpoint URL.
