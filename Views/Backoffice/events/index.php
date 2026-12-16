@@ -1074,6 +1074,13 @@ ob_start();
 
                         </a>
 
+                        <a
+                            class="ecc-action"
+                            href="index.php?action=admin_event_qr_checkin&amp;event_id=<?= $eventId ?>"
+                        >
+                            <i class="fa-solid fa-qrcode" aria-hidden="true"></i> <?= tr('QR Check-in') ?>
+                        </a>
+
 
 
                         <!-- DELETE -->

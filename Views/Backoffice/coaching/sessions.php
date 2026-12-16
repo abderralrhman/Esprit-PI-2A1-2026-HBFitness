@@ -82,7 +82,8 @@ ob_start();
                             <td><?= htmlspecialchars($session->getCoachName(), ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= $session->getMaxParticipants() ?></td>
                             <td class="text-nowrap">
-                                <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_session_bookings' : 'coach_session_bookings' ?>&id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-users"></i></a>
+                                <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_session_bookings' : 'coach_session_bookings' ?>&id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('View Bookings'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-users"></i></a>
+                                <a href="index.php?action=admin_coaching_qr_checkin&session_id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Coaching QR Check-in'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-qrcode"></i></a>
                                 <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_edit_session' : 'coach_edit_session' ?>&id=<?= $session->getId() ?>" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-pen"></i></a>
                                 <?php if ($currentUser->getRoleName() === 'admin'): ?>
                                     <form method="post" action="index.php?action=admin_delete_session" class="d-inline" data-confirm="Delete this session?">

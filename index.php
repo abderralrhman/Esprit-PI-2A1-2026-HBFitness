@@ -156,7 +156,7 @@ if (in_array($action, $advancedActions, true)) {
 }
 
 // 4.3 Event & Coaching QR Attendance
-if (in_array($action, ['my_qr_ticket', 'admin_qr_checkin'], true)) {
+if (in_array($action, ['my_qr_ticket', 'admin_event_qr_checkin', 'admin_coaching_qr_checkin', 'admin_qr_checkin'], true)) {
     (new QrCheckinController($authController, $pdo))->handle($action);
     exit;
 }

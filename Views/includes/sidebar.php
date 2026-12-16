@@ -148,6 +148,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
 
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen([
                 'admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations',
+                'admin_event_qr_checkin',
                 'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
             ]) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-events">
@@ -160,6 +161,9 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 ) ? 'active' : '' ?>">
                     <i class="fa-solid fa-calendar-days"></i> <?= tr('Events') ?>
                 </a>
+                <a href="index.php?action=admin_event_qr_checkin" class="bo-nav-link <?= $boActive('admin_event_qr_checkin') ?>">
+                    <i class="fa-solid fa-qrcode"></i> <?= tr('Event QR Check-in') ?>
+                </a>
                 <a href="index.php?action=admin_sponsors" class="bo-nav-link <?= in_array(
                     $currentPage, ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor'], true
                 ) ? 'active' : '' ?>">
@@ -169,17 +173,17 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
         <?php endif; ?>
 
         <?php if (in_array($sideUserRole, ['admin', 'coach'], true)): ?>
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions', 'admin_qr_checkin']) ?>>
+            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_sessions', 'coach_sessions', 'admin_session_bookings', 'coach_session_bookings', 'admin_coaching_qr_checkin']) ?>>
                 <summary class="bo-nav-label" data-tour-target="coach-sessions">
                     <i class="fa-solid fa-user-group bo-nav-section-icon" aria-hidden="true"></i>
                     <span><?= tr('Coaching Sessions') ?></span>
                     <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
                 </summary>
-                <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions'], true) ? 'active' : '' ?>" data-tour-target="coach-manage-sessions">
+                <a href="index.php?action=<?= $isAdmin ? 'admin_sessions' : 'coach_sessions' ?>" class="bo-nav-link <?= in_array($currentPage, ['admin_sessions', 'coach_sessions', 'admin_session_bookings', 'coach_session_bookings'], true) ? 'active' : '' ?>" data-tour-target="coach-manage-sessions">
                     <i class="fa-solid fa-calendar-plus"></i> <?= tr('Manage Sessions') ?>
                 </a>
-                <a href="index.php?action=admin_qr_checkin" class="bo-nav-link <?= $boActive('admin_qr_checkin') ?>">
-                    <i class="fa-solid fa-qrcode"></i> <?= tr('QR Check-in') ?>
+                <a href="index.php?action=admin_coaching_qr_checkin" class="bo-nav-link <?= $boActive('admin_coaching_qr_checkin') ?>">
+                    <i class="fa-solid fa-qrcode"></i> <?= tr('Coaching QR Check-in') ?>
                 </a>
             </details>
         <?php endif; ?>
