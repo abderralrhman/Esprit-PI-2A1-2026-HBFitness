@@ -639,8 +639,8 @@ document.getElementById('hb-print-poster')?.addEventListener('click', function (
 
 <?php
 $content = (string) ob_get_clean();
-$pageHeading = 'Sponsor QR Poster';
-$title = 'Sponsor QR Poster — HB FITNESS';
+$pageHeading = tr('Sponsor QR Poster');
+$title = tr('Sponsor QR Poster') . ' — ' . tr('HB FITNESS');
 $currentPage = 'admin_sponsors';
 
 require __DIR__ . '/../../layout_admin.php';

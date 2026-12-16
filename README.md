@@ -163,6 +163,20 @@ All seven core modules work without configuring any external paid service. Optio
 | **WebAuthn Passkeys** | *(none â€” uses host/RP ID)* | `lbuchs/webauthn`, `openssl`, HTTPS or `localhost` | Password login remains fully functional; returns `503` JSON if library is unavailable. |
 | **Interactive Website Tour** | *(none)* | Built-in client-side JS | Works out of the box in Frontoffice/Backoffice. |
 | **Arabic / English i18n** | *(none)* | Built-in `includes/i18n.php` | Works out of the box (`?lang=en` / `?lang=ar`, LTR/RTL). |
+| **Sponsor QR Posters (Public URL)** | `HBFITESS_PUBLIC_BASE_URL` | PHP `gd` extension + `endroid/qr-code` | Defaults safely to the local server URL (`http://localhost/...`). Set `HBFITESS_PUBLIC_BASE_URL` for LAN phone scanning (see below). |
+
+### Sponsor QR Posters & LAN Phone Scanning (`HBFITESS_PUBLIC_BASE_URL`)
+
+- **Default (`localhost`):** When `HBFITESS_PUBLIC_BASE_URL` is unset, Sponsor QR posters generate URLs derived safely from the local Apache server configuration (`SERVER_NAME`, `SERVER_PORT`, and installation path — never trusting `HTTP_HOST` or `X-Forwarded-*` headers). A `localhost` URL is reachable only from the same machine.
+- **Scanning from a Phone on the Same LAN:** To let another device (such as a phone) open the Sponsor public profile after scanning a QR poster, both devices must be connected to the same reachable local network, and the demonstration machine should configure `HBFITESS_PUBLIC_BASE_URL` in its local, untracked Apache `<Directory>` configuration using its current LAN address or hostname (for example):
+
+```apache
+<Directory "/path/to/htdocs/Esprit-PI-2A1-2026-HBFitness">
+    SetEnv HBFITESS_PUBLIC_BASE_URL "http://<LAN_IP>/Esprit-PI-2A1-2026-HBFitness"
+</Directory>
+```
+
+- Only valid `http://` or `https://` URLs without embedded credentials are accepted; invalid values are ignored and logged internally. Do not commit machine-specific Apache configuration or expose the local development server publicly.
 
 ---
 
