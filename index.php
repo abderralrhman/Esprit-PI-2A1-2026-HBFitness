@@ -217,6 +217,7 @@ $nutritionActions = [
     'admin_recipes', 'coach_recipes',
     'admin_create_recipe', 'coach_create_recipe',
     'admin_edit_recipe', 'coach_edit_recipe',
+    'admin_edit_recipe_step', 'coach_edit_recipe_step',
     'admin_recipe_details', 'coach_recipe_details',
     'admin_delete_recipe', 'coach_delete_recipe',
 ];

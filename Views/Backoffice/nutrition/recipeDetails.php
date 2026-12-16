@@ -74,11 +74,17 @@ ob_start();
     <?php else: ?>
         <div class="list-group list-group-flush">
             <?php foreach ($recipe['steps'] as $idx => $step): ?>
-                <div class="list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center">
-                    <span><strong><?= tr('Step') ?> <?= $idx + 1 ?>:</strong> <?= $e(RecipeController::fileKind($step['file'])) ?></span>
-                    <a class="btn btn-hb-outline btn-sm" href="<?= $e($step['file']) ?>" target="_blank" rel="noopener">
-                        <i class="fa-solid fa-file me-1"></i> <?= tr('Open file') ?>
-                    </a>
+                <div class="list-group-item bg-transparent text-white border-secondary d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><strong><?= tr('Step') ?> <?= $idx + 1 ?>:</strong> <?= $e(tr(RecipeController::fileKind($step['file']))) ?></span>
+                    <div class="d-inline-flex flex-wrap gap-2">
+                        <a class="btn btn-hb-primary btn-sm"
+                           href="index.php?action=<?= $e($prefix) ?>_edit_recipe_step&amp;recipe_id=<?= (int)$recipe['id'] ?>&amp;step_id=<?= (int)$step['id'] ?>">
+                            <i class="fa-solid fa-pen me-1"></i> <?= tr('Edit Step') ?>
+                        </a>
+                        <a class="btn btn-hb-outline btn-sm" href="<?= $e($step['file']) ?>" target="_blank" rel="noopener">
+                            <i class="fa-solid fa-file me-1"></i> <?= tr('Open file') ?>
+                        </a>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </div>

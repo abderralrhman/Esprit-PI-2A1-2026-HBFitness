@@ -272,6 +272,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     check(filesInput, fMsg);
                 }
+            } else if (kind === 'recipe_step') {
+                const fileInput = form.querySelector('[name="step_file"]');
+                let fMsg = '';
+                if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                    fMsg = (fileInput && fileInput.getAttribute('data-msg-required')) || t('Please select a replacement file.');
+                } else {
+                    const f = fileInput.files[0];
+                    const ext = (f.name.split('.').pop() || '').toLowerCase();
+                    if (!allowedRecipeExts.has(ext)) {
+                        fMsg = fileInput.getAttribute('data-msg-ext') || t('Unsupported file type. Allowed: mp4, webm, jpg, png, webp, gif, pdf.');
+                    } else if (f.size > 20 * 1024 * 1024) {
+                        fMsg = fileInput.getAttribute('data-msg-size') || t('Each file must be 20 MB or smaller.');
+                    }
+                }
+                check(fileInput, fMsg);
             } else if (kind === 'workout_plan') {
                 const title = form.querySelector('[name="title"]');
                 const tLen = [...(title?.value.trim() || '')].length;
@@ -375,4 +390,22 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    // 4. Unsaved-changes guard when jumping from Edit Recipe to Edit Step
+    const recipeEditForm = document.querySelector('form[data-validate-form="recipe"]');
+    if (recipeEditForm) {
+        let recipeDirty = false;
+        recipeEditForm.addEventListener('input', () => { recipeDirty = true; });
+        recipeEditForm.addEventListener('change', () => { recipeDirty = true; });
+        document.querySelectorAll('a[data-unsaved-guard="recipe"]').forEach((link) => {
+            link.addEventListener('click', (e) => {
+                if (recipeDirty) {
+                    const msg = link.getAttribute('data-unsaved-message') || t('You have unsaved recipe changes. Leave without saving to edit this step?');
+                    if (!window.confirm(msg)) {
+                        e.preventDefault();
+                    }
+                }
+            });
+        });
+    }
 });

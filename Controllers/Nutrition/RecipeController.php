@@ -240,6 +240,37 @@ final class RecipeController
     }
 
     /**
+     * Validates and stores a single replacement step file ($_FILES['step_file']),
+     * reusing the exact storeUploads() security pipeline.
+     *
+     * @return array{0: ?string, 1: ?string} [stored path or null, error message or null]
+     */
+    public function storeSingleUpload(?array $file): array
+    {
+        if ($file === null || !isset($file['name']) || is_array($file['name'])) {
+            return [null, 'Please select a replacement file.'];
+        }
+        $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($errCode === UPLOAD_ERR_NO_FILE) {
+            return [null, 'Please select a replacement file.'];
+        }
+        $wrapped = [
+            'name'     => [(string)$file['name']],
+            'tmp_name' => [(string)($file['tmp_name'] ?? '')],
+            'size'     => [(int)($file['size'] ?? 0)],
+            'error'    => [$errCode],
+        ];
+        [$stored, $uploadError] = $this->storeUploads($wrapped);
+        if ($uploadError !== null) {
+            return [null, $uploadError];
+        }
+        if ($stored === []) {
+            return [null, 'Please select a replacement file.'];
+        }
+        return [$stored[0], null];
+    }
+
+    /**
      * Safely deletes stored step files from disk.
      * - Restricts strictly to `uploads/recipes/<filename>` (rejects external URLs, path traversal, symlinks, `.htaccess`).
      * - When $pdo is provided, preserves any file still referenced by another `recipe_steps` row.
@@ -499,6 +530,76 @@ final class RecipeController
         $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'admin_recipes';
         require __DIR__ . '/../../Views/Backoffice/nutrition/recipes.php';
+        break;
+
+    case 'admin_edit_recipe_step':
+    case 'coach_edit_recipe_step':
+        $currentUser = $authController->requireAuth();
+        $role        = $currentUser->getRoleName();
+        $isAdmin     = $role === 'admin';
+        if ($action === 'admin_edit_recipe_step' && !$isAdmin) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        if (!in_array($role, ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        $prefix           = $isAdmin ? 'admin' : 'coach';
+        $backList         = 'index.php?action=' . $prefix . '_recipes';
+        $recipeRepository = new RecipeRepository($pdo);
+        $recipeController = $this;
+        $recipeId         = (int)($_POST['recipe_id'] ?? $_GET['recipe_id'] ?? 0);
+        $stepId           = (int)($_POST['step_id'] ?? $_GET['step_id'] ?? 0);
+        $recipe           = $recipeRepository->find($recipeId);
+        $step             = $recipe ? $recipeRepository->findStep($stepId, $recipeId) : null;
+        if (!$recipe || !$recipeController->canManage($currentUser, $recipe) || !$step) {
+            AuthController::flash('Recipe step not found or access denied.', 'error');
+            header('Location: ' . $backList);
+            exit;
+        }
+        $backDetails = 'index.php?action=' . $prefix . '_recipe_details&id=' . (int)$recipe['id'];
+        $errors      = [];
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if ($recipeController->uploadTooLarge()) {
+                $errors['step_file'] = 'The upload is too large. Use smaller files (maximum 20 MB each).';
+            } elseif (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+                $errors['csrf'] = 'Your form has expired. Please try again.';
+            } else {
+                [$newFile, $uploadError] = $recipeController->storeSingleUpload($_FILES['step_file'] ?? null);
+                if ($uploadError !== null || $newFile === null) {
+                    $errors['step_file'] = $uploadError ?? 'Please select a replacement file.';
+                } else {
+                    try {
+                        $oldFile = $recipeRepository->replaceStepFile($step['id'], $recipe['id'], $newFile);
+                    } catch (Throwable $error) {
+                        $recipeController->deleteFiles([$newFile]);
+                        throw $error;
+                    }
+                    if ($oldFile === null) {
+                        $recipeController->deleteFiles([$newFile]);
+                        AuthController::flash('Recipe step not found or access denied.', 'error');
+                        header('Location: ' . $backDetails);
+                        exit;
+                    }
+                    if ($oldFile !== $newFile) {
+                        try {
+                            $recipeController->deleteFiles([$oldFile], $pdo);
+                        } catch (Throwable $cleanupErr) {
+                            error_log('[RecipeController::editStep] Post-commit cleanup failed: ' . $cleanupErr->getMessage());
+                        }
+                    }
+                    AuthController::flash('Recipe step updated successfully.');
+                    header('Location: ' . $backDetails);
+                    exit;
+                }
+            }
+        }
+        $csrfToken   = $authController->getCsrfToken();
+        $currentPage = 'admin_recipes';
+        require __DIR__ . '/../../Views/Backoffice/nutrition/editStep.php';
         break;
 
     case 'admin_recipe_details':

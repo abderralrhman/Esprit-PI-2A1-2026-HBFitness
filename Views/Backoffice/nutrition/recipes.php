@@ -135,15 +135,23 @@ ob_start();
                     <div class="form-label"><?= tr('Current steps') ?></div>
                     <ul class="list-unstyled mb-0">
                         <?php foreach ($editing['steps'] as $index => $step): ?>
-                            <li class="d-flex align-items-center gap-2 mb-1">
-                                <input class="form-check-input mt-0" type="checkbox" name="remove_steps[]"
-                                       id="remove_<?= (int)$step['id'] ?>" value="<?= (int)$step['id'] ?>">
-                                <label class="small" for="remove_<?= (int)$step['id'] ?>">
-                                    <?= tr('Remove step') ?> <?= $index + 1 ?> —
-                                    <a class="text-coral" href="<?= $e($step['file']) ?>" target="_blank" rel="noopener">
-                                        <?= $e(RecipeController::fileKind($step['file'])) ?>
-                                    </a>
-                                </label>
+                            <li class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom border-secondary">
+                                <div class="d-flex align-items-center gap-2">
+                                    <input class="form-check-input mt-0" type="checkbox" name="remove_steps[]"
+                                           id="remove_<?= (int)$step['id'] ?>" value="<?= (int)$step['id'] ?>">
+                                    <label class="small" for="remove_<?= (int)$step['id'] ?>">
+                                        <?= tr('Remove step') ?> <?= $index + 1 ?> —
+                                        <a class="text-coral" href="<?= $e($step['file']) ?>" target="_blank" rel="noopener">
+                                            <?= $e(tr(RecipeController::fileKind($step['file']))) ?>
+                                        </a>
+                                    </label>
+                                </div>
+                                <a class="btn btn-hb-outline btn-sm"
+                                   data-unsaved-guard="recipe"
+                                   data-unsaved-message="<?= $e(tr('You have unsaved recipe changes. Leave without saving to edit this step?')) ?>"
+                                   href="index.php?action=<?= $e($prefix) ?>_edit_recipe_step&amp;recipe_id=<?= (int)$editing['id'] ?>&amp;step_id=<?= (int)$step['id'] ?>">
+                                    <i class="fa-solid fa-pen me-1"></i> <?= tr('Edit Step') ?>
+                                </a>
                             </li>
                         <?php endforeach; ?>
                     </ul>
