@@ -158,7 +158,7 @@ All seven core modules work without configuring any external paid service. Optio
 
 | Optional Service | Environment Variables | Default / Dependency | Behavior When Unconfigured |
 | --- | --- | --- | --- |
-| **Local Password Reset Email** | `HBFITESS_SMTP_HOST`, `HBFITESS_SMTP_PORT`, `HBFITESS_MAIL_FROM` | `127.0.0.1:1025`, `no-reply@hbfitess.local`, MailCatcher + `phpmailer/phpmailer` | Logs delivery error safely; does not disclose whether an email exists. |
+| **Local Password Reset Email** | `HBFITESS_SMTP_HOST`, `HBFITESS_SMTP_PORT`, `HBFITESS_MAIL_FROM` | `127.0.0.1:1025`, `no-reply@hbfitess.local`, local SMTP catcher (Mailpit Web UI `http://127.0.0.1:8025/`) + `phpmailer/phpmailer` | Localhost-only, no external SMTP credentials; logs delivery failure internally, cleans up token, and returns a uniform non-enumerating response. |
 | **AI Fitness Assistant** | `OPENAI_API_KEY`, `OPENAI_MODEL` | `gpt-4.1-mini`, PHP `curl` extension | Returns HTTP `503` JSON notice asking to configure `OPENAI_API_KEY`; never makes unapproved requests. |
 | **WebAuthn Passkeys** | *(none â€” uses host/RP ID)* | `lbuchs/webauthn`, `openssl`, HTTPS or `localhost` | Password login remains fully functional; returns `503` JSON if library is unavailable. |
 | **Interactive Website Tour** | *(none)* | Built-in client-side JS | Works out of the box in Frontoffice/Backoffice. |
