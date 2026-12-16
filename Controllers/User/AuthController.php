@@ -419,6 +419,74 @@ class AuthController
         $this->passwordResetTableReady = true;
     }
 
+    private const PASSWORD_RESET_SMTP_CONNECT_TIMEOUT = 1;
+    private const PASSWORD_RESET_SMTP_TIMELIMIT       = 3;
+    private const PASSWORD_RESET_PREFLIGHT_TIMEOUT_MS = 150;
+    private const PASSWORD_RESET_MIN_DURATION_MS      = 200;
+
+    private function getLocalSmtpConfig(): array
+    {
+        return [
+            'host' => getenv('HBFITESS_SMTP_HOST') ?: '127.0.0.1',
+            'port' => (int)(getenv('HBFITESS_SMTP_PORT') ?: 1025),
+        ];
+    }
+
+    /**
+     * Bounded non-blocking TCP preflight to detect unreachable local SMTP
+     * before account-dependent processing (prevents ~2s Windows SYN retry leakage).
+     */
+    private function isLocalSmtpReachable(string $host, int $port, int $timeoutMs): bool
+    {
+        if ($host === '' || $port < 1 || $port > 65535) {
+            return false;
+        }
+
+        $errno      = 0;
+        $errstr     = '';
+        $targetHost = (str_contains($host, ':') && !str_starts_with($host, '['))
+            ? '[' . $host . ']'
+            : $host;
+        $sock       = @stream_socket_client(
+            'tcp://' . $targetHost . ':' . $port,
+            $errno,
+            $errstr,
+            0,
+            STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT
+        );
+        if (!is_resource($sock)) {
+            return false;
+        }
+
+        try {
+            stream_set_blocking($sock, false);
+            $read   = null;
+            $write  = [$sock];
+            $except = [$sock];
+            $sec    = intdiv($timeoutMs, 1000);
+            $usec   = ($timeoutMs % 1000) * 1000;
+            $ready  = @stream_select($read, $write, $except, $sec, $usec);
+            if ($ready === false || $ready === 0 || empty($write) || !empty($except)) {
+                return false;
+            }
+            return @stream_socket_get_name($sock, true) !== false;
+        } finally {
+            @fclose($sock);
+        }
+    }
+
+    /**
+     * Pads fast password-reset paths to a consistent minimum duration using a monotonic clock.
+     */
+    private function normalizePasswordResetDuration(int $startNs, int $minDurationMs): void
+    {
+        $elapsedUs = intdiv(hrtime(true) - $startNs, 1000);
+        $targetUs  = $minDurationMs * 1000;
+        if ($elapsedUs < $targetUs) {
+            usleep($targetUs - $elapsedUs);
+        }
+    }
+
     private function sendLocalPasswordResetEmail(User $user, string $token): bool
     {
         $autoloadPath = __DIR__ . '/../../vendor/autoload.php';
@@ -428,14 +496,19 @@ class AuthController
         }
         require_once $autoloadPath;
 
+        $smtpCfg = $this->getLocalSmtpConfig();
+
         try {
             $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
             $mail->isSMTP();
-            $mail->Host        = getenv('HBFITESS_SMTP_HOST') ?: '127.0.0.1';
-            $mail->Port        = (int)(getenv('HBFITESS_SMTP_PORT') ?: 1025);
+            $mail->Host        = $smtpCfg['host'];
+            $mail->Port        = $smtpCfg['port'];
             $mail->SMTPAuth    = false;
             $mail->SMTPAutoTLS = false;
-            $mail->Timeout     = 5;
+            $mail->Timeout     = self::PASSWORD_RESET_SMTP_CONNECT_TIMEOUT;
+            $smtp              = $mail->getSMTPInstance();
+            $smtp->Timeout     = self::PASSWORD_RESET_SMTP_CONNECT_TIMEOUT;
+            $smtp->Timelimit   = self::PASSWORD_RESET_SMTP_TIMELIMIT;
             $mail->CharSet     = 'UTF-8';
             $mail->setFrom(getenv('HBFITESS_MAIL_FROM') ?: 'no-reply@hbfitess.local', 'HB FITNESS');
             $mail->addAddress($user->getEmail(), $user->getFullName());
@@ -490,26 +563,37 @@ class AuthController
             return [];
         }
 
-        $user = $this->findByEmail($email);
-        if (!$user || $user->getStatusName() !== 'active') {
+        $startNs = hrtime(true);
+        try {
+            $smtpCfg = $this->getLocalSmtpConfig();
+            if (!$this->isLocalSmtpReachable($smtpCfg['host'], $smtpCfg['port'], self::PASSWORD_RESET_PREFLIGHT_TIMEOUT_MS)) {
+                error_log('[AuthController::requestPasswordReset] Local SMTP preflight failed; reset token not generated.');
+                return [];
+            }
+
+            $user = $this->findByEmail($email);
+            if (!$user || $user->getStatusName() !== 'active') {
+                return [];
+            }
+
+            $this->ensurePasswordResetTable();
+            $token = bin2hex(random_bytes(32));
+            $this->userRepo->replacePasswordResetToken(
+                $user->getId(),
+                hash('sha256', $token),
+                date('Y-m-d H:i:s', $now + 1800)
+            );
+
+            if (!$this->sendLocalPasswordResetEmail($user, $token)) {
+                $this->userRepo->deletePasswordResetTokensForUser($user->getId());
+                error_log('[AuthController::requestPasswordReset] Local SMTP delivery failed; reset token cleaned up.');
+                return [];
+            }
+
             return [];
+        } finally {
+            $this->normalizePasswordResetDuration($startNs, self::PASSWORD_RESET_MIN_DURATION_MS);
         }
-
-        $this->ensurePasswordResetTable();
-        $token = bin2hex(random_bytes(32));
-        $this->userRepo->replacePasswordResetToken(
-            $user->getId(),
-            hash('sha256', $token),
-            date('Y-m-d H:i:s', $now + 1800)
-        );
-
-        if (!$this->sendLocalPasswordResetEmail($user, $token)) {
-            $this->userRepo->deletePasswordResetTokensForUser($user->getId());
-            error_log('[AuthController::requestPasswordReset] Local SMTP delivery failed; reset token cleaned up.');
-            return [];
-        }
-
-        return [];
     }
 
     public function isPasswordResetTokenValid(string $token): bool
