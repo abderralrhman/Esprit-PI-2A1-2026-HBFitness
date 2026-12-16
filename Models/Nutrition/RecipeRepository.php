@@ -90,6 +90,75 @@ final class RecipeRepository
         ], $statement->fetchAll());
     }
 
+    /**
+     * Finds one step belonging to a specific recipe, including its 1-based display position.
+     *
+     * @return array{id:int, recipe_id:int, file:string, position:int}|null
+     */
+    public function findStep(int $stepId, int $recipeId): ?array
+    {
+        if ($stepId < 1 || $recipeId < 1) {
+            return null;
+        }
+        foreach ($this->steps($recipeId) as $index => $step) {
+            if ($step['id'] === $stepId) {
+                return [
+                    'id' => $step['id'],
+                    'recipe_id' => $recipeId,
+                    'file' => $step['file'],
+                    'position' => $index + 1,
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Transactionally replaces a single step's media path in place (preserving step ID and order).
+     * Locks parent recipe and target step FOR UPDATE to prevent concurrent inconsistencies.
+     *
+     * @return string|null previous file path to clean up post-commit, or null if recipe/step not found
+     */
+    public function replaceStepFile(int $stepId, int $recipeId, string $newFile): ?string
+    {
+        if ($stepId < 1 || $recipeId < 1 || trim($newFile) === '') {
+            return null;
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $recipeLock = $this->pdo->prepare('SELECT id FROM recipes WHERE id = ? FOR UPDATE');
+            $recipeLock->execute([$recipeId]);
+            if (!$recipeLock->fetchColumn()) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $stepLock = $this->pdo->prepare(
+                'SELECT id, `file` FROM recipe_steps WHERE id = ? AND recipe_id = ? FOR UPDATE'
+            );
+            $stepLock->execute([$stepId, $recipeId]);
+            $row = $stepLock->fetch();
+            if ($row === false) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $oldFile = (string)$row['file'];
+            $update = $this->pdo->prepare(
+                'UPDATE recipe_steps SET `file` = ? WHERE id = ? AND recipe_id = ?'
+            );
+            $update->execute([$newFile, $stepId, $recipeId]);
+            $this->pdo->commit();
+
+            return $oldFile;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     /** @param string[] $files stored file paths (one step each) */
     public function create(array $data, int $authorId, array $files = []): int
     {
