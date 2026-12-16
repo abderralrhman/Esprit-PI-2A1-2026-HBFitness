@@ -1,19 +1,38 @@
 <?php
 /**
- * Views/Backoffice/qrScanner.php
- * Authorized Admin / Coach QR Check-in Verification & Attendance Console.
+ * Views/Backoffice/shared/qrScanner.php
+ * Reusable Backoffice QR Check-in Scanner & Attendance Roster Component.
+ * Included by module-specific views:
+ *   - Views/Backoffice/events/eventQrCheckin.php (Events Management)
+ *   - Views/Backoffice/coaching/coachingQrCheckin.php (Coaching Management)
+ *
+ * Expects: $qrConfig (array), $available (bool), $attendance (array), $csrfToken (string)
  */
 declare(strict_types=1);
 
-$e = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-ob_start();
+$e          = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$actionName = (string)$qrConfig['action'];
+$paramName  = (string)$qrConfig['param_name'];
+$fixedScope = (string)$qrConfig['scope'];
+$selectedId = (int)$qrConfig['selected_id'];
+$items      = (array)$qrConfig['items'];
+$returnLinks = (array)($qrConfig['return_links'] ?? []);
 ?>
-<div class="bo-page-header mb-4">
+<div class="bo-page-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <div class="eyebrow mb-1"><?= tr('Attendance Verification') ?></div>
-        <h1 class="h3 text-uppercase mb-1"><i class="fa-solid fa-qrcode text-coral me-2"></i><?= tr('QR Check-in Scanner') ?></h1>
-        <p class="text-silver small mb-0"><?= tr('Verify participant QR check-in passes for events and coaching sessions.') ?></p>
+        <div class="eyebrow mb-1"><?= $e($qrConfig['eyebrow']) ?></div>
+        <h1 class="h3 text-uppercase mb-1"><i class="fa-solid fa-qrcode text-coral me-2"></i><?= $e($qrConfig['heading']) ?></h1>
+        <p class="text-silver small mb-0"><?= $e($qrConfig['subtitle']) ?></p>
     </div>
+    <?php if (!empty($returnLinks)): ?>
+        <div class="d-flex flex-wrap gap-2">
+            <?php foreach ($returnLinks as $link): ?>
+                <a href="<?= $e($link['href']) ?>" class="btn <?= $e($link['class'] ?? 'btn-hb-outline') ?> btn-sm">
+                    <i class="fa-solid <?= $e($link['icon'] ?? 'fa-arrow-left') ?> me-1"></i><?= $e($link['label']) ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php if (!$available): ?>
@@ -24,29 +43,17 @@ ob_start();
     <div class="row g-4">
         <div class="col-lg-5">
             <div class="hb-card mb-4">
-                <h2 class="h5 text-uppercase mb-3"><i class="fa-solid fa-filter text-coral me-2"></i><?= tr('Select Target Activity') ?></h2>
+                <h2 class="h5 text-uppercase mb-3"><i class="fa-solid fa-filter text-coral me-2"></i><?= $e($qrConfig['select_heading']) ?></h2>
                 <form method="get" action="index.php" class="mb-3">
-                    <input type="hidden" name="action" value="admin_qr_checkin">
-                    <?php if ($isAdmin): ?>
-                        <div class="mb-3">
-                            <label class="form-label" for="qr-scope-select"><?= tr('Check-in Scope') ?></label>
-                            <select class="form-select" id="qr-scope-select" name="scope" onchange="this.form.submit()">
-                                <option value="event" <?= $scope === 'event' ? 'selected' : '' ?>><?= tr('Events') ?></option>
-                                <option value="session" <?= $scope === 'session' ? 'selected' : '' ?>><?= tr('Coaching Sessions') ?></option>
-                            </select>
-                        </div>
-                    <?php else: ?>
-                        <input type="hidden" name="scope" value="session">
-                    <?php endif; ?>
+                    <input type="hidden" name="action" value="<?= $e($actionName) ?>">
                     <div class="mb-3">
-                        <label class="form-label" for="qr-entity-select"><?= $scope === 'event' ? tr('Event') : tr('Coaching Session') ?></label>
-                        <select class="form-select" id="qr-entity-select" name="entity_id" onchange="this.form.submit()">
-                            <?php $list = $scope === 'event' ? $events : $sessions; ?>
-                            <?php if (empty($list)): ?>
+                        <label class="form-label" for="qr-entity-select"><?= $e($qrConfig['select_label']) ?></label>
+                        <select class="form-select" id="qr-entity-select" name="<?= $e($paramName) ?>" onchange="this.form.submit()">
+                            <?php if (empty($items)): ?>
                                 <option value="0"><?= tr('No records available') ?></option>
                             <?php else: ?>
-                                <?php foreach ($list as $item): ?>
-                                    <option value="<?= (int)$item['id'] ?>" <?= (int)$item['id'] === (int)$entityId ? 'selected' : '' ?>>
+                                <?php foreach ($items as $item): ?>
+                                    <option value="<?= (int)$item['id'] ?>" <?= (int)$item['id'] === $selectedId ? 'selected' : '' ?>>
                                         #<?= (int)$item['id'] ?> — <?= $e($item['title']) ?> (<?= $e($item['event_date'] ?? $item['start_at'] ?? '') ?>)
                                     </option>
                                 <?php endforeach; ?>
@@ -73,7 +80,7 @@ ob_start();
 
                 <div class="mb-3 p-3 rounded border border-secondary">
                     <div class="d-flex flex-wrap gap-2 mb-2">
-                        <button type="button" class="btn btn-hb-outline btn-sm" id="qr-start-camera-btn" <?= $entityId <= 0 ? 'disabled' : '' ?>>
+                        <button type="button" class="btn btn-hb-outline btn-sm" id="qr-start-camera-btn" <?= $selectedId <= 0 ? 'disabled' : '' ?>>
                             <i class="fa-solid fa-camera me-1"></i><?= tr('Start Scanner') ?>
                         </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm" id="qr-stop-camera-btn" disabled>
@@ -91,17 +98,17 @@ ob_start();
                     <div id="qr-camera-status" class="small text-silver" role="status" aria-live="polite"></div>
                 </div>
 
-                <form method="post" action="index.php?action=admin_qr_checkin" id="qr-verify-form" novalidate>
+                <form method="post" action="index.php?action=<?= $e($actionName) ?>" id="qr-verify-form" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
-                    <input type="hidden" name="scope" value="<?= $e($scope) ?>">
-                    <input type="hidden" name="entity_id" value="<?= (int)$entityId ?>">
+                    <input type="hidden" name="scope" value="<?= $e($fixedScope) ?>">
+                    <input type="hidden" name="<?= $e($paramName) ?>" value="<?= $selectedId ?>">
                     <div class="mb-3">
                         <label class="form-label" for="qr-token-input"><?= tr('Participant QR Token') ?></label>
                         <input type="text" class="form-control font-monospace" id="qr-token-input" name="qr_token"
                                placeholder="<?= $e(tr('Paste or scan 64-character token')) ?>" autocomplete="off" required>
                         <div class="form-text text-silver"><?= tr('Camera scanners and handheld barcode readers can submit directly into this field.') ?></div>
                     </div>
-                    <button type="submit" class="btn btn-hb-primary w-100" <?= $entityId <= 0 ? 'disabled' : '' ?>>
+                    <button type="submit" class="btn btn-hb-primary w-100" <?= $selectedId <= 0 ? 'disabled' : '' ?>>
                         <i class="fa-solid fa-user-check me-1"></i><?= tr('Verify & Check In') ?>
                     </button>
                 </form>
@@ -113,7 +120,7 @@ ob_start();
         <div class="col-lg-7">
             <div class="hb-card">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-clipboard-check text-coral me-2"></i><?= tr('Attendance Roster') ?></h2>
+                    <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-clipboard-check text-coral me-2"></i><?= $e($qrConfig['roster_heading']) ?></h2>
                     <span class="hb-badge hb-badge-active"><?= count($attendance) ?> <?= tr('Passes') ?></span>
                 </div>
                 <div class="table-responsive">
@@ -129,7 +136,7 @@ ob_start();
                         <tbody>
                             <?php if (empty($attendance)): ?>
                                 <tr>
-                                    <td colspan="4" class="text-center text-silver py-4"><?= tr('No QR passes have been issued for this activity yet.') ?></td>
+                                    <td colspan="4" class="text-center text-silver py-4"><?= $e($qrConfig['empty_message']) ?></td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($attendance as $row): ?>
@@ -158,8 +165,3 @@ ob_start();
         </div>
     </div>
 <?php endif; ?>
-<?php
-$content = (string)ob_get_clean();
-$title = tr('QR Check-in Scanner') . ' — ' . tr('HB FITNESS Backoffice');
-$pageHeading = tr('QR Check-in Scanner');
-require __DIR__ . '/../../layout_admin.php';

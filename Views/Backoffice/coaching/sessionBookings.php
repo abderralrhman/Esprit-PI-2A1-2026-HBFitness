@@ -6,9 +6,14 @@ ob_start();
         <div class="eyebrow mb-1"><?= tr('Session bookings') ?></div>
         <h1 class="h3 text-uppercase mb-0"><?= htmlspecialchars($session->getTitle(), ENT_QUOTES, 'UTF-8') ?></h1>
     </div>
-    <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions' ?>" class="btn btn-hb-outline">
-        <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Sessions') ?>
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="index.php?action=admin_coaching_qr_checkin&session_id=<?= (int)$session->getId() ?>" class="btn btn-hb-primary btn-sm">
+            <i class="fa-solid fa-qrcode me-1"></i><?= tr('Coaching QR Check-in') ?>
+        </a>
+        <a href="index.php?action=<?= $currentUser->getRoleName() === 'admin' ? 'admin_sessions' : 'coach_sessions' ?>" class="btn btn-hb-outline btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Sessions') ?>
+        </a>
+    </div>
 </div>
 
 <div class="hb-card">
