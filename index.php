@@ -24,7 +24,9 @@ set_exception_handler(static function (Throwable $e): void {
         http_response_code(500);
         header('Content-Type: text/html; charset=utf-8');
     }
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Service Error — HB FITNESS</title></head>'
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Service Error — HB FITNESS</title>'
+        . '<link rel="icon" type="image/svg+xml" href="Views/assets/images/favicon.svg?v=20261217">'
+        . '<link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217"></head>'
         . '<body style="font-family:sans-serif;background:#111;color:#eee;padding:3rem;text-align:center;">'
         . '<h1>Service Temporarily Unavailable</h1>'
         . '<p>An unexpected error occurred while processing your request. Please try again shortly.</p>'
