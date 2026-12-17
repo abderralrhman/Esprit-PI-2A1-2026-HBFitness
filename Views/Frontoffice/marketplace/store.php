@@ -15,19 +15,19 @@ ob_start();
 
     <?php if (isset($selectedListing) && $selectedListing !== null): ?>
       <section class="product-detail">
-        <a class="back-link" href="index.php?page=store">â† <?= tr('Back to store') ?></a>
+        <a class="back-link" href="index.php?page=store">← <?= tr('Back to store') ?></a>
         <div class="detail-grid">
           <div class="detail-visual"><span><?= $escape($selectedListing['icon']) ?></span></div>
           <div class="detail-copy">
             <span class="product-category"><?= $escape(tr($selectedListing['categoryLabel'])) ?></span>
             <h1><?= $escape($selectedListing['title']) ?></h1>
-            <p class="detail-condition"><?= $escape(tr($selectedListing['condition'])) ?> Â· <?= tr('listed by') ?> <?= $escape($selectedListing['seller']) ?></p>
+            <p class="detail-condition"><?= $escape(tr($selectedListing['condition'])) ?> · <?= tr('listed by') ?> <?= $escape($selectedListing['seller']) ?></p>
             <?php if ($selectedListing['description'] !== ''): ?>
               <p class="detail-description"><?= nl2br($escape($selectedListing['description'])) ?></p>
             <?php else: ?>
               <p class="detail-description"><?= tr('A sports item selected by our community. Contact the seller by reserving this item.') ?></p>
             <?php endif; ?>
-            <div class="detail-price">â‚¬<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
+            <div class="detail-price">€<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
             <?php if ($selectedListing['status'] === 'Available'): ?>
               <form class="reservation-form checkout-form" method="post" action="index.php?page=store" data-validate-form="market_checkout" novalidate>
                 <input type="hidden" name="action" value="buy">
@@ -35,8 +35,8 @@ ob_start();
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <label><?= tr('Your name') ?><input name="buyer_name" autocomplete="name" placeholder="<?= $escape(tr('Full name')) ?>"></label>
                 <label><?= tr('Your email') ?><input name="buyer_email" type="text" inputmode="email" autocomplete="email" placeholder="<?= $escape(tr('you@example.com')) ?>"></label>
-                <button class="store-button" type="submit"><?= tr('Reserve item') ?> <span>â†’</span></button>
-                <small><?= tr('Your reservation creates an order with â€œTo processâ€ status.') ?></small>
+                <button class="store-button" type="submit"><?= tr('Reserve item') ?> <span>→</span></button>
+                <small><?= tr('Your reservation creates an order with “To process” status.') ?></small>
               </form>
             <?php else: ?>
               <div class="unavailable-note"><?= tr('This item is no longer available.') ?></div>
@@ -53,7 +53,7 @@ ob_start();
             <div class="review-summary">
               <?php if ($reviewCount > 0): ?>
                 <strong><?= number_format($averageRating, 1) ?></strong>
-                <span class="review-stars" aria-label="<?= (int) round($averageRating) ?> <?= $escape(tr('out of 5 stars')) ?>"><?= str_repeat('â˜…', (int) round($averageRating)) . str_repeat('â˜†', 5 - (int) round($averageRating)) ?></span>
+                <span class="review-stars" aria-label="<?= (int) round($averageRating) ?> <?= $escape(tr('out of 5 stars')) ?>"><?= str_repeat('★', (int) round($averageRating)) . str_repeat('☆', 5 - (int) round($averageRating)) ?></span>
               <?php endif; ?>
               <span><?= $reviewCount ?> <?= tr($reviewCount === 1 ? 'review' : 'reviews') ?></span>
             </div>
@@ -74,7 +74,7 @@ ob_start();
               </select>
               <label for="review-comment"><?= tr('Your review') ?></label>
               <textarea id="review-comment" name="comment" rows="4" minlength="3" maxlength="1000" required><?= $escape($currentUserReview['comment'] ?? '') ?></textarea>
-              <button class="store-button" type="submit"><?= $currentUserReview !== null ? tr('Update review') : tr('Submit review') ?> <span>â†’</span></button>
+              <button class="store-button" type="submit"><?= $currentUserReview !== null ? tr('Update review') : tr('Submit review') ?> <span>→</span></button>
             </form>
           <?php else: ?>
             <p class="review-sign-in"><?= tr('Sign in to share your review.') ?> <a href="index.php?action=login"><?= tr('Log in') ?></a></p>
@@ -91,7 +91,7 @@ ob_start();
                       <strong><?= $escape($review['reviewer']) ?></strong>
                       <time datetime="<?= $escape($review['createdAt']) ?>"><?= $escape(date('M j, Y', strtotime($review['createdAt']))) ?></time>
                     </div>
-                    <span class="review-stars" aria-label="<?= (int) $review['rating'] ?> <?= $escape(tr('out of 5 stars')) ?>"><?= str_repeat('â˜…', $review['rating']) . str_repeat('â˜†', 5 - $review['rating']) ?></span>
+                    <span class="review-stars" aria-label="<?= (int) $review['rating'] ?> <?= $escape(tr('out of 5 stars')) ?>"><?= str_repeat('★', $review['rating']) . str_repeat('☆', 5 - $review['rating']) ?></span>
                   </div>
                   <p><?= nl2br($escape($review['comment'])) ?></p>
                   <?php if ($currentUser instanceof User && (int) $review['userId'] === $currentUser->getId()): ?>
@@ -117,7 +117,7 @@ ob_start();
           <p><?= tr('Discover pre-loved sports equipment, selected by a community of enthusiasts.') ?></p>
           <a class="store-button" href="#catalogue"><?= tr('Explore the store') ?> <span>↓</span></a>
         </div>
-        <div class="hero-art" aria-hidden="true"><div class="hero-orbit"></div><span class="hero-equipment">ðŸ‹ï¸</span><span class="hero-ball">âš½</span><span class="hero-spark">âœ³</span><span class="hero-caption"><?= tr('GEAR UP BETTER,') ?><br><?= tr('WASTE LESS.') ?></span></div>
+        <div class="hero-art" aria-hidden="true"><div class="hero-orbit"></div><span class="hero-equipment">🏋️</span><span class="hero-ball">⚽</span><span class="hero-spark">✳</span><span class="hero-caption"><?= tr('GEAR UP BETTER,') ?><br><?= tr('WASTE LESS.') ?></span></div>
       </section>
 
       <section class="store-content" id="catalogue">
@@ -125,7 +125,7 @@ ob_start();
           <div><span class="section-kicker"><?= tr('OUR SELECTION') ?></span><h2><?= tr('Ready for your next challenge?') ?></h2><p><?= tr('Quality equipment, ready for a new life.') ?></p></div>
           <div class="section-heading-meta">
             <span class="product-count"><?= count($listings) ?> <?= count($listings) === 1 ? tr('item') : tr('items') ?></span>
-            <a class="store-management-link" href="index.php?page=admin"><?= tr('Marketplace management') ?> <span>â†—</span></a>
+            <a class="store-management-link" href="index.php?page=admin"><?= tr('Marketplace management') ?> <span>↗</span></a>
           </div>
         </div>
 
@@ -139,14 +139,14 @@ ob_start();
           <form class="store-search" action="index.php" method="get">
             <input type="hidden" name="page" value="store">
             <?php if ($activeCategory !== ''): ?><input type="hidden" name="category" value="<?= $escape($activeCategory) ?>"><?php endif; ?>
-            <label for="store-search">âŒ•</label>
+            <label for="store-search">⌕</label>
             <input id="store-search" type="search" name="q" value="<?= $escape($search) ?>" placeholder="<?= $escape(tr('Search equipment')) ?>">
             <button type="submit"><?= tr('Search') ?></button>
           </form>
         </div>
 
         <?php if ($listings === []): ?>
-          <div class="store-empty"><span>âŒ•</span><h3><?= tr('No items found') ?></h3><p><?= tr('Try another search or browse all categories.') ?></p><a href="index.php?page=store"><?= tr('Reset filters') ?></a></div>
+          <div class="store-empty"><span>⌕</span><h3><?= tr('No items found') ?></h3><p><?= tr('Try another search or browse all categories.') ?></p><a href="index.php?page=store"><?= tr('Reset filters') ?></a></div>
         <?php else: ?>
           <div class="product-grid">
             <?php foreach ($listings as $index => $listing): ?>
@@ -157,7 +157,7 @@ ob_start();
                 <div class="product-card-body">
                   <span class="product-category"><?= $escape(tr($listing['categoryLabel'])) ?></span>
                   <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>
-                  <div class="product-card-bottom"><strong>â‚¬<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= tr('View item') ?> <span>â†—</span></a></div>
+                  <div class="product-card-bottom"><strong>€<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= tr('View item') ?> <span>↗</span></a></div>
                   <div class="product-seller"><?= tr('Listed by') ?> <?= $escape($listing['seller']) ?></div>
                 </div>
               </article>
