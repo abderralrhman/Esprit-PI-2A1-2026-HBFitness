@@ -10,6 +10,11 @@ $isAdminLayout = $isAdminLayout ?? false;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+<link rel="icon" type="image/svg+xml" href="Views/assets/images/favicon.svg?v=20261217">
+<link rel="icon" type="image/png" sizes="32x32" href="Views/assets/images/favicon-32x32.png?v=20261217">
+<link rel="icon" type="image/png" sizes="16x16" href="Views/assets/images/favicon-16x16.png?v=20261217">
+<link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217">
+<link rel="apple-touch-icon" sizes="180x180" href="Views/assets/images/apple-touch-icon.png?v=20261217">
 <?php
 $clientTranslationKeys = [
     'characters',
