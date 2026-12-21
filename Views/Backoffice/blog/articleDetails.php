@@ -5,7 +5,7 @@
  * Does NOT increment public view counts or expose private engagement actions.
  */
 $isPreviewMode   = !empty($isPreviewMode);
-$title           = ($isPreviewMode ? tr('Preview: ') : '') . htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') . ' — ' . tr('HB FITNESS Backoffice');
+$title           = ($isPreviewMode ? tr('Preview: ') : '') . $article->getTitle() . ' — ' . tr('HB FITNESS Backoffice');
 $pageHeading     = tr($pageHeading ?? ($isPreviewMode ? 'Article Preview (Backoffice)' : 'Article Details (Backoffice)'));
 $backUrl         = $backUrl ?? 'index.php?action=admin_articles';
 $backLabel       = $backLabel ?? 'Back to Manage Articles';
@@ -200,7 +200,7 @@ ob_start();
 
             <?php if ($article->getCoverImage()): ?>
                 <div class="mb-4 rounded-3 overflow-hidden" style="border:1px solid var(--hb-border);">
-                    <img src="<?= htmlspecialchars($article->getCoverImage(), ENT_QUOTES, 'UTF-8') ?>"
+                    <img src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                          alt="<?= htmlspecialchars($article->getCoverAlt() ?: $article->getTitle(), ENT_QUOTES, 'UTF-8') ?>"
                          class="w-100" style="max-height:420px;object-fit:cover;display:block;">
                 </div>
