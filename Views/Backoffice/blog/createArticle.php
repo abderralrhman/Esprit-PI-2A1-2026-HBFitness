@@ -17,7 +17,7 @@ $selectedTags = $old['tag_ids'] ?? [];
 ob_start();
 ?>
 <div class="<?= $isAdmin ? '' : 'container py-5' ?>">
-    <div class="mx-auto" style="max-width: 960px;">
+    <div class="mx-auto hb-mw-960">
         <div class="mb-3">
             <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline btn-sm">
                 <i class="fa-solid fa-arrow-left me-1"></i><?= $backLabel ?>
@@ -27,7 +27,7 @@ ob_start();
         <div class="hb-card">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Article Authoring') ?></span>
+                    <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Article Authoring') ?></span>
                     <h1 class="h3 mb-0 mt-1"><?= tr('Create Fitness Article') ?></h1>
                 </div>
                 <span class="hb-badge <?= $isAdmin ? 'hb-badge-admin' : 'hb-badge-coach' ?>">
@@ -81,7 +81,7 @@ ob_start();
                     <label class="hb-label"><?= tr('Tags (Select multiple)') ?></label>
                     <div class="d-flex flex-wrap gap-2">
                         <?php foreach ($tags as $tg): ?>
-                            <label class="hb-tag-chip" style="cursor:pointer;">
+                            <label class="hb-tag-chip hb-cursor-pointer">
                                 <input type="checkbox" name="tag_ids[]" value="<?= $tg->getId() ?>"
                                        <?= in_array($tg->getId(), $selectedTags, true) ? 'checked' : '' ?>
                                        class="form-check-input mt-0">
@@ -97,7 +97,7 @@ ob_start();
                     <div class="col-md-6">
                         <label for="article-cover-input" class="hb-label"><?= tr('Cover Image (JPEG, PNG, WebP · Max 3 MB)') ?></label>
                         <input type="file" id="article-cover-input" name="cover_image" class="form-control hb-input" accept="image/jpeg,image/png,image/webp">
-                        <img id="hb-cover-preview" src="" alt="<?= htmlspecialchars(tr('Cover preview'), ENT_QUOTES, 'UTF-8') ?>" class="img-fluid rounded-3 mt-2 d-none" style="max-height:150px;border:1px solid var(--hb-border);">
+                        <img id="hb-cover-preview" src="" alt="<?= htmlspecialchars(tr('Cover preview'), ENT_QUOTES, 'UTF-8') ?>" class="img-fluid rounded-3 mt-2 d-none hb-img-preview-150">
                     </div>
                     <div class="col-md-6">
                         <label for="article-cover-alt" class="hb-label"><?= tr('Cover Image Alt Text (Accessibility)') ?></label>
@@ -127,8 +127,7 @@ ob_start();
                         <button type="button" data-md-cmd="redo" title="Redo"><i class="fa-solid fa-rotate-right"></i></button>
                     </div>
                     <textarea id="article-content" name="content" rows="10"
-                              class="form-control hb-textarea"
-                              style="border-top-left-radius:0;border-top-right-radius:0;"
+                              class="form-control hb-textarea hb-no-top-radius"
                               data-max-chars="15000" data-counter-target="article-char-counter"
                               placeholder="<?= htmlspecialchars(tr('Write your training, nutrition, or recovery guide using Markdown...'), ENT_QUOTES, 'UTF-8') ?>"
                               required><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
@@ -138,14 +137,14 @@ ob_start();
                     </div>
                 </div>
 
-                <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-regular fa-eye text-coral me-2"></i><?= tr('Live Content Preview') ?></summary>
+                <details class="mb-4 p-3 rounded-3 hb-surface-dark">
+                    <summary class="fw-semibold text-white hb-cursor-pointer"><i class="fa-regular fa-eye text-coral me-2"></i><?= tr('Live Content Preview') ?></summary>
                     <div id="hb-md-live-preview" class="mt-3 text-silver small"></div>
                 </details>
 
                 <!-- Optional Structured Interactive Blocks (Feature 16) -->
-                <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i><?= tr('Interactive Article Blocks (Optional: Tip, Takeaways, Checklist, Quiz, CTA)') ?></summary>
+                <details class="mb-4 p-3 rounded-3 hb-surface-dark">
+                    <summary class="fw-semibold text-white hb-cursor-pointer"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i><?= tr('Interactive Article Blocks (Optional: Tip, Takeaways, Checklist, Quiz, CTA)') ?></summary>
                     <div class="row g-3 mt-2">
                         <div class="col-md-6">
                             <label class="hb-label"><?= tr('Expandable Tip Title') ?></label>
@@ -190,7 +189,7 @@ ob_start();
                     </div>
                     <?php if ($isAdmin): ?>
                     <div class="col-md-4 d-flex align-items-end">
-                        <label class="d-flex align-items-center gap-2 text-white mb-2" style="cursor:pointer;">
+                        <label class="d-flex align-items-center gap-2 text-white mb-2 hb-cursor-pointer">
                             <input type="checkbox" name="is_featured" value="1" class="form-check-input mt-0" <?= !empty($old['is_featured']) ? 'checked' : '' ?>>
                             <span><i class="fa-solid fa-star text-warning me-1"></i><?= tr('Mark as Featured') ?></span>
                         </label>
@@ -208,7 +207,7 @@ ob_start();
                     <button type="submit" name="publish_action" value="scheduled" class="btn btn-hb-outline">
                         <i class="fa-regular fa-clock me-1"></i><?= tr('Schedule Publication') ?>
                     </button>
-                    <button type="submit" name="publish_action" value="draft" onclick="this.form.insertAdjacentHTML('beforeend','<input type=hidden name=redirect_preview value=1>')" class="btn btn-hb-dark">
+                    <button type="submit" name="publish_action" value="draft" data-append-hidden="redirect_preview" data-append-value="1" class="btn btn-hb-dark">
                         <i class="fa-regular fa-eye me-1"></i><?= tr('Save & Preview') ?>
                     </button>
                     <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-dark ms-auto"><?= tr('Cancel') ?></a>

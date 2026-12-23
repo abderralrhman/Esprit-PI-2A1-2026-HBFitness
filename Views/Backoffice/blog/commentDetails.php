@@ -15,7 +15,7 @@ $roleBadgeClass = $authorRole === 'admin' ? 'hb-badge-admin' : ($authorRole === 
 ob_start();
 ?>
 <nav aria-label="<?= htmlspecialchars(tr('Breadcrumb'), ENT_QUOTES, 'UTF-8') ?>" class="mb-3">
-    <ol class="breadcrumb small mb-0" style="--bs-breadcrumb-divider-color:var(--hb-muted);">
+    <ol class="breadcrumb small mb-0 hb-breadcrumb-muted">
         <li class="breadcrumb-item"><a href="index.php?action=admin_blog_dashboard" class="text-silver text-decoration-none"><?= tr('Blog Overview') ?></a></li>
         <li class="breadcrumb-item"><a href="index.php?action=admin_comments" class="text-silver text-decoration-none"><?= tr('Moderate Comments') ?></a></li>
         <li class="breadcrumb-item active text-white" aria-current="page"><?= tr('Comment') ?> #<?= $comment->getId() ?></li>
@@ -87,7 +87,7 @@ ob_start();
         <div class="hb-card mb-4">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span class="hb-avatar" style="width:40px;height:40px;">
+                    <span class="hb-avatar hb-avatar-40">
                         <?= htmlspecialchars(strtoupper(mb_substr($comment->getAuthorName(), 0, 1)), ENT_QUOTES, 'UTF-8') ?>
                     </span>
                     <div>
@@ -103,12 +103,12 @@ ob_start();
                 </span>
             </div>
 
-            <div class="p-3 rounded-3 mb-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                <p class="mb-0 text-silver" style="white-space:pre-line;"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
+            <div class="p-3 rounded-3 mb-3 hb-surface-dark">
+                <p class="mb-0 text-silver hb-pre-line"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
             </div>
 
             <?php if ($parentComment): ?>
-                <div class="p-3 rounded-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
+                <div class="p-3 rounded-3 hb-surface-subtle">
                     <div class="small text-muted-hb mb-1">
                         <i class="fa-solid fa-reply me-1"></i><?= tr('In reply to comment') ?> #<?= $parentComment->getId() ?>
                         <?= tr('by') ?> <strong class="text-white"><?= htmlspecialchars($parentComment->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></strong>
@@ -123,7 +123,7 @@ ob_start();
 
         <!-- Associated Reports -->
         <div class="hb-card p-0 overflow-hidden mb-4">
-            <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
+            <div class="p-3 border-bottom hb-border-base-imp">
                 <h2 class="h6 mb-0"><i class="fa-solid fa-flag text-warning me-2"></i><?= tr('Associated Reports') ?> (<?= count($reports) ?>)</h2>
             </div>
             <?php if (empty($reports)): ?>
@@ -191,7 +191,7 @@ ob_start();
 
         <!-- Moderation Audit History -->
         <div class="hb-card p-0 overflow-hidden">
-            <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
+            <div class="p-3 border-bottom hb-border-base-imp">
                 <h2 class="h6 mb-0"><i class="fa-solid fa-clock-rotate-left text-coral me-2"></i><?= tr('Moderation History') ?> (<?= count($moderationLogs) ?>)</h2>
             </div>
             <?php if (empty($moderationLogs)): ?>

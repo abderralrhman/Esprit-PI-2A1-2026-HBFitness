@@ -69,7 +69,7 @@ ob_start();
                                         </button>
                                     </form>
                                     <?php $permDelConfirm = tr('Permanently delete this article? This cannot be undone and removes attached comments and cover image.'); ?>
-                                    <form method="POST" action="index.php?action=permanent_delete_article" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode($permDelConfirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>);">
+                                    <form method="POST" action="index.php?action=permanent_delete_article" class="d-inline" data-confirm="<?= htmlspecialchars($permDelConfirm, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="id" value="<?= $art->getId() ?>">
                                         <button type="submit" class="btn btn-hb-danger btn-sm">

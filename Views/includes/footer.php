@@ -16,7 +16,7 @@ $isAdminLayout = $isAdminLayout ?? false;
         <div class="row align-items-center gy-3">
             <div class="col-md-6 text-center text-md-start">
                 <div class="d-inline-flex align-items-center gap-2 mb-2">
-                    <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:32px;width:auto;">
+                    <img class="hb-logo-32" src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS">
                     <span class="font-heading fw-bold fs-5"><span class="text-silver">HB</span> <span class="text-coral">FITNESS</span></span>
                 </div>
                 <p class="small mb-0 text-silver"><?= tr('Train smart. Reuse more. · Sustainable Fitness & Nutrition Platform') ?></p>

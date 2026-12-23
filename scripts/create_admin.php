@@ -25,9 +25,9 @@ $email = trim((string)($options['email'] ?? ''));
 $allowUnified = array_key_exists('allow-unified', $options);
 $allowAdditional = array_key_exists('allow-additional', $options);
 
-$protectedDbs = ['hbfitess_db', 'hbfitess_team_preview', 'hb_fitness_team_preview', 'mysql', 'information_schema', 'performance_schema', 'phpmyadmin'];
+$protectedDbs = ['hbfitess_team_preview', 'hb_fitness_team_preview', 'hbfitess_unified_dev', 'mysql', 'information_schema', 'performance_schema', 'phpmyadmin'];
 if (!$allowUnified) {
-    $protectedDbs[] = 'hbfitess_unified_dev';
+    $protectedDbs[] = 'hbfitess_db';
 }
 
 if ($targetDb === '') {

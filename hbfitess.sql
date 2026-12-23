@@ -4,9 +4,9 @@
 --
 -- USAGE:
 --   Select an empty target database explicitly before importing this file:
---     CREATE DATABASE `hbfitess_unified_dev`
+--     CREATE DATABASE `hbfitess_db`
 --       CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
---     mysql -u root hbfitess_unified_dev < hbfitess.sql
+--     mysql -u root hbfitess_db < hbfitess.sql
 --
 -- SAFETY GUARANTEES:
 --   - Contains NO hardcoded database names, CREATE DATABASE, USE, or DROP statements.

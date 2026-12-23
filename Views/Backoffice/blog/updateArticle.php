@@ -25,7 +25,7 @@ foreach ($article->getInteractiveBlocks() as $blk) {
 ob_start();
 ?>
 <div class="<?= $isAdmin ? '' : 'container py-5' ?>">
-    <div class="mx-auto" style="max-width: 960px;">
+    <div class="mx-auto hb-mw-960">
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <a href="index.php?action=<?= $cancelAction ?>" class="btn btn-hb-outline btn-sm">
                 <i class="fa-solid fa-arrow-left me-1"></i><?= $backLabel ?>
@@ -38,7 +38,7 @@ ob_start();
         <div class="hb-card">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Update Article') ?> #<?= $article->getId() ?></span>
+                    <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Update Article') ?> #<?= $article->getId() ?></span>
                     <h1 class="h3 mb-0 mt-1"><?= tr('Edit Article') ?></h1>
                 </div>
                 <span class="hb-badge hb-badge-<?= htmlspecialchars($article->getStatus(), ENT_QUOTES, 'UTF-8') ?>">
@@ -89,7 +89,7 @@ ob_start();
                     <label class="hb-label"><?= tr('Tags') ?></label>
                     <div class="d-flex flex-wrap gap-2">
                         <?php foreach ($tags as $tg): ?>
-                            <label class="hb-tag-chip" style="cursor:pointer;">
+                            <label class="hb-tag-chip hb-cursor-pointer">
                                 <input type="checkbox" name="tag_ids[]" value="<?= $tg->getId() ?>"
                                        <?= in_array($tg->getId(), $selectedTags, true) ? 'checked' : '' ?>
                                        class="form-check-input mt-0">
@@ -106,9 +106,9 @@ ob_start();
                         <input type="file" id="article-cover-input" name="cover_image" class="form-control hb-input" accept="image/jpeg,image/png,image/webp">
                         <img id="hb-cover-preview" src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                              alt="<?= htmlspecialchars($article->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>"
-                             class="img-fluid rounded-3 mt-2" style="max-height:130px;border:1px solid var(--hb-border);">
+                             class="img-fluid rounded-3 mt-2 hb-img-preview-130">
                         <?php if ($article->getCoverImage() !== null): ?>
-                            <label class="d-flex align-items-center gap-2 small text-silver mt-2" style="cursor:pointer;">
+                            <label class="d-flex align-items-center gap-2 small text-silver mt-2 hb-cursor-pointer">
                                 <input type="checkbox" name="remove_cover" value="1" class="form-check-input mt-0">
                                 <span><?= tr('Remove custom cover image (revert to default)') ?></span>
                             </label>
@@ -140,8 +140,7 @@ ob_start();
                         <button type="button" data-md-cmd="redo"><i class="fa-solid fa-rotate-right"></i></button>
                     </div>
                     <textarea id="article-content" name="content" rows="10"
-                              class="form-control hb-textarea"
-                              style="border-top-left-radius:0;border-top-right-radius:0;"
+                              class="form-control hb-textarea hb-no-top-radius"
                               data-max-chars="15000" data-counter-target="article-char-counter"
                               required><?= htmlspecialchars((string)($old['content'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
                     <div class="d-flex justify-content-between mt-1">
@@ -150,13 +149,13 @@ ob_start();
                     </div>
                 </div>
 
-                <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-regular fa-eye text-coral me-2"></i><?= tr('Live Content Preview') ?></summary>
+                <details class="mb-4 p-3 rounded-3 hb-surface-dark">
+                    <summary class="fw-semibold text-white hb-cursor-pointer"><i class="fa-regular fa-eye text-coral me-2"></i><?= tr('Live Content Preview') ?></summary>
                     <div id="hb-md-live-preview" class="mt-3 text-silver small"></div>
                 </details>
 
-                <details class="mb-4 p-3 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);">
-                    <summary class="fw-semibold text-white" style="cursor:pointer;"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i><?= tr('Interactive Blocks (Tip, Takeaways, Checklist, Quiz)') ?></summary>
+                <details class="mb-4 p-3 rounded-3 hb-surface-dark">
+                    <summary class="fw-semibold text-white hb-cursor-pointer"><i class="fa-solid fa-wand-magic-sparkles text-coral me-2"></i><?= tr('Interactive Blocks (Tip, Takeaways, Checklist, Quiz)') ?></summary>
                     <div class="row g-3 mt-2">
                         <div class="col-md-6">
                             <label class="hb-label"><?= tr('Tip Title') ?></label>
@@ -200,7 +199,7 @@ ob_start();
                     </div>
                     <?php if ($isAdmin): ?>
                     <div class="col-md-4 d-flex align-items-end">
-                        <label class="d-flex align-items-center gap-2 text-white mb-2" style="cursor:pointer;">
+                        <label class="d-flex align-items-center gap-2 text-white mb-2 hb-cursor-pointer">
                             <input type="checkbox" name="is_featured" value="1" class="form-check-input mt-0" <?= !empty($old['is_featured']) ? 'checked' : '' ?>>
                             <span><i class="fa-solid fa-star text-warning me-1"></i><?= tr('Featured Article') ?></span>
                         </label>

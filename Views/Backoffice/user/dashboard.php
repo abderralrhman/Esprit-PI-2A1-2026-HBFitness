@@ -21,7 +21,7 @@ ob_start();
         <div class="bo-stat-card">
             <div>
                 <div class="eyebrow mb-1"><?= tr('Active Accounts') ?></div>
-                <div class="font-heading fs-2 fw-bold" style="color:#6EE7B7;"><?= (int)$stats['total_active'] ?></div>
+                <div class="font-heading fs-2 fw-bold hb-accent-mint"><?= (int)$stats['total_active'] ?></div>
             </div>
             <div class="bo-stat-icon"><i class="fa-solid fa-user-check"></i></div>
         </div>
@@ -68,7 +68,7 @@ ob_start();
             <div class="row g-3">
                 <?php foreach ($roles as $r): /** @var Role $r */ ?>
                     <div class="col-4">
-                        <div class="p-3 rounded-3 text-center" style="background:#0D0D10;border:1px solid var(--hb-border);">
+                        <div class="p-3 rounded-3 text-center hb-surface-dark">
                             <div class="font-heading fs-2 fw-bold"><?= $r->getUsersCount() ?></div>
                             <span class="hb-badge hb-badge-<?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?>">
                                 <?= htmlspecialchars($r->getName(), ENT_QUOTES, 'UTF-8') ?>
@@ -91,7 +91,7 @@ ob_start();
             <div class="row g-3">
                 <?php foreach ($statuses as $s): /** @var UserStatus $s */ ?>
                     <div class="col-6">
-                        <div class="p-3 rounded-3 text-center" style="background:#0D0D10;border:1px solid var(--hb-border);">
+                        <div class="p-3 rounded-3 text-center hb-surface-dark">
                             <div class="font-heading fs-2 fw-bold"><?= $s->getUsersCount() ?></div>
                             <span class="hb-badge hb-badge-<?= htmlspecialchars($s->getName(), ENT_QUOTES, 'UTF-8') ?>">
                                 <?= htmlspecialchars($s->getName(), ENT_QUOTES, 'UTF-8') ?>

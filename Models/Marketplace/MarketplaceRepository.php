@@ -1,20 +1,119 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/EquipmentCategory.php';
+require_once __DIR__ . '/Listing.php';
+require_once __DIR__ . '/ListingImage.php';
+require_once __DIR__ . '/MarketOrder.php';
+require_once __DIR__ . '/ListingReview.php';
+
 final class MarketplaceRepository
 {
+    public const MAX_ORDER_QUANTITY = 10;
+    public const MAX_IMAGES_PER_LISTING = 5;
+    public const MAX_STOCK_QUANTITY = 10000;
+
+    private ?string $enhancedSchemaState = null;
+
     public function __construct(private PDO $pdo)
     {
     }
 
+    /**
+     * Checks once per request whether Phase 3B migration `2026_12_23_0004_marketplace_images_stock`
+     * is completely applied ('ready'), not yet applied ('legacy'), or partially applied ('partial').
+     * Never executes runtime DDL.
+     */
+    public function getEnhancedSchemaState(): string
+    {
+        if ($this->enhancedSchemaState !== null) {
+            return $this->enhancedSchemaState;
+        }
+
+        $hasImageTable = (bool)$this->pdo->query(
+            "SELECT 1 FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'listing_image' LIMIT 1"
+        )->fetchColumn();
+
+        $colStmt = $this->pdo->query(
+            "SELECT TABLE_NAME, COLUMN_NAME
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND (
+                 (TABLE_NAME = 'listing' AND COLUMN_NAME = 'stock_quantity')
+                 OR (TABLE_NAME = 'market_order' AND COLUMN_NAME IN (
+                     'quantity', 'unit_price_snapshot', 'total_price_snapshot',
+                     'price_source', 'stock_deducted', 'stock_restored', 'idempotency_key'
+                 ))
+               )"
+        );
+        $found = [];
+        foreach ($colStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $found[$row['TABLE_NAME'] . '.' . $row['COLUMN_NAME']] = true;
+        }
+
+        $required = [
+            'listing.stock_quantity',
+            'market_order.quantity',
+            'market_order.unit_price_snapshot',
+            'market_order.total_price_snapshot',
+            'market_order.price_source',
+            'market_order.stock_deducted',
+            'market_order.stock_restored',
+            'market_order.idempotency_key',
+        ];
+        $presentCount = ($hasImageTable ? 1 : 0);
+        foreach ($required as $key) {
+            if (!empty($found[$key])) {
+                $presentCount++;
+            }
+        }
+
+        $totalRequired = count($required) + 1;
+        if ($presentCount === $totalRequired) {
+            return $this->enhancedSchemaState = 'ready';
+        }
+        if ($presentCount === 0) {
+            return $this->enhancedSchemaState = 'legacy';
+        }
+        return $this->enhancedSchemaState = 'partial';
+    }
+
+    public function isEnhancedSchemaReady(): bool
+    {
+        return $this->getEnhancedSchemaState() === 'ready';
+    }
+
+    private function assertEnhancedReady(): void
+    {
+        $state = $this->getEnhancedSchemaState();
+        if ($state === 'partial') {
+            throw new DomainException('Marketplace database migration is partially applied. Complete migration 2026_12_23_0004 before modifying stock or images.');
+        }
+        if ($state !== 'ready') {
+            throw new DomainException('This Marketplace feature requires migration 2026_12_23_0004_marketplace_images_stock.');
+        }
+    }
+
+    private function assertNotPartialSchema(): void
+    {
+        if ($this->getEnhancedSchemaState() === 'partial') {
+            throw new DomainException('Marketplace database migration is partially applied. Contact an administrator to complete or restore the schema.');
+        }
+    }
+
+    // =========================================================================
+    // LISTINGS & E06 GALLERY QUERIES
+    // =========================================================================
+
     public function listings(bool $availableOnly = false, ?string $category = null, ?string $search = null): array
     {
+        $enhanced = $this->isEnhancedSchemaReady();
         $conditions = [];
         $parameters = [];
 
         if ($availableOnly) {
-            $conditions[] = 'l.status = ?';
-            $parameters[] = 'available';
+            $conditions[] = $enhanced ? "l.status = 'available' AND l.stock_quantity > 0" : "l.status = 'available'";
         }
         if ($category !== null && $category !== '') {
             $conditions[] = 'c.name = ?';
@@ -26,11 +125,12 @@ final class MarketplaceRepository
             array_push($parameters, $term, $term, $term);
         }
 
-        $sql = 'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
+        $stockSelect = $enhanced ? 'l.stock_quantity,' : 'CASE WHEN l.status = \'available\' THEN 1 ELSE 0 END AS stock_quantity,';
+        $sql = "SELECT l.id, l.title, l.description, l.price, l.item_condition, l.status, {$stockSelect} l.created_at,
                        l.seller_id, c.name AS category, u.full_name AS seller
                 FROM listing l
                 LEFT JOIN equipment_category c ON c.id = l.category_id
-                JOIN users u ON u.id = l.seller_id';
+                JOIN users u ON u.id = l.seller_id";
         if ($conditions !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
@@ -38,31 +138,333 @@ final class MarketplaceRepository
 
         $statement = $this->pdo->prepare($sql);
         $statement->execute($parameters);
+        $rows = $statement->fetchAll();
 
-        return array_map([$this, 'formatListing'], $statement->fetchAll());
+        $imagesMap = [];
+        if ($enhanced && $rows !== []) {
+            $ids = array_map(static fn (array $r): int => (int)$r['id'], $rows);
+            $imagesMap = $this->imagesByListingIds($ids);
+        }
+
+        return array_map(function (array $row) use ($imagesMap): array {
+            $lid = (int)$row['id'];
+            return $this->formatListing($row, $imagesMap[$lid] ?? []);
+        }, $rows);
     }
 
     public function listing(int $id): ?array
     {
+        $enhanced = $this->isEnhancedSchemaReady();
+        $stockSelect = $enhanced ? 'l.stock_quantity,' : 'CASE WHEN l.status = \'available\' THEN 1 ELSE 0 END AS stock_quantity,';
         $statement = $this->pdo->prepare(
-            'SELECT l.id, l.title, l.price, l.item_condition, l.status, l.created_at,
+            "SELECT l.id, l.title, l.price, l.item_condition, l.status, {$stockSelect} l.created_at,
                     l.description, l.seller_id, c.name AS category, u.full_name AS seller
              FROM listing l
              LEFT JOIN equipment_category c ON c.id = l.category_id
              JOIN users u ON u.id = l.seller_id
-             WHERE l.id = ?'
+             WHERE l.id = ?"
         );
         $statement->execute([$id]);
         $row = $statement->fetch();
-
-        return $row === false ? null : $this->formatListing($row);
+        if ($row === false) {
+            return null;
+        }
+        $images = $enhanced ? $this->imagesForListing((int)$row['id']) : [];
+        return $this->formatListing($row, $images);
     }
 
     /**
-     * Returns active shared user accounts eligible to be assigned as sellers on new listings.
-     *
-     * @return list<array{id:int, fullName:string, role:string}>
+     * @return list<array<string,mixed>>
      */
+    public function imagesForListing(int $listingId): array
+    {
+        if (!$this->isEnhancedSchemaReady()) {
+            return [];
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT id, listing_id, image_path, sort_order, is_primary, created_at
+             FROM listing_image
+             WHERE listing_id = ?
+             ORDER BY is_primary DESC, sort_order ASC, id ASC'
+        );
+        $stmt->execute([$listingId]);
+        return array_map(static fn (array $r): array => ListingImage::fromArray($r)->toArray(), $stmt->fetchAll());
+    }
+
+    /**
+     * Batch-loads gallery images for a set of listing IDs in one query (zero N+1 queries).
+     *
+     * @param list<int> $listingIds
+     * @return array<int, list<array<string,mixed>>>
+     */
+    public function imagesByListingIds(array $listingIds): array
+    {
+        if (!$this->isEnhancedSchemaReady() || $listingIds === []) {
+            return [];
+        }
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $listingIds), static fn (int $v): bool => $v > 0)));
+        if ($cleanIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT id, listing_id, image_path, sort_order, is_primary, created_at
+             FROM listing_image
+             WHERE listing_id IN ({$placeholders})
+             ORDER BY listing_id ASC, is_primary DESC, sort_order ASC, id ASC"
+        );
+        $stmt->execute($cleanIds);
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $img = ListingImage::fromArray($row);
+            $grouped[$img->getListingId()][] = $img->toArray();
+        }
+        return $grouped;
+    }
+
+    public function countImagePathReferences(string $relativePath): int
+    {
+        if (!$this->isEnhancedSchemaReady()) {
+            return 0;
+        }
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM listing_image WHERE image_path = ?');
+        $stmt->execute([$relativePath]);
+        return (int)$stmt->fetchColumn();
+    }
+
+    /**
+     * Atomically appends validated image paths to a listing (locks listing FOR UPDATE).
+     * Enforces max 5 images per listing and ensures exactly one primary image exists.
+     *
+     * @param list<string> $relativePaths
+     * @return list<array<string,mixed>>
+     */
+    public function addListingImages(int $listingId, array $relativePaths): array
+    {
+        $this->assertEnhancedReady();
+        if ($relativePaths === []) {
+            return $this->imagesForListing($listingId);
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$listingId]);
+            if ($lock->fetchColumn() === false) {
+                throw new DomainException('Listing not found.');
+            }
+
+            $existingStmt = $this->pdo->prepare(
+                'SELECT id, sort_order, is_primary FROM listing_image WHERE listing_id = ? ORDER BY sort_order ASC, id ASC FOR UPDATE'
+            );
+            $existingStmt->execute([$listingId]);
+            $existing = $existingStmt->fetchAll();
+
+            if (count($existing) + count($relativePaths) > self::MAX_IMAGES_PER_LISTING) {
+                throw new DomainException('A listing can have at most 5 equipment images.');
+            }
+
+            $hasPrimary = false;
+            $nextSort = 0;
+            foreach ($existing as $row) {
+                if (!empty($row['is_primary'])) {
+                    $hasPrimary = true;
+                }
+                $nextSort = max($nextSort, (int)$row['sort_order'] + 1);
+            }
+
+            $ins = $this->pdo->prepare(
+                'INSERT INTO listing_image (listing_id, image_path, sort_order, is_primary) VALUES (?, ?, ?, ?)'
+            );
+            foreach ($relativePaths as $path) {
+                $makePrimary = !$hasPrimary ? 1 : 0;
+                if ($makePrimary === 1) {
+                    $hasPrimary = true;
+                }
+                $ins->execute([$listingId, $path, $nextSort++, $makePrimary]);
+            }
+
+            $this->pdo->commit();
+            return $this->imagesForListing($listingId);
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function setPrimaryImage(int $listingId, int $imageId): bool
+    {
+        $this->assertEnhancedReady();
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$listingId]);
+            if ($lock->fetchColumn() === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $chk = $this->pdo->prepare('SELECT id FROM listing_image WHERE id = ? AND listing_id = ? FOR UPDATE');
+            $chk->execute([$imageId, $listingId]);
+            if ($chk->fetchColumn() === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $this->pdo->prepare('UPDATE listing_image SET is_primary = 0 WHERE listing_id = ?')->execute([$listingId]);
+            $this->pdo->prepare('UPDATE listing_image SET is_primary = 1 WHERE id = ? AND listing_id = ?')->execute([$imageId, $listingId]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Reorders all images for a listing deterministically.
+     *
+     * @param list<int> $orderedIds
+     */
+    public function reorderListingImages(int $listingId, array $orderedIds): bool
+    {
+        $this->assertEnhancedReady();
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $orderedIds), static fn (int $v): bool => $v > 0)));
+        if ($cleanIds === []) {
+            return false;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$listingId]);
+            if ($lock->fetchColumn() === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $existingStmt = $this->pdo->prepare('SELECT id FROM listing_image WHERE listing_id = ? ORDER BY sort_order ASC, id ASC FOR UPDATE');
+            $existingStmt->execute([$listingId]);
+            $existingIds = array_map('intval', $existingStmt->fetchAll(PDO::FETCH_COLUMN));
+            if ($existingIds === []) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $finalOrder = [];
+            foreach ($cleanIds as $cid) {
+                if (in_array($cid, $existingIds, true)) {
+                    $finalOrder[] = $cid;
+                }
+            }
+            foreach ($existingIds as $eid) {
+                if (!in_array($eid, $finalOrder, true)) {
+                    $finalOrder[] = $eid;
+                }
+            }
+
+            $upd = $this->pdo->prepare('UPDATE listing_image SET sort_order = ? WHERE id = ? AND listing_id = ?');
+            foreach ($finalOrder as $idx => $imgId) {
+                $upd->execute([$idx, $imgId, $listingId]);
+            }
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Replaces an existing listing image path and returns the old path for post-commit cleanup.
+     */
+    public function replaceListingImage(int $listingId, int $imageId, string $newRelativePath): ?string
+    {
+        $this->assertEnhancedReady();
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$listingId]);
+            if ($lock->fetchColumn() === false) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $cur = $this->pdo->prepare('SELECT image_path FROM listing_image WHERE id = ? AND listing_id = ? FOR UPDATE');
+            $cur->execute([$imageId, $listingId]);
+            $oldPath = $cur->fetchColumn();
+            if ($oldPath === false) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $this->pdo->prepare('UPDATE listing_image SET image_path = ? WHERE id = ? AND listing_id = ?')
+                ->execute([$newRelativePath, $imageId, $listingId]);
+            $this->pdo->commit();
+            return (string)$oldPath;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Deletes a single listing image, automatically reassigning primary to the next ordered image
+     * if the deleted image was primary, and returns the deleted path for safe post-commit cleanup.
+     */
+    public function deleteListingImage(int $listingId, int $imageId): ?string
+    {
+        $this->assertEnhancedReady();
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT id FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$listingId]);
+            if ($lock->fetchColumn() === false) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $cur = $this->pdo->prepare('SELECT image_path, is_primary FROM listing_image WHERE id = ? AND listing_id = ? FOR UPDATE');
+            $cur->execute([$imageId, $listingId]);
+            $row = $cur->fetch();
+            if ($row === false) {
+                $this->pdo->rollBack();
+                return null;
+            }
+
+            $this->pdo->prepare('DELETE FROM listing_image WHERE id = ? AND listing_id = ?')->execute([$imageId, $listingId]);
+
+            if (!empty($row['is_primary'])) {
+                $nextStmt = $this->pdo->prepare(
+                    'SELECT id FROM listing_image WHERE listing_id = ? ORDER BY sort_order ASC, id ASC LIMIT 1 FOR UPDATE'
+                );
+                $nextStmt->execute([$listingId]);
+                $nextId = $nextStmt->fetchColumn();
+                if ($nextId !== false) {
+                    $this->pdo->prepare('UPDATE listing_image SET is_primary = 1 WHERE id = ?')->execute([(int)$nextId]);
+                }
+            }
+
+            $this->pdo->commit();
+            return (string)$row['image_path'];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // =========================================================================
+    // SELLERS & REVIEWS
+    // =========================================================================
+
     public function eligibleSellers(): array
     {
         $rows = $this->pdo->query(
@@ -84,21 +486,26 @@ final class MarketplaceRepository
     public function reviewsForListing(int $listingId): array
     {
         $statement = $this->pdo->prepare(
-            'SELECT r.user_id, r.rating, r.comment, r.created_at, u.full_name AS reviewer
+            'SELECT r.id, r.listing_id, r.user_id, r.rating, r.comment, r.created_at, r.updated_at, u.full_name AS author_name
              FROM listing_review r
-             JOIN users u ON u.id = r.user_id
+             INNER JOIN users u ON u.id = r.user_id
              WHERE r.listing_id = ?
              ORDER BY r.created_at DESC, r.user_id DESC'
         );
         $statement->execute([$listingId]);
 
-        return array_map(static fn (array $row): array => [
-            'userId' => (int) $row['user_id'],
-            'rating' => (int) $row['rating'],
-            'comment' => (string) $row['comment'],
-            'createdAt' => (string) $row['created_at'],
-            'reviewer' => (string) $row['reviewer'],
-        ], $statement->fetchAll());
+        return array_map(static function (array $row): array {
+            $rev = ListingReview::fromArray($row);
+            return [
+                'id' => $rev->getId(),
+                'userId' => $rev->getUserId(),
+                'rating' => $rev->getRating(),
+                'comment' => $rev->getComment(),
+                'createdAt' => $rev->getCreatedAt(),
+                'reviewer' => $rev->getAuthorName(),
+                'isPositive' => $rev->isPositive(),
+            ];
+        }, $statement->fetchAll());
     }
 
     public function saveReview(int $listingId, int $userId, int $rating, string $comment): void
@@ -153,31 +560,62 @@ final class MarketplaceRepository
              ORDER BY r.created_at DESC, r.id DESC'
         )->fetchAll();
 
-        return array_map(static fn (array $row): array => [
-            'id' => (int) $row['id'],
-            'listingId' => (int) $row['listing_id'],
-            'listingTitle' => self::listingTitle($row['listing_title']),
-            'userId' => (int) $row['user_id'],
-            'reviewer' => (string) $row['reviewer_name'],
-            'reviewerEmail' => (string) $row['reviewer_email'],
-            'rating' => (int) $row['rating'],
-            'comment' => (string) $row['comment'],
-            'createdAt' => (string) $row['created_at'],
-            'updatedAt' => (string) $row['updated_at'],
-        ], $rows);
+        return array_map(static function (array $row): array {
+            $rev = ListingReview::fromArray([
+                'id' => $row['id'],
+                'listing_id' => $row['listing_id'],
+                'user_id' => $row['user_id'],
+                'rating' => $row['rating'],
+                'comment' => $row['comment'],
+                'author_name' => $row['reviewer_name'],
+                'created_at' => $row['created_at'],
+                'updated_at' => $row['updated_at'],
+                'listing_title' => self::listingTitle($row['listing_title']),
+            ]);
+            return [
+                'id' => $rev->getId(),
+                'listingId' => $rev->getListingId(),
+                'listingTitle' => (string) $rev->getListingTitle(),
+                'userId' => $rev->getUserId(),
+                'reviewer' => $rev->getAuthorName(),
+                'reviewerEmail' => (string) $row['reviewer_email'],
+                'rating' => $rev->getRating(),
+                'comment' => $rev->getComment(),
+                'createdAt' => $rev->getCreatedAt(),
+                'updatedAt' => $rev->getUpdatedAt(),
+                'isPositive' => $rev->isPositive(),
+            ];
+        }, $rows);
     }
+
+    // =========================================================================
+    // ORDERS QUERIES (IMMUTABLE SNAPSHOTS WHEN ENHANCED, SAFE LEGACY FALLBACK)
+    // =========================================================================
 
     public function ordersForBuyer(int $userId, int $limit = 10): array
     {
-        $stmt = $this->pdo->prepare(
-            "SELECT o.id, o.created_at, o.status, o.listing_id,
-                    l.title AS item, l.price AS amount
-             FROM market_order o
-             INNER JOIN listing l ON l.id = o.listing_id
-             WHERE o.buyer_id = :uid
-             ORDER BY o.created_at DESC, o.id DESC
-             LIMIT :lim"
-        );
+        $enhanced = $this->isEnhancedSchemaReady();
+        $sql = $enhanced
+            ? "SELECT o.id, o.created_at, o.status, o.listing_id, o.quantity,
+                      o.unit_price_snapshot, o.total_price_snapshot AS amount,
+                      o.price_source, o.stock_deducted, o.stock_restored,
+                      l.title AS item
+               FROM market_order o
+               INNER JOIN listing l ON l.id = o.listing_id
+               WHERE o.buyer_id = :uid
+               ORDER BY o.created_at DESC, o.id DESC
+               LIMIT :lim"
+            : "SELECT o.id, o.created_at, o.status, o.listing_id,
+                      1 AS quantity, l.price AS unit_price_snapshot, l.price AS amount,
+                      'legacy_migration' AS price_source, 0 AS stock_deducted, 0 AS stock_restored,
+                      l.title AS item
+               FROM market_order o
+               INNER JOIN listing l ON l.id = o.listing_id
+               WHERE o.buyer_id = :uid
+               ORDER BY o.created_at DESC, o.id DESC
+               LIMIT :lim";
+
+        $stmt = $this->pdo->prepare($sql);
         $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
         $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
         $stmt->execute();
@@ -188,7 +626,10 @@ final class MarketplaceRepository
                 'reference' => sprintf('AM-%s-%03d', date('Y', $ts), (int) $row['id']),
                 'listingId' => (int) $row['listing_id'],
                 'item' => self::listingTitle($row['item']),
+                'quantity' => (int) ($row['quantity'] ?? 1),
+                'unitPrice' => (float) ($row['unit_price_snapshot'] ?? $row['amount']),
                 'amount' => (float) $row['amount'],
+                'priceSource' => (string) ($row['price_source'] ?? 'legacy_migration'),
                 'status' => self::orderStatusFromDatabase($row['status']),
                 'date' => date('M j, Y', $ts),
             ];
@@ -197,36 +638,55 @@ final class MarketplaceRepository
 
     public function orders(): array
     {
-        $rows = $this->pdo->query(
-            "SELECT o.id, o.created_at, o.status, o.buyer_id,
-                    o.buyer_name_snapshot, o.buyer_email_snapshot,
-                    l.id AS listing_id, l.title AS item, l.price AS amount, c.name AS category,
-                    COALESCE(NULLIF(o.buyer_name_snapshot, ''), b.full_name, 'Guest') AS buyer
-             FROM market_order o
-             JOIN listing l ON l.id = o.listing_id
-             LEFT JOIN equipment_category c ON c.id = l.category_id
-             LEFT JOIN users b ON b.id = o.buyer_id
-             ORDER BY o.created_at DESC, o.id DESC"
-        )->fetchAll();
+        $enhanced = $this->isEnhancedSchemaReady();
+        $sql = $enhanced
+            ? "SELECT o.id, o.created_at, o.status, o.buyer_id,
+                      o.buyer_name_snapshot, o.buyer_email_snapshot,
+                      o.quantity, o.unit_price_snapshot, o.total_price_snapshot AS amount,
+                      o.price_source, o.stock_deducted, o.stock_restored,
+                      l.id AS listing_id, l.title AS item, c.name AS category,
+                      COALESCE(NULLIF(o.buyer_name_snapshot, ''), b.full_name, 'Guest') AS buyer
+               FROM market_order o
+               JOIN listing l ON l.id = o.listing_id
+               LEFT JOIN equipment_category c ON c.id = l.category_id
+               LEFT JOIN users b ON b.id = o.buyer_id
+               ORDER BY o.created_at DESC, o.id DESC"
+            : "SELECT o.id, o.created_at, o.status, o.buyer_id,
+                      o.buyer_name_snapshot, o.buyer_email_snapshot,
+                      1 AS quantity, l.price AS unit_price_snapshot, l.price AS amount,
+                      'legacy_migration' AS price_source, 0 AS stock_deducted, 0 AS stock_restored,
+                      l.id AS listing_id, l.title AS item, c.name AS category,
+                      COALESCE(NULLIF(o.buyer_name_snapshot, ''), b.full_name, 'Guest') AS buyer
+               FROM market_order o
+               JOIN listing l ON l.id = o.listing_id
+               LEFT JOIN equipment_category c ON c.id = l.category_id
+               LEFT JOIN users b ON b.id = o.buyer_id
+               ORDER BY o.created_at DESC, o.id DESC";
+
+        $rows = $this->pdo->query($sql)->fetchAll();
 
         return array_map(static function (array $row): array {
             $timestamp = strtotime($row['created_at']);
             $presentation = self::categoryPresentation($row['category'] ?? '');
 
-            return [
-                'id' => (int) $row['id'],
-                'reference' => sprintf('AM-%s-%03d', date('Y', $timestamp), (int) $row['id']),
-                'listingId' => (int) $row['listing_id'],
-                'buyerId' => $row['buyer_id'] !== null ? (int) $row['buyer_id'] : null,
-                'isGuest' => $row['buyer_id'] === null,
-                'item' => self::listingTitle($row['item']),
-                'buyer' => (string) $row['buyer'],
-                'date' => date('m/d/Y', $timestamp),
-                'dateIso' => date('Y-m-d', $timestamp),
-                'amount' => (float) $row['amount'],
-                'status' => self::orderStatusFromDatabase($row['status']),
-                'icon' => $presentation['icon'],
-            ];
+            return (new MarketOrder(
+                (int) $row['id'],
+                sprintf('AM-%s-%03d', date('Y', $timestamp), (int) $row['id']),
+                (int) $row['listing_id'],
+                $row['buyer_id'] !== null ? (int) $row['buyer_id'] : null,
+                self::listingTitle($row['item']),
+                (string) $row['buyer'],
+                date('m/d/Y', $timestamp),
+                date('Y-m-d', $timestamp),
+                (float) $row['amount'],
+                self::orderStatusFromDatabase($row['status']),
+                $presentation['icon'],
+                (int) ($row['quantity'] ?? 1),
+                (float) ($row['unit_price_snapshot'] ?? $row['amount']),
+                (string) ($row['price_source'] ?? 'legacy_migration'),
+                !empty($row['stock_deducted']),
+                !empty($row['stock_restored'])
+            ))->toArray();
         }, $rows);
     }
 
@@ -243,19 +703,24 @@ final class MarketplaceRepository
         return array_map(static function (array $row): array {
             $presentation = self::categoryPresentation($row['name']);
 
-            return [
-                'id' => (int) $row['id'],
-                'name' => $row['name'],
-                'label' => $presentation['label'],
-                'icon' => $presentation['icon'],
-                'description' => $presentation['description'],
-                'count' => (int) $row['listing_count'],
-            ];
+            return (new EquipmentCategory(
+                (int) $row['id'],
+                (string) $row['name'],
+                $presentation['label'],
+                $presentation['icon'],
+                $presentation['description'],
+                (int) $row['listing_count']
+            ))->toArray();
         }, $rows);
     }
 
+    // =========================================================================
+    // LISTING CRUD & E07 INVENTORY MANAGEMENT
+    // =========================================================================
+
     public function createListing(array $data): int
     {
+        $this->assertNotPartialSchema();
         $category = $this->pdo->prepare('SELECT id FROM equipment_category WHERE name = ? LIMIT 1');
         $category->execute([$data['category']]);
         $categoryId = $category->fetchColumn();
@@ -264,6 +729,35 @@ final class MarketplaceRepository
         }
 
         $sellerId = $this->resolveActiveSellerId($data);
+        $enhanced = $this->isEnhancedSchemaReady();
+
+        if ($enhanced) {
+            $stock = isset($data['stockQuantity']) ? (int)$data['stockQuantity'] : 1;
+            if ($stock < 0 || $stock > self::MAX_STOCK_QUANTITY) {
+                throw new DomainException('Stock quantity must be between 0 and 10,000.');
+            }
+            $requestedStatus = (string)($data['status'] ?? '');
+            if ($requestedStatus === 'Unavailable' || $requestedStatus === 'unavailable') {
+                $dbStatus = 'unavailable';
+            } else {
+                $dbStatus = $stock > 0 ? 'available' : 'sold';
+            }
+            $insert = $this->pdo->prepare(
+                'INSERT INTO listing (title, description, price, item_condition, status, stock_quantity, category_id, seller_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $insert->execute([
+                $data['title'],
+                isset($data['description']) ? (string)$data['description'] : null,
+                $data['price'],
+                $data['condition'],
+                $dbStatus,
+                $stock,
+                $categoryId,
+                $sellerId,
+            ]);
+            return (int)$this->pdo->lastInsertId();
+        }
 
         $insert = $this->pdo->prepare(
             'INSERT INTO listing (title, price, item_condition, status, category_id, seller_id)
@@ -283,29 +777,128 @@ final class MarketplaceRepository
 
     public function updateListingStatus(int $id, string $status): bool
     {
+        $this->assertNotPartialSchema();
+        $enhanced = $this->isEnhancedSchemaReady();
         $statuses = [
             'Available' => 'available',
             'Pending' => 'pending',
             'Sold' => 'sold',
         ];
+        if ($enhanced) {
+            $statuses['Unavailable'] = 'unavailable';
+        }
         if (!isset($statuses[$status])) {
             throw new DomainException('Invalid listing status.');
         }
+        $targetDbStatus = $statuses[$status];
 
-        $update = $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?');
-        $update->execute([$statuses[$status], $id]);
-        if ($update->rowCount() > 0) {
-            return true;
+        if (!$enhanced) {
+            $update = $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?');
+            $update->execute([$targetDbStatus, $id]);
+            if ($update->rowCount() > 0) {
+                return true;
+            }
+            $exists = $this->pdo->prepare('SELECT 1 FROM listing WHERE id = ?');
+            $exists->execute([$id]);
+            return (bool) $exists->fetchColumn();
         }
 
-        $exists = $this->pdo->prepare('SELECT 1 FROM listing WHERE id = ?');
-        $exists->execute([$id]);
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$id]);
+            $row = $lock->fetch();
+            if ($row === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $stock = (int)$row['stock_quantity'];
+            if ($targetDbStatus === 'available' && $stock < 1) {
+                throw new DomainException('Cannot mark a listing Available while stock quantity is 0. Restock it first.');
+            }
+            $newStock = $targetDbStatus === 'sold' ? 0 : $stock;
+            $this->pdo->prepare('UPDATE listing SET status = ?, stock_quantity = ? WHERE id = ?')
+                ->execute([$targetDbStatus, $newStock, $id]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 
-        return (bool) $exists->fetchColumn();
+    /**
+     * Transactional administrative stock & manual availability adjustment.
+     * Prevents contradictory stock/status states and preserves manual 'unavailable' unless explicitly re-enabled.
+     */
+    public function updateListingStock(int $id, int $stockQuantity, ?string $statusLabel = null): bool
+    {
+        $this->assertEnhancedReady();
+        if ($stockQuantity < 0 || $stockQuantity > self::MAX_STOCK_QUANTITY) {
+            throw new DomainException('Stock quantity must be between 0 and 10,000.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $lock = $this->pdo->prepare('SELECT status FROM listing WHERE id = ? FOR UPDATE');
+            $lock->execute([$id]);
+            $currentStatus = $lock->fetchColumn();
+            if ($currentStatus === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $currentStatus = (string)$currentStatus;
+            $nextStatus = $currentStatus;
+
+            if ($statusLabel !== null && $statusLabel !== '') {
+                $map = [
+                    'Available' => 'available',
+                    'Sold' => 'sold',
+                    'Unavailable' => 'unavailable',
+                    'Pending' => 'pending',
+                ];
+                if (!isset($map[$statusLabel])) {
+                    throw new DomainException('Invalid listing status.');
+                }
+                $requested = $map[$statusLabel];
+                if ($requested === 'unavailable') {
+                    $nextStatus = 'unavailable';
+                } elseif ($requested === 'available') {
+                    if ($stockQuantity < 1) {
+                        throw new DomainException('Stock quantity must be at least 1 to mark a listing Available.');
+                    }
+                    $nextStatus = 'available';
+                } elseif ($requested === 'sold') {
+                    $stockQuantity = 0;
+                    $nextStatus = 'sold';
+                } else {
+                    $nextStatus = 'pending';
+                }
+            } else {
+                // Adjust status based on stock WITHOUT auto-reactivating a manually unavailable listing
+                if ($currentStatus !== 'unavailable') {
+                    $nextStatus = $stockQuantity > 0 ? 'available' : 'sold';
+                }
+            }
+
+            $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                ->execute([$stockQuantity, $nextStatus, $id]);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function updateListing(int $id, array $data): bool
     {
+        $this->assertNotPartialSchema();
         $category = $this->pdo->prepare('SELECT id FROM equipment_category WHERE name = ? LIMIT 1');
         $category->execute([$data['category']]);
         $categoryId = $category->fetchColumn();
@@ -313,67 +906,135 @@ final class MarketplaceRepository
             throw new DomainException('The selected category no longer exists.');
         }
 
-        $currentStmt = $this->pdo->prepare(
-            'SELECT l.seller_id, u.full_name AS seller_name
-             FROM listing l
-             JOIN users u ON u.id = l.seller_id
-             WHERE l.id = ? LIMIT 1'
-        );
-        $currentStmt->execute([$id]);
-        $currentListing = $currentStmt->fetch();
-        if ($currentListing === false) {
-            return false;
-        }
+        $enhanced = $this->isEnhancedSchemaReady();
+        $this->pdo->beginTransaction();
+        try {
+            $currentStmt = $this->pdo->prepare(
+                'SELECT l.seller_id, l.status' . ($enhanced ? ', l.stock_quantity' : '') . ', u.full_name AS seller_name
+                 FROM listing l
+                 JOIN users u ON u.id = l.seller_id
+                 WHERE l.id = ? LIMIT 1 FOR UPDATE'
+            );
+            $currentStmt->execute([$id]);
+            $currentListing = $currentStmt->fetch();
+            if ($currentListing === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
 
-        $existingSellerId = (int) $currentListing['seller_id'];
-        $existingSellerName = (string) $currentListing['seller_name'];
-        $requestedSellerId = isset($data['sellerId']) ? (int) $data['sellerId'] : 0;
-        $requestedSellerName = trim((string) ($data['seller'] ?? ''));
+            $existingSellerId = (int) $currentListing['seller_id'];
+            $existingSellerName = (string) $currentListing['seller_name'];
+            $requestedSellerId = isset($data['sellerId']) ? (int) $data['sellerId'] : 0;
+            $requestedSellerName = trim((string) ($data['seller'] ?? ''));
 
-        if (
-            ($requestedSellerId > 0 && $requestedSellerId === $existingSellerId)
-            || ($requestedSellerId === 0 && $requestedSellerName !== '' && $requestedSellerName === $existingSellerName)
-        ) {
-            // Preserve historical seller (including migrated suspended seller accounts) when unchanged.
-            $sellerId = $existingSellerId;
-        } else {
-            $sellerId = $this->resolveActiveSellerId($data);
-        }
+            if (
+                ($requestedSellerId > 0 && $requestedSellerId === $existingSellerId)
+                || ($requestedSellerId === 0 && $requestedSellerName !== '' && $requestedSellerName === $existingSellerName)
+            ) {
+                $sellerId = $existingSellerId;
+            } else {
+                $sellerId = $this->resolveActiveSellerId($data);
+            }
 
-        $update = $this->pdo->prepare(
-            'UPDATE listing SET title = ?, price = ?, item_condition = ?, category_id = ?, seller_id = ? WHERE id = ?'
-        );
-        $update->execute([
-            $data['title'],
-            $data['price'],
-            $data['condition'],
-            $categoryId,
-            $sellerId,
-            $id,
-        ]);
+            if ($enhanced) {
+                $stock = array_key_exists('stockQuantity', $data) && $data['stockQuantity'] !== null
+                    ? (int)$data['stockQuantity']
+                    : (int)$currentListing['stock_quantity'];
+                if ($stock < 0 || $stock > self::MAX_STOCK_QUANTITY) {
+                    throw new DomainException('Stock quantity must be between 0 and 10,000.');
+                }
+                $curStatus = (string)$currentListing['status'];
+                $nextStatus = $curStatus;
+                if (!empty($data['status'])) {
+                    $map = ['Available' => 'available', 'Pending' => 'pending', 'Sold' => 'sold', 'Unavailable' => 'unavailable'];
+                    $reqStatus = $map[(string)$data['status']] ?? null;
+                    if ($reqStatus === null) {
+                        throw new DomainException('Invalid listing status.');
+                    }
+                    if ($reqStatus === 'available' && $stock < 1) {
+                        throw new DomainException('Stock quantity must be at least 1 to mark a listing Available.');
+                    }
+                    $nextStatus = $reqStatus;
+                    if ($nextStatus === 'sold') {
+                        $stock = 0;
+                    }
+                } elseif ($curStatus !== 'unavailable') {
+                    $nextStatus = $stock > 0 ? 'available' : 'sold';
+                }
 
-        if ($update->rowCount() > 0) {
+                $update = $this->pdo->prepare(
+                    'UPDATE listing SET title = ?, price = ?, item_condition = ?, category_id = ?, seller_id = ?, stock_quantity = ?, status = ? WHERE id = ?'
+                );
+                $update->execute([
+                    $data['title'],
+                    $data['price'],
+                    $data['condition'],
+                    $categoryId,
+                    $sellerId,
+                    $stock,
+                    $nextStatus,
+                    $id,
+                ]);
+            } else {
+                $update = $this->pdo->prepare(
+                    'UPDATE listing SET title = ?, price = ?, item_condition = ?, category_id = ?, seller_id = ? WHERE id = ?'
+                );
+                $update->execute([
+                    $data['title'],
+                    $data['price'],
+                    $data['condition'],
+                    $categoryId,
+                    $sellerId,
+                    $id,
+                ]);
+            }
+
+            $this->pdo->commit();
             return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
-
-        $exists = $this->pdo->prepare('SELECT 1 FROM listing WHERE id = ?');
-        $exists->execute([$id]);
-        return (bool) $exists->fetchColumn();
     }
 
-    public function deleteListing(int $id): bool
+    /**
+     * Deletes a listing if it has no order history. Returns deleted image paths via $deletedImagePaths
+     * so the caller can perform safe reference-counted file cleanup post-commit.
+     *
+     * @param list<string> $deletedImagePaths
+     */
+    public function deleteListing(int $id, array &$deletedImagePaths = []): bool
     {
+        $deletedImagePaths = [];
+        $enhanced = $this->isEnhancedSchemaReady();
+        if ($enhanced) {
+            $imgStmt = $this->pdo->prepare('SELECT image_path FROM listing_image WHERE listing_id = ?');
+            $imgStmt->execute([$id]);
+            $deletedImagePaths = array_map('strval', $imgStmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+
         try {
             $delete = $this->pdo->prepare('DELETE FROM listing WHERE id = ?');
             $delete->execute([$id]);
-            return $delete->rowCount() === 1;
+            if ($delete->rowCount() !== 1) {
+                $deletedImagePaths = [];
+                return false;
+            }
+            return true;
         } catch (PDOException $e) {
+            $deletedImagePaths = [];
             if ($e->getCode() === '23000' || (int)($e->errorInfo[1] ?? 0) === 1451) {
                 throw new DomainException('This listing cannot be deleted because it has associated order history.');
             }
             throw $e;
         }
     }
+
+    // =========================================================================
+    // CATEGORIES
+    // =========================================================================
 
     public function createCategory(string $name): int
     {
@@ -421,34 +1082,90 @@ final class MarketplaceRepository
         return $delete->rowCount() === 1;
     }
 
+    // =========================================================================
+    // E07 TRANSACTIONAL ORDERS, IDEMPOTENT CHECKOUT & CONSISTENT LOCK ORDERING
+    // Lock order across ALL multi-table mutations:
+    //   1. Lock `listing` row (FOR UPDATE)
+    //   2. Lock `market_order` row (FOR UPDATE)
+    // =========================================================================
+
     public function deleteOrder(int $id): bool
     {
+        $this->assertNotPartialSchema();
+        $enhanced = $this->isEnhancedSchemaReady();
+
+        if (!$enhanced) {
+            $this->pdo->beginTransaction();
+            try {
+                $order = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
+                $order->execute([$id]);
+                $listingId = $order->fetchColumn();
+                if ($listingId === false) {
+                    $this->pdo->rollBack();
+                    return false;
+                }
+                $delete = $this->pdo->prepare('DELETE FROM market_order WHERE id = ?');
+                $delete->execute([$id]);
+                $this->pdo->prepare("UPDATE listing SET status = 'available' WHERE id = ? AND status IN ('pending', 'shipped')")
+                    ->execute([$listingId]);
+                $this->pdo->commit();
+                return $delete->rowCount() === 1;
+            } catch (Throwable $error) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $error;
+            }
+        }
+
+        // Enhanced schema: completed & shipped orders are protected historical records
+        $pre = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
+        $pre->execute([$id]);
+        $listingId = $pre->fetchColumn();
+        if ($listingId === false) {
+            return false;
+        }
+        $listingId = (int)$listingId;
+
         $this->pdo->beginTransaction();
         try {
-            $order = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
-            $order->execute([$id]);
-            $listingId = $order->fetchColumn();
-            if ($listingId === false) {
+            // Lock listing FIRST, then market_order SECOND
+            $lStmt = $this->pdo->prepare('SELECT id, status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+            $lStmt->execute([$listingId]);
+            $listing = $lStmt->fetch();
+
+            $oStmt = $this->pdo->prepare('SELECT id, listing_id, status, quantity, stock_deducted, stock_restored FROM market_order WHERE id = ? FOR UPDATE');
+            $oStmt->execute([$id]);
+            $order = $oStmt->fetch();
+            if ($order === false) {
                 $this->pdo->rollBack();
                 return false;
             }
+            if (in_array((string)$order['status'], ['completed', 'shipped'], true)) {
+                throw new DomainException('Completed and shipped orders are preserved as historical records and cannot be deleted.');
+            }
+            if ((string)$order['status'] === 'pending' && !empty($order['stock_deducted']) && empty($order['stock_restored']) && $listing !== false) {
+                $newStock = (int)$listing['stock_quantity'] + (int)$order['quantity'];
+                $nextListingStatus = (string)$listing['status'] === 'unavailable' ? 'unavailable' : 'available';
+                $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                    ->execute([$newStock, $nextListingStatus, $listingId]);
+            }
 
-            $delete = $this->pdo->prepare('DELETE FROM market_order WHERE id = ?');
-            $delete->execute([$id]);
-            $this->pdo->prepare("UPDATE listing SET status = 'available' WHERE id = ? AND status IN ('pending', 'shipped')")
-                ->execute([$listingId]);
+            $del = $this->pdo->prepare('DELETE FROM market_order WHERE id = ?');
+            $del->execute([$id]);
             $this->pdo->commit();
-            return $delete->rowCount() === 1;
-        } catch (Throwable $error) {
+            return $del->rowCount() === 1;
+        } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
-            throw $error;
+            throw $e;
         }
     }
 
     public function updateOrder(int $id, int $listingId, string $buyerName, string $status): bool
     {
+        $this->assertNotPartialSchema();
         $statuses = [
             'To process' => 'pending',
             'Shipped' => 'shipped',
@@ -458,7 +1175,69 @@ final class MarketplaceRepository
         if (!isset($statuses[$status])) {
             throw new DomainException('Invalid order status.');
         }
+        if (mb_strlen($buyerName) > 120) {
+            throw new DomainException('Buyer name must be 120 characters or fewer.');
+        }
 
+        if ($this->isEnhancedSchemaReady()) {
+            // On enhanced schema, prevent arbitrary listing/price rewriting or completed-order mutation
+            $pre = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
+            $pre->execute([$id]);
+            $origListingId = $pre->fetchColumn();
+            if ($origListingId === false) {
+                return false;
+            }
+            $origListingId = (int)$origListingId;
+            if ($listingId !== $origListingId) {
+                throw new DomainException('Reassigning an existing order to a different listing is disabled to preserve stock and price integrity.');
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $lStmt = $this->pdo->prepare('SELECT id, status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+                $lStmt->execute([$origListingId]);
+                $listing = $lStmt->fetch();
+
+                $oStmt = $this->pdo->prepare('SELECT id, status, quantity, stock_deducted, stock_restored FROM market_order WHERE id = ? FOR UPDATE');
+                $oStmt->execute([$id]);
+                $order = $oStmt->fetch();
+                if ($order === false) {
+                    $this->pdo->rollBack();
+                    return false;
+                }
+                $curStatus = (string)$order['status'];
+                $targetStatus = $statuses[$status];
+                if ($curStatus === 'completed' && $targetStatus !== 'completed') {
+                    throw new DomainException('Completed orders are immutable historical records.');
+                }
+                if ($curStatus === 'cancelled' && $targetStatus !== 'cancelled') {
+                    throw new DomainException('Cancelled orders cannot be reopened.');
+                }
+
+                $restoreNow = ($curStatus === 'pending' && $targetStatus === 'cancelled' && !empty($order['stock_deducted']) && empty($order['stock_restored']));
+                $newRestored = $restoreNow ? 1 : (int)$order['stock_restored'];
+
+                $this->pdo->prepare('UPDATE market_order SET buyer_name_snapshot = ?, status = ?, stock_restored = ? WHERE id = ?')
+                    ->execute([$buyerName, $targetStatus, $newRestored, $id]);
+
+                if ($restoreNow && $listing !== false) {
+                    $newStock = (int)$listing['stock_quantity'] + (int)$order['quantity'];
+                    $nextListingStatus = (string)$listing['status'] === 'unavailable' ? 'unavailable' : 'available';
+                    $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                        ->execute([$newStock, $nextListingStatus, $origListingId]);
+                }
+
+                $this->pdo->commit();
+                return true;
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        // Legacy schema fallback
         $this->pdo->beginTransaction();
         try {
             $current = $this->pdo->prepare('SELECT listing_id, buyer_id FROM market_order WHERE id = ? FOR UPDATE');
@@ -481,11 +1260,6 @@ final class MarketplaceRepository
                 throw new DomainException('The selected listing is not available.');
             }
 
-            if (mb_strlen($buyerName) > 120) {
-                throw new DomainException('Buyer name must be 120 characters or fewer.');
-            }
-
-            // Update the order snapshot only; never mutate shared users.full_name.
             $update = $this->pdo->prepare(
                 'UPDATE market_order SET listing_id = ?, buyer_name_snapshot = ?, status = ? WHERE id = ?'
             );
@@ -514,6 +1288,99 @@ final class MarketplaceRepository
     }
 
     public function advanceOrder(int $id, string $nextStatus): bool
+    {
+        $this->assertNotPartialSchema();
+        $enhanced = $this->isEnhancedSchemaReady();
+
+        if (!$enhanced) {
+            return $this->advanceOrderLegacy($id, $nextStatus);
+        }
+
+        $pre = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
+        $pre->execute([$id]);
+        $listingId = $pre->fetchColumn();
+        if ($listingId === false) {
+            return false;
+        }
+        $listingId = (int)$listingId;
+
+        $this->pdo->beginTransaction();
+        try {
+            // Consistent Lock Order: 1. listing, 2. market_order
+            $lStmt = $this->pdo->prepare('SELECT id, status, stock_quantity, seller_id FROM listing WHERE id = ? FOR UPDATE');
+            $lStmt->execute([$listingId]);
+            $listing = $lStmt->fetch();
+            if ($listing === false) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $oStmt = $this->pdo->prepare(
+                'SELECT id, listing_id, buyer_id, status, quantity, stock_deducted, stock_restored
+                 FROM market_order WHERE id = ? FOR UPDATE'
+            );
+            $oStmt->execute([$id]);
+            $order = $oStmt->fetch();
+            if ($order === false || (int)$order['listing_id'] !== $listingId) {
+                $this->pdo->rollBack();
+                return false;
+            }
+
+            $transitions = [
+                'pending' => ['Shipped' => 'shipped', 'Cancelled' => 'cancelled'],
+                'shipped' => ['Completed' => 'completed', 'Cancelled' => 'cancelled'],
+            ];
+            $curStatus = (string)$order['status'];
+            $targetStatus = $transitions[$curStatus][$nextStatus] ?? null;
+            if ($targetStatus === null) {
+                $this->pdo->rollBack();
+                throw new DomainException('This order status transition is not allowed.');
+            }
+
+            // ONLY pending orders with verified stock_deducted=1 and stock_restored=0 auto-restore stock.
+            // Shipped-order cancellation does NOT auto-restore stock (physical return not confirmed).
+            $shouldRestore = ($curStatus === 'pending' && $targetStatus === 'cancelled' && !empty($order['stock_deducted']) && empty($order['stock_restored']));
+            $newRestored = $shouldRestore ? 1 : (int)$order['stock_restored'];
+
+            $this->pdo->prepare('UPDATE market_order SET status = ?, stock_restored = ? WHERE id = ?')
+                ->execute([$targetStatus, $newRestored, $id]);
+
+            if ($shouldRestore) {
+                $newStock = (int)$listing['stock_quantity'] + (int)$order['quantity'];
+                $nextListingStatus = (string)$listing['status'] === 'unavailable' ? 'unavailable' : 'available';
+                $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                    ->execute([$newStock, $nextListingStatus, $listingId]);
+            }
+
+            $this->pdo->commit();
+
+            // Non-blocking idempotent HB Points & Notification hooks
+            require_once __DIR__ . '/../Shared/AdvancedFeaturesRepository.php';
+            $adv = new AdvancedFeaturesRepository($this->pdo);
+            $buyerId = $order['buyer_id'] !== null ? (int)$order['buyer_id'] : null;
+            $sellerId = (int)$listing['seller_id'];
+            if ($targetStatus === 'completed') {
+                if ($buyerId !== null) {
+                    $adv->awardPoints($buyerId, 'marketplace_reuse_buyer', 'market_order', $id, null);
+                }
+                if ($sellerId > 0 && $sellerId !== $buyerId) {
+                    $adv->awardPoints($sellerId, 'marketplace_reuse_seller', 'market_order', $id, null);
+                }
+            }
+            if ($buyerId !== null) {
+                $adv->notify($buyerId, 'marketplace', 'Order Status Updated', 'Your Marketplace order status is now: ' . $nextStatus . '.', 'index.php?action=smart_dashboard', 'mkt_ord_' . $id . '_' . $targetStatus);
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    private function advanceOrderLegacy(int $id, string $nextStatus): bool
     {
         $this->pdo->beginTransaction();
         try {
@@ -547,7 +1414,6 @@ final class MarketplaceRepository
             }
             $this->pdo->commit();
 
-            // Non-blocking idempotent HB Points & Notification hooks (no-op on 31-table DB)
             require_once __DIR__ . '/../Shared/AdvancedFeaturesRepository.php';
             $adv = new AdvancedFeaturesRepository($this->pdo);
             $buyerId = $currentOrder['buyer_id'] !== null ? (int)$currentOrder['buyer_id'] : null;
@@ -573,8 +1439,144 @@ final class MarketplaceRepository
         }
     }
 
-    public function createOrder(int $listingId, string $buyerName, string $buyerEmail, ?int $buyerId = null): int
+    /**
+     * Allows an authenticated buyer to cancel their own eligible pending ('To process') order.
+     * Uses consistent lock order (listing -> market_order), restores stock ONLY once when
+     * stock_deducted=1 AND stock_restored=0, never auto-reactivates manually 'unavailable' listings,
+     * and never manufactures stock when cancelling ambiguous legacy orders (stock_deducted=0).
+     */
+    public function cancelOrderByBuyer(int $orderId, int $buyerId): bool
     {
+        $this->assertNotPartialSchema();
+        if ($orderId < 1 || $buyerId < 1) {
+            throw new DomainException('Order not found or you do not have permission to cancel it.');
+        }
+
+        $enhanced = $this->isEnhancedSchemaReady();
+        if (!$enhanced) {
+            return $this->cancelOrderByBuyerLegacy($orderId, $buyerId);
+        }
+
+        $pre = $this->pdo->prepare('SELECT listing_id FROM market_order WHERE id = ?');
+        $pre->execute([$orderId]);
+        $listingId = $pre->fetchColumn();
+        if ($listingId === false) {
+            throw new DomainException('Order not found or you do not have permission to cancel it.');
+        }
+        $listingId = (int)$listingId;
+
+        $this->pdo->beginTransaction();
+        try {
+            // Consistent Lock Order: 1. listing, 2. market_order
+            $lStmt = $this->pdo->prepare('SELECT id, status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+            $lStmt->execute([$listingId]);
+            $listing = $lStmt->fetch();
+
+            $oStmt = $this->pdo->prepare(
+                'SELECT id, listing_id, buyer_id, status, quantity, stock_deducted, stock_restored
+                 FROM market_order WHERE id = ? FOR UPDATE'
+            );
+            $oStmt->execute([$orderId]);
+            $order = $oStmt->fetch();
+            if ($order === false || $order['buyer_id'] === null || (int)$order['buyer_id'] !== $buyerId) {
+                $this->pdo->rollBack();
+                throw new DomainException('Order not found or you do not have permission to cancel it.');
+            }
+            if ((string)$order['status'] !== 'pending') {
+                $this->pdo->rollBack();
+                throw new DomainException('Only pending orders can be cancelled.');
+            }
+
+            $shouldRestore = !empty($order['stock_deducted']) && empty($order['stock_restored']) && $listing !== false;
+            $newRestored = $shouldRestore ? 1 : (int)$order['stock_restored'];
+
+            $this->pdo->prepare("UPDATE market_order SET status = 'cancelled', stock_restored = ? WHERE id = ?")
+                ->execute([$newRestored, $orderId]);
+
+            if ($shouldRestore) {
+                $newStock = (int)$listing['stock_quantity'] + (int)$order['quantity'];
+                $nextListingStatus = (string)$listing['status'] === 'unavailable' ? 'unavailable' : 'available';
+                $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                    ->execute([$newStock, $nextListingStatus, $listingId]);
+            }
+            $this->pdo->commit();
+
+            require_once __DIR__ . '/../Shared/AdvancedFeaturesRepository.php';
+            (new AdvancedFeaturesRepository($this->pdo))->notify(
+                $buyerId,
+                'marketplace',
+                'Order Cancelled',
+                'Your pending Marketplace order has been cancelled.',
+                'index.php?action=profile',
+                'mkt_ord_cancel_' . $orderId
+            );
+
+            return true;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
+    private function cancelOrderByBuyerLegacy(int $orderId, int $buyerId): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'SELECT id, listing_id, buyer_id, status FROM market_order WHERE id = ? FOR UPDATE'
+            );
+            $stmt->execute([$orderId]);
+            $order = $stmt->fetch();
+            if ($order === false || $order['buyer_id'] === null || (int)$order['buyer_id'] !== $buyerId) {
+                $this->pdo->rollBack();
+                throw new DomainException('Order not found or you do not have permission to cancel it.');
+            }
+            if ((string)$order['status'] !== 'pending') {
+                $this->pdo->rollBack();
+                throw new DomainException('Only pending orders can be cancelled.');
+            }
+
+            $this->pdo->prepare("UPDATE market_order SET status = 'cancelled' WHERE id = ?")
+                ->execute([$orderId]);
+            $this->pdo->prepare("UPDATE listing SET status = 'available' WHERE id = ?")
+                ->execute([(int)$order['listing_id']]);
+            $this->pdo->commit();
+
+            require_once __DIR__ . '/../Shared/AdvancedFeaturesRepository.php';
+            (new AdvancedFeaturesRepository($this->pdo))->notify(
+                $buyerId,
+                'marketplace',
+                'Order Cancelled',
+                'Your pending Marketplace order has been cancelled and the listing is available again.',
+                'index.php?action=profile',
+                'mkt_ord_cancel_' . $orderId
+            );
+
+            return true;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
+    /**
+     * Creates a Marketplace order with quantity (1..10), exact minor-unit price snapshot,
+     * row-level stock deduction, and database-enforced duplicate checkout idempotency.
+     * Supports bounded deadlock retry (max 2 retries on SQLSTATE 40001 / MySQL 1213).
+     */
+    public function createOrder(
+        int $listingId,
+        string $buyerName,
+        string $buyerEmail,
+        ?int $buyerId = null,
+        int $quantity = 1,
+        ?string $idempotencyKey = null
+    ): int {
+        $this->assertNotPartialSchema();
         $buyerName = trim($buyerName);
         $buyerEmail = trim($buyerEmail);
         if ($buyerName === '' || mb_strlen($buyerName) > 120) {
@@ -584,15 +1586,183 @@ final class MarketplaceRepository
             throw new DomainException('Enter a valid buyer email address (up to 150 characters).');
         }
 
+        $enhanced = $this->isEnhancedSchemaReady();
+        if (!$enhanced) {
+            if ($quantity !== 1) {
+                throw new DomainException('Multi-unit checkout requires the Marketplace inventory migration.');
+            }
+            return $this->createOrderLegacy($listingId, $buyerName, $buyerEmail, $buyerId);
+        }
+
+        if ($quantity < 1 || $quantity > self::MAX_ORDER_QUANTITY) {
+            throw new DomainException('Order quantity must be a whole number between 1 and 10.');
+        }
+
+        $cleanKey = null;
+        if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
+            $candidate = trim($idempotencyKey);
+            if (!preg_match('/^[A-Za-z0-9_-]{16,64}$/', $candidate)) {
+                throw new DomainException('Invalid checkout request identifier.');
+            }
+            $cleanKey = $candidate;
+        }
+
+        $attempts = 0;
+        while (true) {
+            $attempts++;
+            $this->pdo->beginTransaction();
+            try {
+                // Consistent Lock Order: 1. listing FOR UPDATE
+                $lStmt = $this->pdo->prepare('SELECT id, title, price, status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+                $lStmt->execute([$listingId]);
+                $listing = $lStmt->fetch();
+                if ($listing === false) {
+                    throw new DomainException('This listing no longer exists.');
+                }
+
+                // Resolve & verify active buyer account if authenticated
+                $resolvedBuyerId = null;
+                if ($buyerId !== null) {
+                    $chk = $this->pdo->prepare(
+                        "SELECT u.id
+                         FROM users u
+                         INNER JOIN user_statuses s ON s.id = u.status_id
+                         WHERE u.id = ? AND s.name = 'active'
+                         LIMIT 1"
+                    );
+                    $chk->execute([$buyerId]);
+                    $validId = $chk->fetchColumn();
+                    if ($validId === false) {
+                        throw new DomainException('Your account is not eligible to place an order.');
+                    }
+                    $resolvedBuyerId = (int)$validId;
+                }
+
+                // Idempotency check inside transaction
+                if ($cleanKey !== null) {
+                    $idemStmt = $this->pdo->prepare(
+                        'SELECT id, listing_id, buyer_id, quantity, buyer_email_snapshot
+                         FROM market_order WHERE idempotency_key = ? LIMIT 1 FOR UPDATE'
+                    );
+                    $idemStmt->execute([$cleanKey]);
+                    $existing = $idemStmt->fetch();
+                    if ($existing !== false) {
+                        $sameParams = (int)$existing['listing_id'] === $listingId
+                            && ($existing['buyer_id'] === null ? null : (int)$existing['buyer_id']) === $resolvedBuyerId
+                            && (int)$existing['quantity'] === $quantity
+                            && strcasecmp((string)$existing['buyer_email_snapshot'], $buyerEmail) === 0;
+                        if (!$sameParams) {
+                            throw new DomainException('This checkout request identifier was already used with different order parameters.');
+                        }
+                        $this->pdo->commit();
+                        return (int)$existing['id'];
+                    }
+                }
+
+                $listingStatus = (string)$listing['status'];
+                $availStock = (int)$listing['stock_quantity'];
+                if ($listingStatus === 'unavailable') {
+                    throw new DomainException('This listing is currently unavailable.');
+                }
+                if ($listingStatus !== 'available' || $availStock < 1) {
+                    throw new DomainException('This listing is out of stock.');
+                }
+                if ($quantity > $availStock) {
+                    throw new DomainException("Only {$availStock} unit(s) currently available in stock.");
+                }
+
+                // Exact integer minor-unit (cents) monetary calculation — zero floating-point drift
+                $unitCents = $this->decimalToCents((string)$listing['price']);
+                $totalCents = $unitCents * $quantity;
+                $unitSnapshot = $this->centsToDecimal($unitCents);
+                $totalSnapshot = $this->centsToDecimal($totalCents);
+
+                $ins = $this->pdo->prepare(
+                    "INSERT INTO market_order (
+                        listing_id, buyer_id, buyer_name_snapshot, buyer_email_snapshot,
+                        quantity, unit_price_snapshot, total_price_snapshot, price_source,
+                        status, stock_deducted, stock_restored, idempotency_key
+                     ) VALUES (?, ?, ?, ?, ?, ?, ?, 'checkout', 'pending', 1, 0, ?)"
+                );
+                $ins->execute([
+                    $listingId,
+                    $resolvedBuyerId,
+                    $buyerName,
+                    $buyerEmail,
+                    $quantity,
+                    $unitSnapshot,
+                    $totalSnapshot,
+                    $cleanKey,
+                ]);
+                $orderId = (int)$this->pdo->lastInsertId();
+
+                $newStock = $availStock - $quantity;
+                $nextListingStatus = $newStock === 0 ? 'sold' : 'available';
+                $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                    ->execute([$newStock, $nextListingStatus, $listingId]);
+
+                // Transactional outbox: enqueue confirmation email inside the same DB transaction
+                $this->enqueueOrderConfirmationInTx(
+                    $orderId,
+                    $buyerEmail,
+                    $buyerName,
+                    self::listingTitle((string)($listing['title'] ?? 'Equipment')),
+                    $quantity,
+                    $totalSnapshot,
+                    'checkout'
+                );
+
+                $this->pdo->commit();
+                return $orderId;
+            } catch (PDOException $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                $driverCode = (int)($e->errorInfo[1] ?? 0);
+                // Duplicate idempotency_key race -> resolve cleanly
+                if ($driverCode === 1062 && $cleanKey !== null) {
+                    $idem = $this->pdo->prepare(
+                        'SELECT id, listing_id, buyer_id, quantity, buyer_email_snapshot FROM market_order WHERE idempotency_key = ? LIMIT 1'
+                    );
+                    $idem->execute([$cleanKey]);
+                    $existing = $idem->fetch();
+                    if ($existing !== false) {
+                        $sameParams = (int)$existing['listing_id'] === $listingId
+                            && ($existing['buyer_id'] === null ? null : (int)$existing['buyer_id']) === $buyerId
+                            && (int)$existing['quantity'] === $quantity
+                            && strcasecmp((string)$existing['buyer_email_snapshot'], $buyerEmail) === 0;
+                        if ($sameParams) {
+                            return (int)$existing['id'];
+                        }
+                        throw new DomainException('This checkout request identifier was already used with different order parameters.');
+                    }
+                }
+                // Bounded retry on deadlock (1213)
+                if (($driverCode === 1213 || $e->getCode() === '40001') && $attempts < 3) {
+                    usleep(50000 * $attempts);
+                    continue;
+                }
+                throw $e;
+            } catch (Throwable $error) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $error;
+            }
+        }
+    }
+
+    private function createOrderLegacy(int $listingId, string $buyerName, string $buyerEmail, ?int $buyerId = null): int
+    {
         $this->pdo->beginTransaction();
         try {
-            $listing = $this->pdo->prepare('SELECT status FROM listing WHERE id = ? FOR UPDATE');
+            $listing = $this->pdo->prepare('SELECT title, price, status FROM listing WHERE id = ? FOR UPDATE');
             $listing->execute([$listingId]);
-            $listingStatus = $listing->fetchColumn();
-            if ($listingStatus === false) {
+            $listingRow = $listing->fetch();
+            if ($listingRow === false) {
                 throw new DomainException('This listing no longer exists.');
             }
-            if ($listingStatus !== 'available') {
+            if ($listingRow['status'] !== 'available') {
                 throw new DomainException('This listing is no longer available.');
             }
 
@@ -620,6 +1790,17 @@ final class MarketplaceRepository
             $order->execute([$listingId, $resolvedBuyerId, $buyerName, $buyerEmail, 'pending']);
             $orderId = (int) $this->pdo->lastInsertId();
             $this->pdo->prepare('UPDATE listing SET status = ? WHERE id = ?')->execute(['pending', $listingId]);
+
+            $this->enqueueOrderConfirmationInTx(
+                $orderId,
+                $buyerEmail,
+                $buyerName,
+                self::listingTitle((string)$listingRow['title']),
+                1,
+                number_format((float)$listingRow['price'], 2, '.', ''),
+                'legacy_migration'
+            );
+
             $this->pdo->commit();
 
             return $orderId;
@@ -629,6 +1810,56 @@ final class MarketplaceRepository
             }
             throw $error;
         }
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
+    private function enqueueOrderConfirmationInTx(
+        int $orderId,
+        string $buyerEmail,
+        string $buyerName,
+        string $itemTitle,
+        int $quantity,
+        string $totalPrice,
+        string $priceSource
+    ): void {
+        require_once __DIR__ . '/../Shared/EmailQueueRepository.php';
+        require_once __DIR__ . '/../../Services/EmailQueueService.php';
+        $eqRepo = new EmailQueueRepository($this->pdo);
+        if (!$eqRepo->isReady()) {
+            return;
+        }
+        $locale = function_exists('current_language') ? current_language() : 'en';
+        (new EmailQueueService($eqRepo))->enqueueMarketplaceOrderConfirmation(
+            $orderId,
+            $buyerEmail,
+            $buyerName,
+            $itemTitle,
+            $quantity,
+            $totalPrice,
+            $priceSource,
+            $locale
+        );
+    }
+
+    private function decimalToCents(string $decimal): int
+    {
+        $clean = trim($decimal);
+        if (!preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $clean, $m)) {
+            return (int)round(((float)$clean) * 100);
+        }
+        $whole = (int)$m[1];
+        $frac = isset($m[2]) ? str_pad($m[2], 2, '0', STR_PAD_RIGHT) : '00';
+        return ($whole * 100) + (int)$frac;
+    }
+
+    private function centsToDecimal(int $cents): string
+    {
+        $whole = intdiv($cents, 100);
+        $rem = abs($cents % 100);
+        return sprintf('%d.%02d', $whole, $rem);
     }
 
     private function resolveActiveSellerId(array $data): int
@@ -670,25 +1901,31 @@ final class MarketplaceRepository
         throw new DomainException('Please select a valid active seller account.');
     }
 
-    private function formatListing(array $row): array
+    /**
+     * @param list<array<string,mixed>> $images
+     */
+    private function formatListing(array $row, array $images = []): array
     {
         $category = $row['category'] ?? 'Uncategorized';
         $presentation = self::categoryPresentation($category);
+        $stockQty = isset($row['stock_quantity']) ? max(0, (int)$row['stock_quantity']) : ($row['status'] === 'available' ? 1 : 0);
 
-        return [
-            'id' => (int) $row['id'],
-            'title' => self::listingTitle($row['title']),
-            'description' => $row['description'] ?? '',
-            'category' => $category,
-            'categoryLabel' => $presentation['label'],
-            'price' => (float) $row['price'],
-            'sellerId' => isset($row['seller_id']) ? (int) $row['seller_id'] : null,
-            'seller' => $row['seller'],
-            'condition' => self::conditionLabel($row['item_condition'] ?? 'Good'),
-            'status' => self::listingStatusFromDatabase($row['status']),
-            'icon' => $presentation['icon'],
-            'date' => date('Y-m-d', strtotime($row['created_at'])),
-        ];
+        return (new Listing(
+            (int) $row['id'],
+            self::listingTitle($row['title']),
+            (string) ($row['description'] ?? ''),
+            (string) $category,
+            $presentation['label'],
+            (float) $row['price'],
+            isset($row['seller_id']) ? (int) $row['seller_id'] : null,
+            (string) $row['seller'],
+            self::conditionLabel($row['item_condition'] ?? 'Good'),
+            self::listingStatusFromDatabase($row['status']),
+            $presentation['icon'],
+            date('Y-m-d', strtotime($row['created_at'])),
+            $stockQty,
+            $images
+        ))->toArray();
     }
 
     private static function listingStatusFromDatabase(string $status): string
@@ -697,6 +1934,7 @@ final class MarketplaceRepository
             'available' => 'Available',
             'pending' => 'Pending',
             'sold' => 'Sold',
+            'unavailable' => 'Unavailable',
         ][$status] ?? 'Pending';
     }
 

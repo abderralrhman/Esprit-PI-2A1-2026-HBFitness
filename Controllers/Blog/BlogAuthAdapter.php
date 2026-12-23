@@ -232,8 +232,8 @@ class BlogAuthAdapter
         ob_start();
         ?>
         <div class="container py-5">
-            <div class="hb-card text-center mx-auto" style="max-width:580px;padding:3rem 2rem;">
-                <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-lock"></i></div>
+            <div class="hb-card text-center mx-auto hb-err-card-580">
+                <div class="mb-3 hb-err-icon"><i class="fa-solid fa-lock"></i></div>
                 <h1 class="mb-2">401 — Authentication Required</h1>
                 <p class="text-silver mb-4"><?= htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') ?></p>
                 <div class="d-flex justify-content-center gap-2 flex-wrap">
@@ -263,8 +263,8 @@ class BlogAuthAdapter
         ob_start();
         ?>
         <div class="container py-5">
-            <div class="hb-card text-center mx-auto" style="max-width:580px;padding:3rem 2rem;">
-                <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="hb-card text-center mx-auto hb-err-card-580">
+                <div class="mb-3 hb-err-icon"><i class="fa-solid fa-shield-halved"></i></div>
                 <h1 class="mb-2">403 — Access Denied</h1>
                 <p class="text-silver mb-4"><?= htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') ?></p>
                 <a href="index.php?action=blog" class="btn btn-hb-primary">

@@ -4,6 +4,7 @@ declare(strict_types=1);
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     ini_set('session.use_strict_mode', '1');
+    session_name('HBFITESS_CONS_SID');
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',
@@ -23,6 +24,12 @@ if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activit
 $_SESSION['last_activity'] = time();
 
 require_once __DIR__ . '/config/database.php';
+
+$hbActiveDb = Database::getDatabaseName();
+if (!empty($_SESSION['user_id']) && ($_SESSION['_hb_db_scope'] ?? '') !== $hbActiveDb) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+}
 require_once __DIR__ . '/Controllers/User/AuthController.php';
 require_once __DIR__ . '/Models/Marketplace/MarketplaceRepository.php';
 require_once __DIR__ . '/Controllers/Marketplace/ApiController.php';

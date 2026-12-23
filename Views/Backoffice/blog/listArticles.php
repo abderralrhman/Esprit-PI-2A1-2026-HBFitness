@@ -116,7 +116,7 @@ ob_start();
                                 </a>
                                 <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
                                     <?php if ($art->getCategoryName()): ?>
-                                        <span class="hb-cat-pill" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
+                                        <span class="hb-cat-pill" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
                                             <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                         </span>
                                     <?php endif; ?>
@@ -137,7 +137,7 @@ ob_start();
                                     <?= htmlspecialchars(tr(ucfirst($art->getStatus())), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                                 <?php if ($art->getStatus() === 'scheduled' && $art->getScheduledAt()): ?>
-                                    <div class="small text-muted-hb mt-1" style="font-size:0.72rem;">
+                                    <div class="small text-muted-hb mt-1 hb-fs-72">
                                         <?= htmlspecialchars(date('M d, H:i', strtotime($art->getScheduledAt())), ENT_QUOTES, 'UTF-8') ?>
                                     </div>
                                 <?php endif; ?>
@@ -175,7 +175,7 @@ ob_start();
         </div>
 
         <?php if (($pagination['total_pages'] ?? 1) > 1): ?>
-            <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top" style="border-color:var(--hb-border) !important;">
+            <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top hb-border-base-imp">
                 <span class="small text-muted-hb">
                     Page <?= (int)$pagination['page'] ?> of <?= (int)$pagination['total_pages'] ?>
                 </span>

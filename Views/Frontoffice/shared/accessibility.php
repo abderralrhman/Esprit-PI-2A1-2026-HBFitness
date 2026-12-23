@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 ob_start();
 ?>
-<div class="container py-5" style="max-width:760px;">
+<div class="container py-5 hb-mw-760">
     <div class="mb-4">
         <div class="eyebrow mb-1"><?= tr('Preferences') ?></div>
         <h1 class="h2 text-uppercase mb-2"><i class="fa-solid fa-universal-access text-coral me-2"></i><?= tr('Accessibility Settings') ?></h1>

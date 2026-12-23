@@ -79,8 +79,8 @@ ob_start();
                         <span class="text-silver"><?= $e($b['label']) ?></span>
                         <strong class="text-white"><?= $b['val'] ?></strong>
                     </div>
-                    <div class="progress" style="height:8px;background:#0D0D10;" role="progressbar" aria-valuenow="<?= $b['val'] ?>" aria-valuemin="0" aria-valuemax="<?= $maxWeekly ?>" aria-label="<?= $e($b['label']) ?>">
-                        <div class="progress-bar" style="width:<?= $pct ?>%;background:var(--hb-coral);"></div>
+                    <div class="progress hb-progress-8" role="progressbar" aria-valuenow="<?= $b['val'] ?>" aria-valuemin="0" aria-valuemax="<?= $maxWeekly ?>" aria-label="<?= $e($b['label']) ?>">
+                        <div class="progress-bar hb-fill-coral" data-hb-width="<?= $pct ?>"></div>
                     </div>
                 </div>
             <?php endforeach; ?>

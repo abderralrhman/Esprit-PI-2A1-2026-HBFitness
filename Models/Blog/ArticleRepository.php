@@ -3,9 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/Article.php';
-require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
-require_once __DIR__ . '/../../Controllers/Blog/BlogContentService.php';
-require_once __DIR__ . '/../../Controllers/Blog/CategoryTagController.php';
+require_once __DIR__ . '/../../Services/BlogContentService.php';
+require_once __DIR__ . '/CategoryTagRepository.php';
 
 /**
  * Models/Blog/ArticleRepository.php
@@ -17,16 +16,14 @@ require_once __DIR__ . '/../../Controllers/Blog/CategoryTagController.php';
 class ArticleRepository
 {
     private PDO $db;
-    private BlogAuthAdapter $auth;
-    private CategoryTagController $taxonomy;
+    private CategoryTagRepository $taxonomy;
     private ?bool $usesNormalizedRolesTable = null;
     private static bool $scheduledChecked = false;
 
-    public function __construct(?BlogAuthAdapter $auth = null)
+    public function __construct(?PDO $db = null)
     {
-        $this->db       = Database::getConnexion();
-        $this->auth     = $auth ?? new BlogAuthAdapter();
-        $this->taxonomy = new CategoryTagController($this->auth);
+        $this->db       = $db ?? Database::getConnexion();
+        $this->taxonomy = new CategoryTagRepository($this->db);
         $this->publishDueScheduledArticles();
     }
 
@@ -114,7 +111,7 @@ class ArticleRepository
             return [];
         }
         $ids = array_map(static fn(Article $a): int => $a->getId(), $articles);
-        $tagMap = $this->taxonomy->getTagsForArticles($ids);
+        $tagMap = $this->taxonomy->findTagsForArticles($ids);
         foreach ($articles as $art) {
             $art->setTags($tagMap[$art->getId()] ?? []);
         }
@@ -639,7 +636,7 @@ class ArticleRepository
                 }
             }
         }
-        if ($catIn !== '' && (!ctype_digit($catIn) || (int)$catIn <= 0 || !$this->taxonomy->getCategoryById((int)$catIn))) {
+        if ($catIn !== '' && (!ctype_digit($catIn) || (int)$catIn <= 0 || !$this->taxonomy->findCategoryById((int)$catIn))) {
             $errors[] = 'Selected category is invalid.';
         }
         if ($targetStatus === 'scheduled') {
@@ -681,9 +678,6 @@ class ArticleRepository
     {
         if (!in_array($currentUser['role'], ['admin', 'coach'], true)) {
             return ['Access denied: only administrators and coaches can publish articles.'];
-        }
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please refresh and try again.'];
         }
 
         $targetStatus = (string)($post['publish_action'] ?? $post['status'] ?? 'published');
@@ -770,9 +764,6 @@ class ArticleRepository
     // =========================================================================
     public function updateArticle(int $id, array $post, array $currentUser, ?array $files = null): array
     {
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please try again.'];
-        }
 
         $article = $this->getArticleById($id);
         if (!$article) {
@@ -880,13 +871,10 @@ class ArticleRepository
     // =========================================================================
     // FEATURE TOGGLE (Admin ONLY — Published, Non-Deleted Articles ONLY)
     // =========================================================================
-    public function toggleFeatured(int $id, array $currentUser, ?string $csrfToken): array
+    public function toggleFeatured(int $id, array $currentUser): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: only administrators can feature articles.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         $article = $this->getArticleById($id);
         if (!$article) {
@@ -908,11 +896,8 @@ class ArticleRepository
     /**
      * Moves article to Trash (soft delete). Preserves comments & engagement until permanent delete.
      */
-    public function deleteArticle(int $id, array $currentUser, ?string $csrfToken): array
+    public function deleteArticle(int $id, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token. Please try again.'];
-        }
 
         $article = $this->getArticleById($id);
         if (!$article) {
@@ -941,11 +926,8 @@ class ArticleRepository
     /**
      * Restores a soft-deleted article back as a Draft (business rule: prevents accidental auto-publish).
      */
-    public function restoreArticle(int $id, array $currentUser, ?string $csrfToken): array
+    public function restoreArticle(int $id, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
-        }
         $article = $this->getArticleById($id, 0, true);
         if (!$article || !$article->isDeleted()) {
             return ['Trashed article not found.'];
@@ -969,13 +951,10 @@ class ArticleRepository
     /**
      * Permanently deletes a trashed article (Admin ONLY). FK cascades safely to comments/likes/tags.
      */
-    public function permanentlyDeleteArticle(int $id, array $currentUser, ?string $csrfToken): array
+    public function permanentlyDeleteArticle(int $id, array $currentUser): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: only administrators can permanently delete articles.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         $article = $this->getArticleById($id, 0, true);
         if (!$article || !$article->isDeleted()) {

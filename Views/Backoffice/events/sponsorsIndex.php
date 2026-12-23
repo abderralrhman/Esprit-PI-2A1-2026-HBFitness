@@ -297,8 +297,7 @@ ob_start();
 
                 <div
                     class="sic-progress-fill"
-                    style="width: <?= $overallCapacityUsage ?>%"
-                ></div>
+                 data-hb-width="<?= $overallCapacityUsage ?>"></div>
 
             </div>
 
@@ -573,7 +572,7 @@ ob_start();
                                         src="<?= $escape($logo) ?>"
                                         alt="<?= $escape($name) ?> logo"
                                         loading="lazy"
-                                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;"
+                                        data-fallback-next="1"
                                     >
 
                                 <?php endif; ?>
@@ -723,8 +722,7 @@ ob_start();
 
                                 <div
                                     class="sic-performance-fill"
-                                    style="width: <?= $utilization ?>%"
-                                ></div>
+                                 data-hb-width="<?= $utilization ?>"></div>
 
                             </div>
 
@@ -1078,7 +1076,7 @@ ob_start();
      DASHBOARD INTERACTIONS
 ======================================================= -->
 
-<script>
+<script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">
 (function () {
 
     const grid = document.getElementById('sicGrid');

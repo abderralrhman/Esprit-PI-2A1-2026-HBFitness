@@ -13,10 +13,27 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+$hbCspNonce = base64_encode(random_bytes(16));
+$GLOBALS['hb_csp_nonce'] = $hbCspNonce;
+function hb_csp_nonce(): string
+{
+    return (string)($GLOBALS['hb_csp_nonce'] ?? '');
+}
+
 header('X-Frame-Options: SAMEORIGIN');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Permissions-Policy: camera=(self), microphone=(), geolocation=()');
+header(
+    "Content-Security-Policy: base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; "
+    . "script-src 'self' 'nonce-{$hbCspNonce}' https://cdn.jsdelivr.net; "
+    . "style-src 'self' 'nonce-{$hbCspNonce}' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    . "style-src-elem 'self' 'nonce-{$hbCspNonce}' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    . "style-src-attr 'none'; "
+    . "img-src 'self' data: blob:; "
+    . "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+    . "connect-src 'self'; media-src 'self' blob:;"
+);
 
 set_exception_handler(static function (Throwable $e): void {
     error_log(sprintf('[HB FITNESS] Uncaught %s: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
@@ -24,13 +41,15 @@ set_exception_handler(static function (Throwable $e): void {
         http_response_code(500);
         header('Content-Type: text/html; charset=utf-8');
     }
+    $nonceAttr = htmlspecialchars(hb_csp_nonce(), ENT_QUOTES, 'UTF-8');
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Service Error — HB FITNESS</title>'
         . '<link rel="icon" type="image/svg+xml" href="Views/assets/images/favicon.svg?v=20261217">'
-        . '<link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217"></head>'
-        . '<body style="font-family:sans-serif;background:#111;color:#eee;padding:3rem;text-align:center;">'
+        . '<link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217">'
+        . '<style nonce="' . $nonceAttr . '">body{font-family:sans-serif;background:#111;color:#eee;padding:3rem;text-align:center;}a{color:#E8405E;}</style></head>'
+        . '<body>'
         . '<h1>Service Temporarily Unavailable</h1>'
         . '<p>An unexpected error occurred while processing your request. Please try again shortly.</p>'
-        . '<p><a href="index.php?action=home" style="color:#E8405E;">Return to Home</a></p>'
+        . '<p><a href="index.php?action=home">Return to Home</a></p>'
         . '</body></html>';
     exit;
 });
@@ -38,6 +57,7 @@ set_exception_handler(static function (Throwable $e): void {
 $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_strict_mode', '1');
+    session_name('HBFITESS_CONS_SID');
     session_set_cookie_params([
         'lifetime' => 0,
         'path'     => '/',
@@ -53,7 +73,34 @@ if (isset($_SESSION['last_activity']) && (time() - (int)$_SESSION['last_activity
     session_destroy();
     session_start();
 }
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 $_SESSION['last_activity'] = time();
+
+$GLOBALS['hb_csrf_token'] = (string)$_SESSION['csrf_token'];
+function hb_csrf_token(): string
+{
+    return (string)($GLOBALS['hb_csrf_token'] ?? '');
+}
+
+$hbReqAction = (string)($_GET['action'] ?? $_POST['action'] ?? '');
+$hbSkipPromptConsume = $hbReqAction === ''
+    || str_starts_with($hbReqAction, 'fitness_assistant_')
+    || str_starts_with($hbReqAction, 'passkey_')
+    || str_starts_with($hbReqAction, 'ajax_')
+    || str_starts_with($hbReqAction, 'export_')
+    || str_starts_with($hbReqAction, 'sponsor_qr_')
+    || in_array($hbReqAction, ['home', 'login', 'register', 'notifications_count', 'qr_checkin_scan'], true);
+$GLOBALS['hb_show_passkey_setup_prompt'] = false;
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && !$hbSkipPromptConsume && !empty($_SESSION['show_passkey_setup_prompt']) && !empty($_SESSION['user_id'])) {
+    unset($_SESSION['show_passkey_setup_prompt']);
+    $GLOBALS['hb_show_passkey_setup_prompt'] = true;
+}
+function hb_show_passkey_setup_prompt(): bool
+{
+    return !empty($GLOBALS['hb_show_passkey_setup_prompt']);
+}
 
 // =============================================================================
 // 2. SHARED CONFIGURATION, HELPERS & CONTROLLERS
@@ -61,6 +108,16 @@ $_SESSION['last_activity'] = time();
 require_once __DIR__ . '/includes/i18n.php';
 require_once __DIR__ . '/includes/HttpHelper.php';
 require_once __DIR__ . '/config/database.php';
+
+// Reject any pre-cutover or cross-database session even if replayed under HBFITESS_CONS_SID
+$hbActiveDb = Database::getDatabaseName();
+if (!empty($_SESSION['user_id']) && ($_SESSION['_hb_db_scope'] ?? '') !== $hbActiveDb) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    $GLOBALS['hb_csrf_token'] = (string)$_SESSION['csrf_token'];
+    $GLOBALS['hb_show_passkey_setup_prompt'] = false;
+}
 
 initialize_language($isHttps);
 
@@ -76,6 +133,7 @@ require_once __DIR__ . '/Controllers/Events/SponsorController.php';
 require_once __DIR__ . '/Controllers/Marketplace/PageController.php';
 require_once __DIR__ . '/Controllers/Shared/AdvancedFeaturesController.php';
 require_once __DIR__ . '/Controllers/Shared/QrCheckinController.php';
+require_once __DIR__ . '/Controllers/Shared/EmailQueueController.php';
 require_once __DIR__ . '/Controllers/User/PasskeyController.php';
 
 require_once __DIR__ . '/Models/Nutrition/RecipeRepository.php';
@@ -86,7 +144,7 @@ require_once __DIR__ . '/Models/Events/EventRepository.php';
 require_once __DIR__ . '/Models/Events/EventRegistrationRepository.php';
 
 require_once __DIR__ . '/Controllers/Blog/BlogAuthAdapter.php';
-require_once __DIR__ . '/Controllers/Blog/BlogContentService.php';
+require_once __DIR__ . '/Services/BlogContentService.php';
 require_once __DIR__ . '/Controllers/Blog/ArticleController.php';
 require_once __DIR__ . '/Controllers/Blog/CommentController.php';
 require_once __DIR__ . '/Controllers/Blog/CategoryTagController.php';
@@ -122,6 +180,7 @@ if ($action === '') {
 // 4.1 Events & Sponsors
 $eventActions = [
     'events', 'event', 'event_register', 'event_cancel',
+    'fo_create_event', 'fo_update_event', 'fo_delete_event',
     'admin_events', 'admin_create_event', 'admin_update_event',
     'admin_delete_event', 'admin_event_registrations',
 ];
@@ -138,7 +197,8 @@ if (in_array($action, $eventActions, true)) {
 }
 
 $sponsorActions = [
-    'sponsor', 'admin_sponsors', 'admin_create_sponsor',
+    'sponsor', 'fo_create_sponsor', 'fo_update_sponsor', 'fo_delete_sponsor',
+    'admin_sponsors', 'admin_create_sponsor',
     'admin_update_sponsor', 'admin_delete_sponsor',
     'admin_sponsor_qr', 'admin_sponsor_qr_image',
 ];
@@ -163,6 +223,12 @@ if (in_array($action, ['my_qr_ticket', 'admin_event_qr_checkin', 'admin_coaching
     exit;
 }
 
+// 4.3b Admin Transactional Email Queue Dashboard
+if (in_array($action, ['admin_email_queue', 'admin_email_queue_retry'], true)) {
+    (new EmailQueueController($authController, $pdo))->handle($action, $flashMessage, $flashType);
+    exit;
+}
+
 // 4.4 WebAuthn Passkeys
 $passkeyActions = [
     'passkey_register_options', 'passkey_register_verify', 'passkey_onboarding_cancel',
@@ -181,6 +247,10 @@ if (in_array($action, $passkeyActions, true)) {
 }
 
 // 4.5 Marketplace (Storefront & Admin)
+if ($action === 'fo_cancel_order') {
+    (new PageController(new MarketplaceRepository($pdo), $authController))->cancelBuyerOrder();
+    exit;
+}
 if (in_array($action, ['store', 'market', 'market_admin', 'admin_market', 'admin'], true)) {
     $isMarketAdmin = in_array($action, ['market_admin', 'admin_market'], true)
         || ($action === 'admin' && isset($_GET['page']) && $_GET['page'] === 'admin');
@@ -208,14 +278,22 @@ if ($action === 'fitness_assistant') {
     header('Location: index.php?action=home');
     exit;
 }
-if ($action === 'fitness_assistant_chat') {
-    (new FitnessAssistantController())->handle($authController);
+if (in_array($action, [
+    'fitness_assistant_chat',
+    'fitness_assistant_stream',
+    'fitness_assistant_history',
+    'fitness_assistant_status',
+    'fitness_assistant_warmup',
+], true)) {
+    (new FitnessAssistantController())->handleAction($action, $authController);
     exit;
 }
 
 // 4.7 Nutrition & Recipes
 $nutritionActions = [
     'recipes', 'recipe_details',
+    'fo_create_recipe', 'fo_edit_recipe', 'fo_edit_recipe_step',
+    'fo_add_recipe_step', 'fo_delete_recipe_step', 'fo_delete_recipe',
     'admin_recipes', 'coach_recipes',
     'admin_create_recipe', 'coach_create_recipe',
     'admin_edit_recipe', 'coach_edit_recipe',
@@ -230,12 +308,14 @@ if (in_array($action, $nutritionActions, true)) {
 
 // 4.8 Coaching Sessions & Bookings
 $coachingActions = [
-    'sessions', 'my_bookings', 'book_session', 'cancel_booking',
+    'sessions', 'my_bookings', 'book_session', 'cancel_booking', 'reschedule_booking',
+    'fo_create_session', 'fo_edit_session', 'fo_delete_session',
     'admin_sessions', 'coach_sessions',
     'admin_create_session', 'coach_create_session',
     'admin_edit_session', 'coach_edit_session',
     'admin_delete_session',
     'admin_session_bookings', 'coach_session_bookings',
+    'admin_delete_booking', 'coach_delete_booking',
 ];
 if (in_array($action, $coachingActions, true)) {
     (new SessionController(new SessionRepository($pdo)))->handleRoute($action, $authController, $pdo, $flashMessage, $flashType);
@@ -262,9 +342,10 @@ $blogActions = [
     'ajax_toggle_like', 'ajax_toggle_bookmark', 'ajax_toggle_comment_like',
     'report_comment', 'create_comment', 'update_comment', 'delete_comment', 'my_comments',
     'create_article', 'update_article', 'delete_article', 'restore_article', 'permanent_delete_article',
+    'fo_create_article', 'fo_update_article', 'fo_delete_article',
     'admin_blog_dashboard', 'admin_articles', 'admin_article_details', 'admin_article_preview',
     'admin_comment_details', 'admin_toggle_featured', 'admin_blog_taxonomy', 'admin_blog_trash',
-    'admin_comments', 'admin_blog_analytics', 'export_blog_csv', 'print_blog_report',
+    'admin_comments', 'admin_create_comment', 'admin_blog_analytics', 'export_blog_csv', 'print_blog_report',
 ];
 if (in_array($action, $blogActions, true)) {
     $articleController     = new ArticleController($blogAuth);
@@ -283,8 +364,8 @@ $currentPage = '404';
 ob_start();
 ?>
 <div class="container py-5">
-    <div class="hb-card text-center mx-auto" style="max-width:520px;padding:3rem 2rem;">
-        <h1 class="mb-2" style="color:#E8405E;">404</h1>
+    <div class="hb-card text-center mx-auto hb-err-card-520">
+        <h1 class="mb-2 hb-accent-coral">404</h1>
         <h3 class="mb-3"><?= tr('Page Not Found') ?></h3>
         <p class="text-silver mb-4"><?= tr('The requested route does not exist in HB FITNESS.') ?></p>
         <a href="index.php?action=home" class="btn btn-hb-primary"><?= tr('Back to Home') ?></a>

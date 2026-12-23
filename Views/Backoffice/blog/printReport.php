@@ -24,7 +24,7 @@ $dir       = function_exists('current_direction') ? current_direction() : ($lang
     <link rel="icon" type="image/svg+xml" href="Views/assets/images/favicon.svg?v=20261217">
     <link rel="icon" type="image/png" sizes="32x32" href="Views/assets/images/favicon-32x32.png?v=20261217">
     <link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217">
-    <style>
+    <style nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #111827; background: #fff; margin: 0; padding: 24px; }
         .report-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #E8405E; padding-bottom: 14px; margin-bottom: 20px; gap: 12px; }
         .brand { font-size: 22px; font-weight: 800; letter-spacing: 0.04em; }
@@ -42,6 +42,7 @@ $dir       = function_exists('current_direction') ? current_direction() : ($lang
         th { background: #111827; color: #fff; font-weight: 600; }
         tr:nth-child(even) td { background: #f9fafb; }
         .num { text-align: end; }
+        .empty-row { text-align: center; color: #6b7280; padding: 18px; }
         .footer { margin-top: 20px; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; }
         @media print {
             .no-print { display: none !important; }
@@ -57,7 +58,7 @@ $dir       = function_exists('current_direction') ? current_direction() : ($lang
             <div class="meta"><?= htmlspecialchars($rangeText, ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(tr('Generated'), ENT_QUOTES, 'UTF-8') ?> <?= htmlspecialchars(date('Y-m-d H:i'), ENT_QUOTES, 'UTF-8') ?></div>
         </div>
         <div class="actions no-print">
-            <button type="button" class="btn btn-primary" onclick="window.print()"><?= htmlspecialchars(tr('Print / Save as PDF'), ENT_QUOTES, 'UTF-8') ?></button>
+            <button type="button" class="btn btn-primary" data-print-btn="1"><?= htmlspecialchars(tr('Print / Save as PDF'), ENT_QUOTES, 'UTF-8') ?></button>
             <a href="index.php?action=<?= $isCoach ? 'articles&mine=1' : 'admin_blog_analytics' ?>" class="btn"><?= htmlspecialchars(tr('Back'), ENT_QUOTES, 'UTF-8') ?></a>
         </div>
     </div>
@@ -100,7 +101,7 @@ $dir       = function_exists('current_direction') ? current_direction() : ($lang
         </thead>
         <tbody>
             <?php if (empty($rows)): ?>
-                <tr><td colspan="10" style="text-align:center;color:#6b7280;padding:18px;"><?= htmlspecialchars(tr('No articles found for the selected criteria.'), ENT_QUOTES, 'UTF-8') ?></td></tr>
+                <tr><td colspan="10" class="empty-row"><?= htmlspecialchars(tr('No articles found for the selected criteria.'), ENT_QUOTES, 'UTF-8') ?></td></tr>
             <?php else: ?>
                 <?php foreach ($rows as $r): ?>
                     <tr>

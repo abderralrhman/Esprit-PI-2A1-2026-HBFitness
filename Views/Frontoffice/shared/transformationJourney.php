@@ -138,12 +138,12 @@ ob_start();
                                     </div>
                                 </div>
                                 <?php if ($g['target_value'] !== null): ?>
-                                    <div class="progress" style="height:6px;background:#0D0D10;" role="progressbar" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100">
-                                        <div class="progress-bar" style="width:<?= $pct ?>%;background:var(--hb-coral);"></div>
+                                    <div class="progress hb-progress-6" role="progressbar" aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar hb-fill-coral" data-hb-width="<?= $pct ?>"></div>
                                     </div>
                                 <?php endif; ?>
                                 <details class="mt-2">
-                                    <summary class="small text-silver" style="cursor:pointer;"><i class="fa-solid fa-pen me-1"></i><?= tr('Edit Goal') ?></summary>
+                                    <summary class="small text-silver hb-cursor-pointer"><i class="fa-solid fa-pen me-1"></i><?= tr('Edit Goal') ?></summary>
                                     <form method="post" action="index.php?action=transformation_journey" class="mt-2 pt-2 border-top border-secondary" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
                                         <input type="hidden" name="journey_op" value="edit_goal">
@@ -204,7 +204,7 @@ ob_start();
                                     </form>
                                 </div>
                                 <details class="mt-1">
-                                    <summary class="small text-silver" style="cursor:pointer;"><i class="fa-solid fa-pen me-1"></i><?= tr('Edit Entry') ?></summary>
+                                    <summary class="small text-silver hb-cursor-pointer"><i class="fa-solid fa-pen me-1"></i><?= tr('Edit Entry') ?></summary>
                                     <form method="post" action="index.php?action=transformation_journey" class="mt-2 pt-2 border-top border-secondary" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
                                         <input type="hidden" name="journey_op" value="edit_entry">

@@ -18,8 +18,10 @@ final class SponsorRepository
     {
         $rows = $this->db->query('
             SELECT s.id, s.name, s.logo, s.website, s.contact_email, s.created_at, s.updated_at,
-                   (SELECT COUNT(*) FROM events e WHERE e.sponsor_id = s.id) AS events_count
+                   COUNT(e.id) AS events_count
             FROM sponsors s
+            LEFT JOIN events e ON e.sponsor_id = s.id
+            GROUP BY s.id, s.name, s.logo, s.website, s.contact_email, s.created_at, s.updated_at
             ORDER BY s.name, s.id
         ')->fetchAll();
 

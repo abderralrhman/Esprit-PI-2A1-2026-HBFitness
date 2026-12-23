@@ -8,7 +8,7 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Personal Library') ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Personal Library') ?></span>
             <h1 class="h2 mb-1"><?= tr('My Saved Articles') ?></h1>
             <p class="text-silver mb-0">
                 <?= tr('Saved Articles') ?>: <?= count($savedArticles) ?>
@@ -38,7 +38,7 @@ ob_start();
                             </a>
                             <div class="hb-cover-badges">
                                 <?php if ($art->getCategoryName()): ?>
-                                    <span class="hb-badge" style="background:rgba(3,3,3,0.82);color:#fff;border:1px solid <?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                                    <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>

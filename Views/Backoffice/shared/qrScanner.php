@@ -48,7 +48,7 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
                     <input type="hidden" name="action" value="<?= $e($actionName) ?>">
                     <div class="mb-3">
                         <label class="form-label" for="qr-entity-select"><?= $e($qrConfig['select_label']) ?></label>
-                        <select class="form-select" id="qr-entity-select" name="<?= $e($paramName) ?>" onchange="this.form.submit()">
+                        <select class="form-select" id="qr-entity-select" name="<?= $e($paramName) ?>" data-auto-submit="1">
                             <?php if (empty($items)): ?>
                                 <option value="0"><?= tr('No records available') ?></option>
                             <?php else: ?>
@@ -89,7 +89,7 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
                     </div>
                     <select class="form-select form-select-sm mb-2 d-none" id="qr-camera-select" aria-label="<?= $e(tr('Select Camera')) ?>"></select>
                     <div id="qr-camera-preview-wrap" class="d-none mb-2 text-center">
-                        <video id="qr-camera-video" class="w-100 rounded border border-secondary" style="max-height:240px;object-fit:cover;" muted playsinline></video>
+                        <video id="qr-camera-video" class="w-100 rounded border border-secondary hb-img-cover-240" muted playsinline></video>
                     </div>
                     <div class="mb-2">
                         <label class="form-label small text-silver mb-1" for="qr-image-file"><?= tr('Or Decode QR Image Locally') ?></label>

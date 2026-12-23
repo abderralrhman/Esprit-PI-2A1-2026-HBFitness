@@ -6,8 +6,8 @@
  */
 ob_start();
 ?>
-<div class="hb-card mx-auto" style="max-width:740px;">
-    <div class="d-flex justify-content-between align-items-center pb-3 mb-4" style="border-bottom:1px solid var(--hb-border);">
+<div class="hb-card mx-auto hb-mw-740">
+    <div class="d-flex justify-content-between align-items-center pb-3 mb-4 hb-border-b">
         <div>
             <div class="eyebrow mb-1"><?= tr('User CRUD · Update') ?></div>
             <h2 class="h4 text-uppercase mb-0"><?= tr('Update User #') ?><?= $targetUser->getId() ?></h2>

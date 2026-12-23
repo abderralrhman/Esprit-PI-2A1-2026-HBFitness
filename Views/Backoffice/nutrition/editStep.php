@@ -50,15 +50,15 @@ ob_start();
                 <?= tr('Current media type') ?>: <strong class="text-white text-uppercase"><?= $e(tr($stepKind)) ?></strong>
             </p>
             <?php if ($stepKind === 'image'): ?>
-                <img class="img-fluid rounded border border-secondary mb-3" src="<?= $e($step['file']) ?>"
-                     alt="<?= $e(tr('Step') . ' ' . (int)$step['position']) ?>" style="max-height:320px;object-fit:contain;">
+                <img class="img-fluid rounded border border-secondary mb-3 hb-img-contain-320" src="<?= $e($step['file']) ?>"
+                     alt="<?= $e(tr('Step') . ' ' . (int)$step['position']) ?>">
             <?php elseif ($stepKind === 'video'): ?>
-                <video class="w-100 rounded border border-secondary mb-3" controls preload="metadata" style="max-height:320px;">
+                <video class="w-100 rounded border border-secondary mb-3 hb-media-max-320" controls preload="metadata">
                     <source src="<?= $e($step['file']) ?>">
                     <?= tr('Your browser cannot play this video.') ?>
                 </video>
             <?php else: ?>
-                <div class="p-4 rounded border border-secondary text-center mb-3" style="background:rgba(255,255,255,0.03);">
+                <div class="p-4 rounded border border-secondary text-center mb-3 hb-surface-subtle-bg">
                     <i class="fa-solid fa-file-pdf fa-3x text-coral mb-2"></i>
                     <div class="small text-silver"><?= tr('PDF document attached to this step.') ?></div>
                 </div>

@@ -18,7 +18,7 @@ final class EventController
     public function handle(string $action, ?string $flashMessage, string $flashType): void
     {
         $currentPage = $action;
-        if (str_starts_with($action, 'admin_')) {
+        if (str_starts_with($action, 'admin_') || str_starts_with($action, 'fo_')) {
             $currentUser = $this->auth->requireRole('admin');
         } elseif ($action === 'event_register' || $action === 'event_cancel') {
             EventModuleRequest::allow('POST');
@@ -32,6 +32,8 @@ final class EventController
             switch ($action) {
                 case 'events':
                     $events = $this->events->listWithDetails();
+                    $sponsors = ($currentUser && $currentUser->getRoleName() === 'admin') ? $this->sponsors->options() : [];
+                    $csrfToken = $currentUser !== null ? $this->auth->getCsrfToken() : '';
                     require __DIR__ . '/../../Views/Frontoffice/events/index.php';
                     return;
 
@@ -41,11 +43,40 @@ final class EventController
                     $registered = $currentUser !== null
                         && $this->registrations->hasRegistration($event->getId(), $currentUser->getId());
                     $csrfToken = $currentUser !== null ? $this->auth->getCsrfToken() : '';
+                    $sponsors = ($currentUser && $currentUser->getRoleName() === 'admin') ? $this->sponsors->options() : [];
                     $logo = $details['sponsorLogo'];
                     $website = $details['sponsorWebsite'];
                     $sponsorLogo = $logo !== null && EventModuleRequest::validLogo($logo) ? $logo : null;
                     $sponsorWebsite = $website !== null && EventModuleRequest::validWebsite($website) ? $website : null;
                     require __DIR__ . '/../../Views/Frontoffice/events/show.php';
+                    return;
+
+                case 'fo_create_event':
+                case 'fo_update_event':
+                    EventModuleRequest::allow('POST');
+                    EventModuleRequest::requireCsrf($this->auth, $currentUser);
+                    $evId = $action === 'fo_update_event' ? EventModuleRequest::id() : 0;
+                    if ($evId > 0) {
+                        $this->find($evId);
+                    }
+                    $errors = [];
+                    $values = EventModuleRequest::values([
+                        'title' => '', 'description' => '', 'location' => '',
+                        'event_date' => '', 'capacity' => '', 'sponsor_id' => '',
+                    ], $errors);
+                    $this->save($evId, $values, $errors, 'events');
+                    if ($errors !== []) {
+                        AuthController::flash((string)reset($errors), 'error');
+                        EventModuleRequest::redirect($evId > 0 ? 'event' : 'events', $evId > 0 ? $evId : null);
+                    }
+                    return;
+
+                case 'fo_delete_event':
+                    EventModuleRequest::allow('POST');
+                    EventModuleRequest::requireCsrf($this->auth, $currentUser);
+                    $this->events->delete(EventModuleRequest::id());
+                    AuthController::flash('Event deleted.');
+                    EventModuleRequest::redirect('events');
                     return;
 
                 case 'event_register':
@@ -106,7 +137,7 @@ final class EventController
         return $this->events->findWithDetails($id) ?? throw new OutOfBoundsException('Event not found.');
     }
 
-    private function save(int $id, array $values, array &$errors): void
+    private function save(int $id, array $values, array &$errors, string $redirectAction = 'admin_events'): void
     {
         foreach (['title' => 'Title', 'location' => 'Location'] as $field => $label) {
             if ($values[$field] === '' || mb_strlen($values[$field], 'UTF-8') > 180) {
@@ -149,7 +180,7 @@ final class EventController
             $errors['_form'] = $error->getMessage();
             return;
         }
-        EventModuleRequest::redirect('admin_events');
+        EventModuleRequest::redirect($redirectAction);
     }
 
     private function parseEventDate(string $value): ?string
@@ -194,6 +225,6 @@ final class EventController
         } catch (DomainException $error) {
             AuthController::flash($error->getMessage(), 'error');
         }
-        EventModuleRequest::redirect('admin_events');
+        EventModuleRequest::redirect($redirectAction);
     }
 }

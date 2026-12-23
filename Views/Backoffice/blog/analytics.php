@@ -81,7 +81,7 @@ ob_start();
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 h-100">
             <div class="small text-muted-hb mb-1"><?= tr('Bookmarks') ?></div>
-            <div class="h3 mb-0 fw-bold" style="color:#38bdf8;"><?= number_format((int)($kpi['total_bookmarks'] ?? 0)) ?></div>
+            <div class="h3 mb-0 fw-bold hb-accent-sky"><?= number_format((int)($kpi['total_bookmarks'] ?? 0)) ?></div>
             <div class="small text-silver mt-1"><?= tr('Saved reads') ?></div>
         </div>
     </div>
@@ -110,13 +110,13 @@ ob_start();
             <?php if (empty($viewsByDay)): ?>
                 <p class="small text-muted-hb mb-0"><?= tr('No view events recorded in the last 14 days yet. Open public articles to generate live trend data.') ?></p>
             <?php else: ?>
-                <div class="d-flex align-items-end gap-2" style="height:170px;padding-top:1rem;">
+                <div class="d-flex align-items-end gap-2 hb-analytics-bars-wrap">
                     <?php foreach ($viewsByDay as $vd): ?>
                         <?php $hPct = max(8, round(((int)$vd['cnt'] / $maxDay) * 100)); ?>
                         <div class="flex-grow-1 d-flex flex-column align-items-center h-100 justify-content-end" title="<?= htmlspecialchars((string)$vd['day_label'], ENT_QUOTES, 'UTF-8') ?>: <?= (int)$vd['cnt'] ?> views">
-                            <span class="small text-silver mb-1" style="font-size:0.7rem;"><?= (int)$vd['cnt'] ?></span>
-                            <div style="width:100%;max-width:34px;height:<?= $hPct ?>%;background:linear-gradient(180deg,#E8405E,#9f1239);border-radius:6px 6px 2px 2px;"></div>
-                            <span class="small text-muted-hb mt-1" style="font-size:0.65rem;"><?= htmlspecialchars(substr((string)$vd['day_label'], 5), ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="small text-silver mb-1 hb-fs-70"><?= (int)$vd['cnt'] ?></span>
+                            <div class="hb-analytics-bar" data-hb-height="<?= $hPct ?>"></div>
+                            <span class="small text-muted-hb mt-1 hb-fs-65"><?= htmlspecialchars(substr((string)$vd['day_label'], 5), ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -137,23 +137,23 @@ ob_start();
                             <span class="text-muted-hb"><?= (int)$bc['cnt'] ?></span>
                         </div>
                         <div class="hb-bar-track">
-                            <div class="hb-bar-fill" style="width:<?= $pct ?>%;background:<?= htmlspecialchars((string)($bc['color'] ?: '#E8405E'), ENT_QUOTES, 'UTF-8') ?>;"></div>
+                            <div class="hb-bar-fill" data-hb-width="<?= $pct ?>" data-hb-bg="<?= htmlspecialchars((string)($bc['color'] ?: '#E8405E'), ENT_QUOTES, 'UTF-8') ?>"></div>
                         </div>
                     </div>
                 <?php endforeach; ?>
             </div>
 
-            <div class="pt-3 border-top" style="border-color:var(--hb-border) !important;">
+            <div class="pt-3 border-top hb-border-base-imp">
                 <div class="small text-muted-hb mb-2"><?= tr('Lifecycle Distribution') ?></div>
                 <?php
                 $pubPct = round(((int)($kpi['published_articles'] ?? 0) / $totalLifecycle) * 100);
                 $drfPct = round(((int)($kpi['draft_articles'] ?? 0) / $totalLifecycle) * 100);
                 $schPct = round(((int)($kpi['scheduled_articles'] ?? 0) / $totalLifecycle) * 100);
                 ?>
-                <div class="d-flex rounded-pill overflow-hidden mb-2" style="height:10px;background:rgba(255,255,255,0.08);">
-                    <div style="width:<?= $pubPct ?>%;background:#22c55e;" title="Published <?= $pubPct ?>%"></div>
-                    <div style="width:<?= $drfPct ?>%;background:#f59e0b;" title="Draft <?= $drfPct ?>%"></div>
-                    <div style="width:<?= $schPct ?>%;background:#38bdf8;" title="Scheduled <?= $schPct ?>%"></div>
+                <div class="d-flex rounded-pill overflow-hidden mb-2 hb-progress-10-subtle">
+                    <div class="hb-fill-green" title="Published <?= $pubPct ?>%" data-hb-width="<?= $pubPct ?>"></div>
+                    <div class="hb-fill-amber" title="Draft <?= $drfPct ?>%" data-hb-width="<?= $drfPct ?>"></div>
+                    <div class="hb-fill-sky" title="Scheduled <?= $schPct ?>%" data-hb-width="<?= $schPct ?>"></div>
                 </div>
                 <div class="d-flex flex-wrap gap-3 small text-silver">
                     <span><i class="fa-solid fa-circle text-success me-1"></i>Published (<?= (int)($kpi['published_articles'] ?? 0) ?>)</span>

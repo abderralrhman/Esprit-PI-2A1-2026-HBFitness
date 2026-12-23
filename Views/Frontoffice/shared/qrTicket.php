@@ -16,7 +16,7 @@ ob_start();
         </a>
     </div>
 
-    <div class="hb-card mx-auto" style="max-width:560px;">
+    <div class="hb-card mx-auto hb-mw-560">
         <div class="text-center mb-3">
             <div class="eyebrow mb-1"><?= tr('HB FITNESS Check-in Pass') ?></div>
             <h1 class="h3 text-uppercase mb-1">
@@ -50,7 +50,7 @@ ob_start();
             </div>
 
             <div class="d-flex justify-content-center my-4">
-                <div class="p-3 bg-white rounded shadow-sm" style="display:inline-block;" aria-label="<?= $e(tr('QR Check-in visual code')) ?>">
+                <div class="p-3 bg-white rounded shadow-sm hb-d-inline-block" aria-label="<?= $e(tr('QR Check-in visual code')) ?>">
                     <?= QrCheckinRepository::renderVisualMatrixSvg((string)$ticket['token']) ?>
                 </div>
             </div>
@@ -71,7 +71,7 @@ ob_start();
         <?php endif; ?>
     </div>
 </div>
-<script>
+<script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">
 (function () {
     var btn = document.getElementById('copy-qr-token-btn');
     var input = document.getElementById('qr-token-field');

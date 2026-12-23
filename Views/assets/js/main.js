@@ -3,6 +3,7 @@
  * Dynamic Frontoffice & Backoffice UI Interactions + Transitions (HB FITNESS)
  */
 document.addEventListener('DOMContentLoaded', () => {
+    initHbDynamicStyles();
     initParticleCanvas();
     initTypedHeroWord();
     initScrollReveal();
@@ -12,6 +13,42 @@ document.addEventListener('DOMContentLoaded', () => {
     initPasswordToggles();
     initAutoDismissFlash();
 });
+
+/* 0. CSP-Safe Dynamic CSSOM Styling (replaces dynamic inline style attributes) */
+window.applyHbDynamicStyles = function applyHbDynamicStyles(root) {
+    const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+    const hexRe = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+    const clampPct = (raw) => {
+        const n = Number(raw);
+        if (!Number.isFinite(n)) return null;
+        return Math.max(0, Math.min(100, n));
+    };
+
+    scope.querySelectorAll('[data-hb-width]').forEach((el) => {
+        const pct = clampPct(el.getAttribute('data-hb-width'));
+        if (pct !== null) el.style.width = `${pct}%`;
+    });
+    scope.querySelectorAll('[data-hb-height]').forEach((el) => {
+        const pct = clampPct(el.getAttribute('data-hb-height'));
+        if (pct !== null) el.style.height = `${pct}%`;
+    });
+    scope.querySelectorAll('[data-hb-cat-color]').forEach((el) => {
+        const color = (el.getAttribute('data-hb-cat-color') || '').trim();
+        if (hexRe.test(color)) el.style.setProperty('--cat-color', color);
+    });
+    scope.querySelectorAll('[data-hb-bg]').forEach((el) => {
+        const color = (el.getAttribute('data-hb-bg') || '').trim();
+        if (hexRe.test(color)) el.style.backgroundColor = color;
+    });
+    scope.querySelectorAll('[data-hb-border-color]').forEach((el) => {
+        const color = (el.getAttribute('data-hb-border-color') || '').trim();
+        if (hexRe.test(color)) el.style.borderColor = color;
+    });
+};
+
+function initHbDynamicStyles() {
+    window.applyHbDynamicStyles(document);
+}
 
 /* 1. Connected Particle Canvas (#hb-canvas) */
 function initParticleCanvas() {

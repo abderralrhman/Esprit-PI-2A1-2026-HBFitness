@@ -36,9 +36,9 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
 ?>
 <aside class="bo-sidebar" id="boSidebar">
     <div class="bo-sidebar-brand">
-        <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;">
+        <img class="hb-logo-48" src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS">
         <div>
-            <div class="font-heading fw-bold" style="font-size:1.15rem;line-height:1;">
+            <div class="font-heading fw-bold hb-fs-115-lh1">
                 <span class="text-silver">HB</span> <span class="text-coral"><?= $isAdmin ? tr('ADMIN') : tr('COACH') ?></span>
             </div>
             <small class="eyebrow bo-sidebar-kicker"><?= $isAdmin ? tr('Access Panel') : tr('Coaching Console') ?></small>
@@ -69,6 +69,9 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 </a>
                 <a href="index.php?action=admin_verified_coaches" class="bo-nav-link <?= $boActive('admin_verified_coaches') ?>">
                     <i class="fa-solid fa-certificate"></i> <?= tr('Verified Coaches') ?>
+                </a>
+                <a href="index.php?action=admin_email_queue" class="bo-nav-link <?= $boActive('admin_email_queue') ?>">
+                    <i class="fa-solid fa-envelope-open-text"></i> <?= tr('Email Queue') ?>
                 </a>
             </details>
 
@@ -206,24 +209,19 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
         </div>
         <a href="index.php?action=<?= htmlspecialchars($profileAction, ENT_QUOTES, 'UTF-8') ?>" class="bo-sidebar-profile d-flex align-items-center gap-2 text-decoration-none text-white" data-tour-target="backoffice-profile">
             <div class="bo-sidebar-avatar">
-                <div class="hb-avatar" style="font-size:0.85rem;">
+                <div class="hb-avatar hb-fs-85">
                     <?= htmlspecialchars($sideUserInitials, ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <span class="bo-sidebar-avatar-status" aria-hidden="true"></span>
             </div>
             <div class="overflow-hidden">
-                <div class="fw-bold text-truncate" style="font-size:0.86rem;">
+                <div class="fw-bold text-truncate hb-fs-86">
                     <?= htmlspecialchars($sideUserName, ENT_QUOTES, 'UTF-8') ?>
                 </div>
-                <div class="eyebrow" style="font-size:0.65rem;"><?= htmlspecialchars(tr(ucfirst($sideUserRole)), ENT_QUOTES, 'UTF-8') ?></div>
+                <div class="eyebrow hb-fs-65"><?= htmlspecialchars(tr(ucfirst($sideUserRole)), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </a>
-        <?php
-        if (empty($_SESSION['csrf_token'])) {
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-        }
-        $sideLogoutCsrf = (string)$_SESSION['csrf_token'];
-        ?>
+        <?php $sideLogoutCsrf = (string)($csrfToken ?? (function_exists('hb_csrf_token') ? hb_csrf_token() : '')); ?>
         <form method="POST" action="index.php?action=logout" class="m-0">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($sideLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
             <button type="submit" class="btn btn-hb-outline btn-sm w-100">

@@ -370,6 +370,51 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (pVal && pVal.value.trim() !== '') {
                     floatInRange(pVal, 0, 100000, t('Progress value must be between 0 and 100000.'));
                 }
+            } else if (kind === 'role_assignment') {
+                const rSel = form.querySelector('[name="role_id"]');
+                const sSel = form.querySelector('[name="status_id"]');
+                check(rSel, (Number(rSel?.value || 0) >= 1) ? '' : t('Please select a valid role.'));
+                check(sSel, (Number(sSel?.value || 0) >= 1) ? '' : t('Please select a valid status.'));
+            } else if (kind === 'event') {
+                const title = form.querySelector('[name="title"]');
+                const tLen = [...(title?.value.trim() || '')].length;
+                check(title, (tLen >= 1 && tLen <= 180) ? '' : t('Fill in this field.'));
+                const loc = form.querySelector('[name="location"]');
+                const lLen = [...(loc?.value.trim() || '')].length;
+                check(loc, (lLen >= 1 && lLen <= 180) ? '' : t('Fill in this field.'));
+                const dt = form.querySelector('[name="event_date"]');
+                check(dt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dt?.value.trim() || '') ? '' : t('Choose a valid start date and time.'));
+                intInRange(form.querySelector('[name="capacity"]'), 1, 10000, t('Enter a whole number from 1 to 4294967295.'));
+                const desc = form.querySelector('[name="description"]');
+                check(desc, (desc?.value.trim() || '').length >= 1 ? '' : t('Fill in this field.'));
+            } else if (kind === 'sponsor') {
+                const name = form.querySelector('[name="name"]');
+                const nLen = [...(name?.value.trim() || '')].length;
+                check(name, (nLen >= 1 && nLen <= 150) ? '' : t('Fill in this field.'));
+                const em = form.querySelector('[name="contact_email"]');
+                if (em && em.value.trim() !== '') {
+                    check(em, emailRegex.test(em.value.trim()) ? '' : t('Please enter a valid email address.'));
+                }
+                const web = form.querySelector('[name="website"]');
+                if (web && web.value.trim() !== '') {
+                    check(web, /^https?:\/\/.+/i.test(web.value.trim()) ? '' : t('Enter an HTTP or HTTPS URL.'));
+                }
+            } else if (kind === 'market_listing') {
+                const title = form.querySelector('[name="title"]');
+                const tLen = [...(title?.value.trim() || '')].length;
+                check(title, (tLen >= 1 && tLen <= 150) ? '' : t('Fill in this field.'));
+                floatInRange(form.querySelector('[name="price"]'), 0.01, 50000, t('Fill in this field.'));
+            } else if (kind === 'market_category') {
+                const name = form.querySelector('[name="name"]');
+                const nLen = [...(name?.value.trim() || '')].length;
+                check(name, (nLen >= 1 && nLen <= 80) ? '' : t('Fill in this field.'));
+            } else if (kind === 'booking_reschedule') {
+                const targetSel = form.querySelector('[name="to_session_id"]');
+                const fromInput = form.querySelector('[name="from_session_id"]');
+                const toVal = targetSel ? targetSel.value.trim() : '';
+                const fromVal = fromInput ? fromInput.value.trim() : '';
+                const valid = /^\d+$/.test(toVal) && Number(toVal) > 0 && toVal !== fromVal;
+                check(targetSel, valid ? '' : t('Fill in this field.'));
             }
 
             if (firstInvalid) {
@@ -381,12 +426,44 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // 3. Localized confirmation dialogs via data-confirm="..."
+    // 3. Localized confirmation dialogs & CSP-safe delegated UI actions
     document.querySelectorAll('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (e) => {
             const msg = t(form.dataset.confirm || 'Are you sure?');
             if (!window.confirm(msg)) {
                 e.preventDefault();
+            }
+        });
+    });
+
+    document.querySelectorAll('select[data-auto-submit="1"]').forEach((sel) => {
+        sel.addEventListener('change', () => {
+            if (sel.form) sel.form.submit();
+        });
+    });
+
+    document.querySelectorAll('[data-print-btn="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => window.print());
+    });
+
+    document.querySelectorAll('[data-select-all-target]').forEach((master) => {
+        master.addEventListener('click', () => {
+            const selector = master.getAttribute('data-select-all-target');
+            if (!selector) return;
+            document.querySelectorAll(selector).forEach((cb) => { cb.checked = master.checked; });
+        });
+    });
+
+    document.querySelectorAll('[data-append-hidden]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const name = btn.getAttribute('data-append-hidden');
+            const val = btn.getAttribute('data-append-value') || '1';
+            if (btn.form && name && !btn.form.querySelector(`input[name="${name}"]`)) {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = name;
+                inp.value = val;
+                btn.form.appendChild(inp);
             }
         });
     });

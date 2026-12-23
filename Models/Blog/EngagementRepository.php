@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/Article.php';
-require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
 
 /**
  * Models/Blog/EngagementRepository.php
@@ -14,12 +13,10 @@ require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
 class EngagementRepository
 {
     private PDO $db;
-    private BlogAuthAdapter $auth;
 
-    public function __construct(?BlogAuthAdapter $auth = null, ?PDO $db = null)
+    public function __construct(?PDO $db = null)
     {
-        $this->db   = $db ?? Database::getConnexion();
-        $this->auth = $auth ?? new BlogAuthAdapter();
+        $this->db = $db ?? Database::getConnexion();
     }
 
     public function isPubliclyEngageable(int $articleId): bool
@@ -44,11 +41,8 @@ class EngagementRepository
      * Enforces uniqueness via composite PK (article_id, user_id).
      * @return array{ok:bool,liked?:bool,count?:int,error?:string}
      */
-    public function toggleLike(int $articleId, array $currentUser, ?string $csrfToken): array
+    public function toggleLike(int $articleId, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['ok' => false, 'error' => 'Invalid security token.'];
-        }
         if (!$this->isPubliclyEngageable($articleId)) {
             return ['ok' => false, 'error' => 'This article is not available for likes.'];
         }
@@ -76,11 +70,8 @@ class EngagementRepository
      * Toggles bookmark for the authenticated user on a publicly visible article.
      * @return array{ok:bool,bookmarked?:bool,count?:int,error?:string}
      */
-    public function toggleBookmark(int $articleId, array $currentUser, ?string $csrfToken): array
+    public function toggleBookmark(int $articleId, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['ok' => false, 'error' => 'Invalid security token.'];
-        }
         if (!$this->isPubliclyEngageable($articleId)) {
             return ['ok' => false, 'error' => 'This article is not available for bookmarking.'];
         }
@@ -108,22 +99,18 @@ class EngagementRepository
      * Deduplicated article view tracking (1 counted view per visitor/session per article per day).
      * Never called on drafts or authorized previews.
      */
-    public function recordView(int $articleId, ?array $currentUser): bool
+    public function recordView(int $articleId, ?array $currentUser, ?string $rawFingerprint = null): bool
     {
         if (!$this->isPubliclyEngageable($articleId)) {
             return false;
         }
 
-        // Fast session-level deduplication
-        $sessionKey = 'viewed_article_' . $articleId . '_' . date('Y-m-d');
-        if (!empty($_SESSION[$sessionKey])) {
-            return false;
-        }
-
         $userId = $currentUser ? (int)$currentUser['id'] : null;
-        $rawFingerprint = $userId !== null
-            ? ('u:' . $userId)
-            : ('s:' . session_id() . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'local'));
+        if ($rawFingerprint === null || $rawFingerprint === '') {
+            $rawFingerprint = $userId !== null
+                ? ('u:' . $userId)
+                : ('anon:' . $articleId);
+        }
         $viewerHash = hash('sha256', $rawFingerprint);
         $today      = date('Y-m-d');
 
@@ -138,7 +125,6 @@ class EngagementRepository
                 'vhash' => $viewerHash,
                 'vdate' => $today,
             ]);
-            $_SESSION[$sessionKey] = true;
 
             if ($stmt->rowCount() > 0) {
                 $upd = $this->db->prepare('UPDATE articles SET views_count = views_count + 1 WHERE id = :aid');
@@ -146,7 +132,7 @@ class EngagementRepository
                 return true;
             }
         } catch (PDOException $e) {
-            error_log('[EngagementController::recordView] ' . $e->getMessage());
+            error_log('[EngagementRepository::recordView] ' . $e->getMessage());
         }
         return false;
     }

@@ -17,22 +17,42 @@ class EngagementController
     public function __construct(?BlogAuthAdapter $auth = null, ?EngagementRepository $repo = null)
     {
         $this->auth = $auth ?? new BlogAuthAdapter();
-        $this->repo = $repo ?? new EngagementRepository($this->auth);
+        $this->repo = $repo ?? new EngagementRepository();
     }
 
     public function toggleLike(int $articleId, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->toggleLike($articleId, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['ok' => false, 'error' => 'Invalid security token.'];
+        }
+        return $this->repo->toggleLike($articleId, $currentUser);
     }
 
     public function toggleBookmark(int $articleId, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->toggleBookmark($articleId, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['ok' => false, 'error' => 'Invalid security token.'];
+        }
+        return $this->repo->toggleBookmark($articleId, $currentUser);
     }
 
     public function recordView(int $articleId, ?array $currentUser): bool
     {
-        return $this->repo->recordView($articleId, $currentUser);
+        $sessionKey = 'viewed_article_' . $articleId . '_' . date('Y-m-d');
+        if (!empty($_SESSION[$sessionKey])) {
+            return false;
+        }
+
+        $userId = $currentUser ? (int)$currentUser['id'] : null;
+        $rawFingerprint = $userId !== null
+            ? ('u:' . $userId)
+            : ('s:' . session_id() . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'local'));
+
+        $recorded = $this->repo->recordView($articleId, $currentUser, $rawFingerprint);
+        if ($recorded) {
+            $_SESSION[$sessionKey] = true;
+        }
+        return $recorded;
     }
 
     /** @return Article[] */

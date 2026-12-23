@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/Comment.php';
-require_once __DIR__ . '/../../Controllers/Blog/BlogAuthAdapter.php';
 
 /**
  * Models/Blog/CommentRepository.php
@@ -22,13 +21,11 @@ class CommentRepository
     ];
 
     private PDO $db;
-    private BlogAuthAdapter $auth;
     private ?bool $usesNormalizedRolesTable = null;
 
-    public function __construct(?BlogAuthAdapter $auth = null)
+    public function __construct(?PDO $db = null)
     {
-        $this->db   = Database::getConnexion();
-        $this->auth = $auth ?? new BlogAuthAdapter();
+        $this->db = $db ?? Database::getConnexion();
     }
 
     private function usesNormalizedRoles(): bool
@@ -308,9 +305,6 @@ class CommentRepository
     // =========================================================================
     public function createComment(array $post, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please try again.'];
-        }
 
         // Anti-spam cooldown (5 seconds between comments per user, skipped for admins)
         if (($currentUser['role'] ?? '') !== 'admin') {
@@ -366,7 +360,7 @@ class CommentRepository
             ]);
             if ($ok) {
                 $newCommentId = (int)$this->db->lastInsertId();
-                $_SESSION['last_comment_ts'] = time();
+                // Rate-limit timestamp recorded by CommentController::createComment()
                 if ($resolvedParentId !== null && $resolvedParentId > 0) {
                     $pStmt = $this->db->prepare('SELECT user_id FROM comments WHERE id = :pid LIMIT 1');
                     $pStmt->execute(['pid' => $resolvedParentId]);
@@ -397,9 +391,6 @@ class CommentRepository
     // =========================================================================
     public function updateComment(int $id, array $post, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token. Please try again.'];
-        }
 
         $comment = $this->getCommentById($id);
         if (!$comment || $comment->isDeleted()) {
@@ -429,11 +420,8 @@ class CommentRepository
     // DELETE (Soft-deletes if it has active replies to preserve thread structure;
     //         otherwise deletes cleanly)
     // =========================================================================
-    public function deleteComment(int $id, array $currentUser, ?string $csrfToken): array
+    public function deleteComment(int $id, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token. Please try again.'];
-        }
 
         $comment = $this->getCommentById($id);
         if (!$comment || $comment->isDeleted()) {
@@ -466,11 +454,8 @@ class CommentRepository
     // =========================================================================
     // COMMENT LIKES (AJAX-ready, Composite PK uniqueness)
     // =========================================================================
-    public function toggleCommentLike(int $commentId, array $currentUser, ?string $csrfToken): array
+    public function toggleCommentLike(int $commentId, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['ok' => false, 'error' => 'Invalid security token.'];
-        }
         $comment = $this->getCommentById($commentId);
         if (!$comment || $comment->isDeleted() || $comment->getModerationStatus() !== 'visible') {
             return ['ok' => false, 'error' => 'Comment is not available.'];
@@ -496,9 +481,6 @@ class CommentRepository
     // =========================================================================
     public function reportComment(int $commentId, array $post, array $currentUser): array
     {
-        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
-            return ['Invalid security token.'];
-        }
         $comment = $this->getCommentById($commentId);
         if (!$comment || $comment->isDeleted() || $comment->getModerationStatus() !== 'visible') {
             return ['Comment not found.'];
@@ -538,13 +520,10 @@ class CommentRepository
     // =========================================================================
     // ADMIN MODERATION: PIN, APPROVE, HIDE, RESTORE, RESOLVE/DISMISS, BULK
     // =========================================================================
-    public function togglePin(int $commentId, array $currentUser, ?string $csrfToken): array
+    public function togglePin(int $commentId, array $currentUser): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: only administrators can pin comments.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         $comment = $this->getCommentById($commentId);
         if (!$comment || $comment->isDeleted()) {
@@ -556,13 +535,10 @@ class CommentRepository
         return [];
     }
 
-    public function moderateComment(int $commentId, string $action, array $currentUser, ?string $csrfToken, string $note = ''): array
+    public function moderateComment(int $commentId, string $action, array $currentUser, string $note = ''): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: administrator role required.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         $statusMap = [
             'approve' => 'visible',
@@ -604,13 +580,10 @@ class CommentRepository
         }
     }
 
-    public function resolveReport(int $reportId, string $decision, array $currentUser, ?string $csrfToken): array
+    public function resolveReport(int $reportId, string $decision, array $currentUser): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: administrator role required.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         if (!in_array($decision, ['resolved', 'dismissed'], true)) {
             return ['Invalid report resolution decision.'];
@@ -638,13 +611,10 @@ class CommentRepository
         }
     }
 
-    public function bulkModerate(array $commentIds, string $action, array $currentUser, ?string $csrfToken): array
+    public function bulkModerate(array $commentIds, string $action, array $currentUser): array
     {
         if (($currentUser['role'] ?? '') !== 'admin') {
             return ['Access denied: administrator role required.'];
-        }
-        if (!$this->auth->verifyCsrfToken($csrfToken)) {
-            return ['Invalid security token.'];
         }
         $ids = array_values(array_unique(array_filter(array_map('intval', $commentIds), static fn(int $v): bool => $v > 0)));
         if (empty($ids)) {

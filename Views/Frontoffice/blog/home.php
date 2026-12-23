@@ -23,7 +23,7 @@ ob_start();
                     <span id="typedWord" class="typed-word"><?= tr('STRONGER') ?></span>
                 </h1>
 
-                <p class="text-silver fs-5 mb-4" style="max-width: 540px;">
+                <p class="text-silver fs-5 mb-4 hb-mw-540">
                     <?= tr('Explore science-backed training articles, nutrition guides, and athlete discussions crafted by HB FITNESS Coaches and Administrators.') ?>
                 </p>
 
@@ -78,7 +78,7 @@ ob_start();
                         <span><strong data-count="<?= (int)($stats['coach_articles'] ?? 0) ?>"><?= (int)($stats['coach_articles'] ?? 0) ?></strong> <?= tr('coach guides') ?></span>
                     </div>
 
-                    <img src="Views/assets/images/hb-fitness-logo.svg" alt="HB FITNESS" class="img-fluid position-relative" style="max-height: 210px; z-index: 2;">
+                    <img src="Views/assets/images/hb-fitness-logo.svg" alt="HB FITNESS" class="img-fluid position-relative hb-blog-hero-img">
                 </div>
             </div>
         </div>
@@ -89,11 +89,11 @@ ob_start();
 <?php if (!empty($categories)): ?>
 <section class="container pt-4 pb-2 reveal">
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="small text-uppercase fw-bold text-silver me-2" style="letter-spacing:0.08em;"><?= tr('Topics:') ?></span>
+        <span class="small text-uppercase fw-bold text-silver me-2 hb-ls-08"><?= tr('Topics:') ?></span>
         <a href="index.php?action=articles" class="hb-tag-chip active"><?= tr('All Topics') ?></a>
         <?php foreach ($categories as $cat): ?>
             <a href="index.php?action=articles&category_id=<?= $cat->getId() ?>" class="hb-tag-chip">
-                <span style="width:8px;height:8px;border-radius:50%;background:<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>;display:inline-block;"></span>
+                <span class="hb-cat-dot" data-hb-bg="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>"></span>
                 <?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>
                 <span class="text-muted-hb">(<?= $cat->getArticlesCount() ?>)</span>
             </a>
@@ -107,7 +107,7 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;">
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10">
                 <?= !empty($featuredFallback) ? tr('Editor Picks · Recent Highlights') : tr('Editor Picks · Featured') ?>
             </span>
             <h2 class="h2 mb-0"><?= tr('Featured Articles') ?></h2>
@@ -135,7 +135,7 @@ ob_start();
                                 <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-star"></i> <?= tr('Featured') ?></span>
                             <?php endif; ?>
                             <?php if ($art->getCategoryName()): ?>
-                                <span class="hb-badge" style="background:rgba(3,3,3,0.82);color:#fff;border:1px solid <?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                                <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                                     <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
@@ -181,7 +181,7 @@ ob_start();
             <div class="hb-card h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
-                        <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;"><?= tr('Most Popular') ?></span>
+                        <span class="text-coral small fw-bold text-uppercase hb-ls-08"><?= tr('Most Popular') ?></span>
                         <h2 class="h4 mb-0"><i class="fa-solid fa-fire text-coral me-2"></i><?= tr('Trending Now') ?></h2>
                     </div>
                     <a href="index.php?action=articles&sort=popular" class="small"><?= tr('View Popular') ?></a>
@@ -191,8 +191,8 @@ ob_start();
                 <?php else: ?>
                     <div class="d-flex flex-column gap-3">
                         <?php foreach ($trendingArticles as $idx => $tArt): ?>
-                            <div class="d-flex align-items-start gap-3 pb-3 <?= $idx < count($trendingArticles) - 1 ? 'border-bottom' : '' ?>" style="border-color:var(--hb-border) !important;">
-                                <span class="font-heading fs-4 text-coral fw-bold" style="min-width:28px;">0<?= $idx + 1 ?></span>
+                            <div class="d-flex align-items-start gap-3 pb-3 <?= $idx < count($trendingArticles) - 1 ? 'border-bottom' : '' ?> hb-border-base-imp">
+                                <span class="font-heading fs-4 text-coral fw-bold hb-minw-28">0<?= $idx + 1 ?></span>
                                 <div class="flex-grow-1">
                                     <a href="index.php?action=article_details&id=<?= $tArt->getId() ?>" class="text-white fw-semibold text-decoration-none d-block mb-1">
                                         <?= htmlspecialchars($tArt->getTitle(), ENT_QUOTES, 'UTF-8') ?>
@@ -215,7 +215,7 @@ ob_start();
             <div class="hb-card h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
-                        <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;">
+                        <span class="text-coral small fw-bold text-uppercase hb-ls-08">
                             <?= $currentUser ? tr('Tailored To Your Activity') : tr('Fresh From HB FITNESS') ?>
                         </span>
                         <h2 class="h4 mb-0"><i class="fa-solid fa-compass text-coral me-2"></i><?= tr('Recommended for You') ?></h2>
@@ -227,7 +227,7 @@ ob_start();
                 <?php else: ?>
                     <div class="d-flex flex-column gap-3">
                         <?php foreach ($recommended as $rIdx => $rArt): ?>
-                            <div class="p-3 rounded-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
+                            <div class="p-3 rounded-3 hb-surface-subtle">
                                 <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                                     <a href="index.php?action=article_details&id=<?= $rArt->getId() ?>" class="text-white fw-semibold text-decoration-none">
                                         <?= htmlspecialchars($rArt->getTitle(), ENT_QUOTES, 'UTF-8') ?>
@@ -252,7 +252,7 @@ ob_start();
 <section class="container pb-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Latest From The Hub') ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Latest From The Hub') ?></span>
             <h2 class="h2 mb-0"><?= tr('Recent Fitness Articles') ?></h2>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
@@ -282,7 +282,7 @@ ob_start();
                             </a>
                             <div class="hb-cover-badges">
                                 <?php if ($art->getCategoryName()): ?>
-                                    <span class="hb-badge" style="background:rgba(3,3,3,0.82);color:#fff;border:1px solid <?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                                    <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>

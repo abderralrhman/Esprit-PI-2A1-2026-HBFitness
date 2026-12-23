@@ -43,8 +43,8 @@ $articleDetailsAction  = $isAdminProfileContext ? 'admin_article_details' : 'art
 $articlePreviewAction  = $isAdminProfileContext ? 'admin_article_preview' : 'article_preview';
 $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_articles' : '';
 ?>
-<section class="hb-card mx-auto mt-4" style="max-width:960px;" id="hbProfileBlogActivity" aria-labelledby="hbBlogActivityHeading">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3" style="border-bottom:1px solid var(--hb-border);">
+<section class="hb-card mx-auto mt-4 hb-mw-960" id="hbProfileBlogActivity" aria-labelledby="hbBlogActivityHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 hb-border-b">
         <div>
             <div class="eyebrow mb-1"><?= tr('Personal Reading & Engagement') ?></div>
             <h2 class="h4 mb-0" id="hbBlogActivityHeading">
@@ -117,7 +117,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                                  alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
-                                <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
+                                <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
                                     <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
@@ -184,7 +184,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                                  alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
-                                <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
+                                <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
                                     <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
@@ -265,7 +265,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                     <?php if ($myStatusFilter !== ''): ?>
                         <input type="hidden" name="my_status" value="<?= htmlspecialchars($myStatusFilter, ENT_QUOTES, 'UTF-8') ?>">
                     <?php endif; ?>
-                    <select id="hbMyArticlesSort" name="my_sort" class="form-select form-select-sm hb-input" style="width:auto;" onchange="this.form.submit()">
+                    <select id="hbMyArticlesSort" name="my_sort" class="form-select form-select-sm hb-input hb-w-auto" data-auto-submit="1">
                         <option value="recently_updated" <?= $mySort === 'recently_updated' ? 'selected' : '' ?>><?= tr('Most recently updated') ?></option>
                         <option value="newest" <?= $mySort === 'newest' ? 'selected' : '' ?>><?= tr('Newest') ?></option>
                         <option value="most_viewed" <?= $mySort === 'most_viewed' ? 'selected' : '' ?>><?= tr('Most viewed') ?></option>
@@ -314,11 +314,11 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                                      alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                                 <?php if ($art->getCategoryName()): ?>
-                                    <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
+                                    <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
-                                <span class="hb-status-badge hb-status-<?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?> position-absolute" style="top:0.65rem;right:0.65rem;">
+                                <span class="hb-status-badge hb-status-<?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?> position-absolute hb-pos-tr-badge">
                                     <?= htmlspecialchars(tr(ucfirst($art->getStatus())), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             </a>
@@ -366,7 +366,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
             </div>
 
             <?php if (($myArticlesResult['total_pages'] ?? 1) > 1): ?>
-                <nav class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top" style="border-color:var(--hb-border) !important;">
+                <nav class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top hb-border-base-imp">
                     <span class="small text-muted-hb">
                         <?= tr('Page') ?> <?= (int)$myArticlesResult['page'] ?> / <?= (int)$myArticlesResult['total_pages'] ?>
                     </span>

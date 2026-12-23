@@ -2,18 +2,11 @@
 /**
  * Views/Backoffice/marketplace/dashboard.php
  * Marketplace Management Backoffice View (Unified HB FITNESS Layout)
- * Expects: $currentUser (?User)
+ * Expects: $currentUser (User), $csrfToken (string), $schemaState (string)
  */
 declare(strict_types=1);
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-require_once __DIR__ . '/../../../Controllers/User/AuthController.php';
-$auth = new AuthController();
-$currentUser = $auth->requireRole('admin');
-$csrfToken   = $csrfToken ?? $auth->getCsrfToken();
-
+$csrfToken   = $csrfToken ?? (function_exists('hb_csrf_token') ? hb_csrf_token() : '');
 $currentPage = 'market_admin';
 $pageHeading = 'Marketplace Management';
 $title       = 'Marketplace Admin — HB FITNESS';
@@ -22,7 +15,18 @@ ob_start();
 ?>
 <link rel="stylesheet" href="Views/assets/css/market_admin.css?v=3">
 
-<div class="market-admin-container" data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+<div class="market-admin-container" data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>" data-schema-state="<?= htmlspecialchars((string)($schemaState ?? 'legacy'), ENT_QUOTES, 'UTF-8') ?>">
+    <?php if (($schemaState ?? 'legacy') === 'partial'): ?>
+        <div class="alert alert-danger py-2 px-3 mb-3 small" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>
+            <?= tr('Marketplace schema migration 0004 is partially applied. Complete migration or restore from backup before modifying stock or images.') ?>
+        </div>
+    <?php elseif (($schemaState ?? 'legacy') === 'legacy'): ?>
+        <div class="alert alert-warning py-2 px-3 mb-3 small" role="status">
+            <i class="fa-solid fa-circle-info me-1"></i>
+            <?= tr('Running in legacy Marketplace schema mode. Multi-image gallery and quantity stock management activate after migration 2026_12_23_0004.') ?>
+        </div>
+    <?php endif; ?>
     <!-- Sub-navigation & Actions Toolbar -->
     <div class="market-nav-bar">
         <div class="market-tabs main-nav" role="tablist">
@@ -110,7 +114,7 @@ ob_start();
                 </div>
                 <div class="market-stat-value stat-value" id="pending-stat">0</div>
                 <div class="market-stat-foot stat-foot">
-                    <span class="trend" style="color:#FBBF24;font-weight:600;"><?= tr('Needs attention') ?></span> <span><?= tr('orders to process') ?></span>
+                    <span class="trend hb-accent-amber-bold"><?= tr('Needs attention') ?></span> <span><?= tr('orders to process') ?></span>
                 </div>
             </article>
         </div>
@@ -136,13 +140,13 @@ ob_start();
                     <div class="chart-content">
                         <div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
                         <div class="bars">
-                            <div class="bar-item"><div class="bar" style="--height:38%"></div><span><?= tr('Mon') ?></span></div>
-                            <div class="bar-item"><div class="bar" style="--height:57%"></div><span><?= tr('Tue') ?></span></div>
-                            <div class="bar-item"><div class="bar" style="--height:46%"></div><span><?= tr('Wed') ?></span></div>
-                            <div class="bar-item"><div class="bar" style="--height:77%"></div><span><?= tr('Thu') ?></span></div>
-                            <div class="bar-item"><div class="bar" style="--height:61%"></div><span><?= tr('Fri') ?></span></div>
-                            <div class="bar-item"><div class="bar" style="--height:90%"></div><span><?= tr('Sat') ?></span></div>
-                            <div class="bar-item"><div class="bar bar-today" style="--height:68%"></div><span><?= tr('Sun') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-38"></div><span><?= tr('Mon') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-57"></div><span><?= tr('Tue') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-46"></div><span><?= tr('Wed') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-77"></div><span><?= tr('Thu') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-61"></div><span><?= tr('Fri') ?></span></div>
+                            <div class="bar-item"><div class="bar hb-mkt-bar-90"></div><span><?= tr('Sat') ?></span></div>
+                            <div class="bar-item"><div class="bar bar-today hb-mkt-bar-68"></div><span><?= tr('Sun') ?></span></div>
                         </div>
                     </div>
                 </div>
@@ -202,6 +206,7 @@ ob_start();
                     <button class="filter-tab" data-filter="Available"><?= tr('Available') ?></button>
                     <button class="filter-tab" data-filter="Pending"><?= tr('Pending') ?></button>
                     <button class="filter-tab" data-filter="Sold"><?= tr('Sold') ?></button>
+                    <button class="filter-tab" data-filter="Unavailable"><?= tr('Unavailable') ?></button>
                 </div>
                 <div class="listing-search-actions">
                     <label class="listing-search">
@@ -410,9 +415,13 @@ ob_start();
                 </label>
             </div>
             <div class="form-row create-order-only">
-                <label class="form-field" style="grid-column: 1 / -1;">
+                <label class="form-field">
                     <?= tr('Buyer Email') ?>
                     <input name="buyerEmail" type="text" inputmode="email" placeholder="<?= htmlspecialchars(tr('buyer@example.com'), ENT_QUOTES, 'UTF-8') ?>">
+                </label>
+                <label class="form-field">
+                    <?= tr('Quantity') ?> (1–10)
+                    <input name="quantity" type="number" min="1" max="10" step="1" value="1">
                 </label>
             </div>
             <div class="modal-actions">
@@ -478,6 +487,31 @@ ob_start();
                     <select name="sellerId" id="listing-seller" required></select>
                 </label>
             </div>
+            <div class="form-row enhanced-only" id="listing-stock-row">
+                <label class="form-field">
+                    <?= tr('Stock Quantity') ?>
+                    <input name="stockQuantity" type="number" min="0" max="10000" step="1" value="1">
+                </label>
+                <label class="form-field">
+                    <?= tr('Availability Status') ?>
+                    <select name="status">
+                        <option value="Available"><?= tr('Available') ?></option>
+                        <option value="Sold"><?= tr('Sold') ?></option>
+                        <option value="Unavailable"><?= tr('Unavailable') ?></option>
+                        <option value="Pending"><?= tr('Pending') ?></option>
+                    </select>
+                </label>
+            </div>
+            <div class="modal-gallery-panel hidden" id="listing-gallery-section">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <strong class="small text-uppercase"><?= tr('Equipment Gallery') ?> (<span id="modal-gallery-count">0</span>/5)</strong>
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="file" id="modal-gallery-upload-input" accept="image/jpeg,image/png,image/webp" multiple class="form-control form-control-sm">
+                        <button type="button" class="btn btn-hb-outline btn-sm" id="modal-gallery-upload-btn"><?= tr('Upload') ?></button>
+                    </div>
+                </div>
+                <div class="modal-gallery-grid" id="modal-gallery-list"></div>
+            </div>
             <div class="modal-actions">
                 <button type="button" class="button-secondary" data-close-modal><?= tr('Cancel') ?></button>
                 <button type="submit" class="button-primary"><?= tr('Publish Listing') ?></button>
@@ -514,7 +548,7 @@ ob_start();
 <!-- Toast notification -->
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="Views/assets/js/marketplace.js?v=5"></script>
+<script src="Views/assets/js/marketplace.js?v=6"></script>
 
 <?php
 $content = (string)ob_get_clean();

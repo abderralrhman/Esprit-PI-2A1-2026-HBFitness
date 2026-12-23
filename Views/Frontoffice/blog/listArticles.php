@@ -31,7 +31,7 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('HB FITNESS Knowledge Hub') ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('HB FITNESS Knowledge Hub') ?></span>
             <h1 class="h2 mb-1">
                 <?php if (!empty($onlyMine)): ?>
                     <?= tr('My Articles & Drafts') ?>
@@ -54,6 +54,9 @@ ob_start();
                 </a>
             <?php endif; ?>
             <?php if ($role === 'coach' || $role === 'admin'): ?>
+                <button type="button" class="btn btn-hb-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#foBlogCreatePanel" aria-expanded="false">
+                    <i class="fa-solid fa-plus me-1"></i><?= tr('New Article') ?>
+                </button>
                 <a href="index.php?action=articles" class="btn btn-sm <?= empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>"><?= tr('All Articles') ?></a>
                 <a href="index.php?action=articles&mine=1" class="btn btn-sm <?= !empty($onlyMine) ? 'btn-hb-primary' : 'btn-hb-outline' ?>">
                     <i class="fa-solid fa-medal me-1"></i><?= tr('My Articles') ?>
@@ -65,12 +68,35 @@ ob_start();
         </div>
     </div>
 
+    <?php if ($role === 'coach' || $role === 'admin'): ?>
+        <section class="collapse mb-4" id="foBlogCreatePanel">
+            <div class="hb-card">
+                <h2 class="h5 mb-3"><i class="fa-solid fa-pen-nib text-coral me-2"></i><?= tr('New Article') ?></h2>
+                <form method="POST" action="index.php?action=fo_create_article" class="row g-2" data-validate="article" novalidate>
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="publish_action" value="published">
+                    <div class="col-md-8"><input class="form-control form-control-sm" name="title" placeholder="<?= htmlspecialchars(tr('Article title'), ENT_QUOTES, 'UTF-8') ?>" maxlength="200" required></div>
+                    <div class="col-md-4">
+                        <select class="form-select form-select-sm" name="category_id">
+                            <option value=""><?= tr('Category') ?></option>
+                            <?php foreach ($categories ?? [] as $c): ?>
+                                <option value="<?= $c instanceof Category ? $c->getId() : (int)($c['id'] ?? 0) ?>"><?= htmlspecialchars((string)($c instanceof Category ? $c->getName() : ($c['name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12"><textarea class="form-control form-control-sm" name="content" rows="4" placeholder="<?= htmlspecialchars(tr('Write your article content...'), ENT_QUOTES, 'UTF-8') ?>" required></textarea></div>
+                    <div class="col-12"><button type="submit" class="btn btn-hb-primary btn-sm"><?= tr('Publish Article') ?></button></div>
+                </form>
+            </div>
+        </section>
+    <?php endif; ?>
+
     <!-- Coach Own Performance Stats Panel (Feature 10 & 15) -->
     <?php if (!empty($coachStats)): ?>
         <div class="hb-card mb-4 reveal">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.08em;"><?= tr('Author Performance') ?></span>
+                    <span class="text-coral small fw-bold text-uppercase hb-ls-08"><?= tr('Author Performance') ?></span>
                     <h2 class="h5 mb-0"><?= tr('Your Article Statistics') ?></h2>
                 </div>
                 <div class="d-flex gap-2">
@@ -83,12 +109,12 @@ ob_start();
                 </div>
             </div>
             <div class="row g-3 text-center">
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['published_articles'] ?></div><div class="small text-silver"><?= tr('Published') ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-warning"><?= $coachStats['draft_articles'] ?></div><div class="small text-silver"><?= tr('Drafts') ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-info"><?= $coachStats['scheduled_articles'] ?></div><div class="small text-silver"><?= tr('Scheduled') ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_views'] ?></div><div class="small text-silver"><?= tr('Views') ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_likes'] ?></div><div class="small text-silver"><?= tr('Likes') ?></div></div></div>
-                <div class="col-6 col-md-2"><div class="p-2 rounded-3" style="background:#0d0d10;border:1px solid var(--hb-border);"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['total_comments'] ?></div><div class="small text-silver"><?= tr('Comments') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['published_articles'] ?></div><div class="small text-silver"><?= tr('Published') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-warning"><?= $coachStats['draft_articles'] ?></div><div class="small text-silver"><?= tr('Drafts') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-info"><?= $coachStats['scheduled_articles'] ?></div><div class="small text-silver"><?= tr('Scheduled') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_views'] ?></div><div class="small text-silver"><?= tr('Views') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-coral"><?= $coachStats['total_likes'] ?></div><div class="small text-silver"><?= tr('Likes') ?></div></div></div>
+                <div class="col-6 col-md-2"><div class="p-2 rounded-3 hb-surface-dark"><div class="font-heading fs-4 fw-bold text-white"><?= $coachStats['total_comments'] ?></div><div class="small text-silver"><?= tr('Comments') ?></div></div></div>
             </div>
         </div>
     <?php endif; ?>
@@ -97,7 +123,7 @@ ob_start();
     <?php if (!empty($authorInfo)): ?>
         <div class="hb-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3 reveal">
             <div class="d-flex align-items-center gap-3">
-                <span class="hb-avatar" style="width:52px;height:52px;font-size:1.25rem;"><?= htmlspecialchars(strtoupper(mb_substr($authorInfo['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorInfo['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <strong class="fs-5 text-white"><?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
@@ -167,7 +193,7 @@ ob_start();
         </div>
 
         <?php if (!empty($onlyMine)): ?>
-            <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top" style="border-color:var(--hb-border) !important;">
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top hb-border-base-imp">
                 <span class="small text-silver align-self-center">Status:</span>
                 <?php foreach (['' => 'All', 'published' => 'Published', 'draft' => 'Drafts', 'scheduled' => 'Scheduled'] as $sv => $sl): ?>
                     <a href="<?= htmlspecialchars($buildUrl(['status' => $sv, 'p' => 1]), ENT_QUOTES, 'UTF-8') ?>"
@@ -213,7 +239,7 @@ ob_start();
                                     <?php endif; ?>
                                 </div>
                                 <?php if ($art->getCategoryName()): ?>
-                                    <span class="hb-badge" style="background:rgba(3,3,3,0.82);color:#fff;border:1px solid <?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                                    <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>

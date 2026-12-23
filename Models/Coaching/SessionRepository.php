@@ -159,7 +159,7 @@ final class SessionRepository
         $this->pdo->beginTransaction();
         try {
             // Lock the session row while checking its start time and available capacity.
-            $stmt = $this->pdo->prepare('SELECT max_participants, start_at FROM training_session WHERE id=? FOR UPDATE');
+            $stmt = $this->pdo->prepare('SELECT title, location, max_participants, start_at FROM training_session WHERE id=? FOR UPDATE');
             $stmt->execute([$sessionId]);
             $session = $stmt->fetch();
             if (!$session) throw new DomainException('This session no longer exists.');
@@ -185,17 +185,46 @@ final class SessionRepository
 
             if ($booking) {
                 // Reuse the existing unique session/member row when restoring a cancelled booking.
+                $bookingId = (int)$booking['id'];
                 $update = $this->pdo->prepare(
                     'UPDATE booking SET status=\'confirmed\', booked_at=CURRENT_TIMESTAMP WHERE id=?'
                 );
-                $update->execute([(int)$booking['id']]);
+                $update->execute([$bookingId]);
             } else {
                 // Create a new confirmed booking when the member has never booked this session.
                 $insert = $this->pdo->prepare(
                     'INSERT INTO booking (session_id, user_id, status, booked_at) VALUES (?, ?, \'confirmed\', CURRENT_TIMESTAMP)'
                 );
                 $insert->execute([$sessionId, $userId]);
+                $bookingId = (int)$this->pdo->lastInsertId();
             }
+
+            // Transactional outbox: enqueue coaching confirmation email inside the same transaction
+            require_once __DIR__ . '/../Shared/EmailQueueRepository.php';
+            require_once __DIR__ . '/../../Services/EmailQueueService.php';
+            $eqRepo = new EmailQueueRepository($this->pdo);
+            if ($eqRepo->isReady()) {
+                $uStmt = $this->pdo->prepare('SELECT email, full_name FROM users WHERE id = ? LIMIT 1');
+                $uStmt->execute([$userId]);
+                $uRow = $uStmt->fetch();
+                $bStmt = $this->pdo->prepare('SELECT booked_at FROM booking WHERE id = ? LIMIT 1');
+                $bStmt->execute([$bookingId]);
+                $bookedAt = (string)($bStmt->fetchColumn() ?: date('Y-m-d H:i:s'));
+                if ($uRow && !empty($uRow['email'])) {
+                    $locale = function_exists('current_language') ? current_language() : 'en';
+                    (new EmailQueueService($eqRepo))->enqueueCoachingBookingConfirmation(
+                        $bookingId,
+                        $bookedAt,
+                        (string)$uRow['email'],
+                        (string)$uRow['full_name'],
+                        (string)$session['title'],
+                        (string)$session['start_at'],
+                        (string)$session['location'],
+                        $locale
+                    );
+                }
+            }
+
             $this->pdo->commit();
         } catch (Throwable $error) {
             // Undo partial work on any validation or database error, then let the caller handle the error.
@@ -217,20 +246,143 @@ final class SessionRepository
         return $stmt->rowCount() === 1;
     }
 
+    /**
+     * Atomically reschedules a member's confirmed upcoming booking to another upcoming session.
+     * Locks both session rows in deterministic ID order to prevent deadlocks and overbooking,
+     * and protects bookings that have already been checked in via QR attendance.
+     */
+    public function reschedule(int $fromSessionId, int $toSessionId, int $userId): void
+    {
+        if ($fromSessionId < 1 || $toSessionId < 1 || $fromSessionId === $toSessionId) {
+            throw new DomainException('Choose a different upcoming session to reschedule to.');
+        }
+
+        $firstId = min($fromSessionId, $toSessionId);
+        $secondId = max($fromSessionId, $toSessionId);
+
+        $this->pdo->beginTransaction();
+        try {
+            $lockStmt = $this->pdo->prepare(
+                'SELECT id, max_participants, start_at FROM training_session WHERE id IN (?, ?) ORDER BY id ASC FOR UPDATE'
+            );
+            $lockStmt->execute([$firstId, $secondId]);
+            $lockedRows = [];
+            foreach ($lockStmt->fetchAll() as $row) {
+                $lockedRows[(int)$row['id']] = $row;
+            }
+
+            if (!isset($lockedRows[$fromSessionId]) || !isset($lockedRows[$toSessionId])) {
+                throw new DomainException('One of the selected sessions no longer exists.');
+            }
+            if (strtotime((string)$lockedRows[$fromSessionId]['start_at']) <= time()) {
+                throw new DomainException('Past or in-progress bookings cannot be rescheduled.');
+            }
+            if (strtotime((string)$lockedRows[$toSessionId]['start_at']) <= time()) {
+                throw new DomainException('The target session has already started.');
+            }
+
+            $srcStmt = $this->pdo->prepare(
+                "SELECT id, status FROM booking WHERE session_id = ? AND user_id = ? FOR UPDATE"
+            );
+            $srcStmt->execute([$fromSessionId, $userId]);
+            $srcBooking = $srcStmt->fetch();
+            if (!$srcBooking || $srcBooking['status'] !== 'confirmed') {
+                throw new DomainException('No active confirmed booking was found to reschedule.');
+            }
+
+            try {
+                $qrStmt = $this->pdo->prepare(
+                    "SELECT 1 FROM qr_checkin_tokens
+                     WHERE scope = 'session' AND entity_id = ? AND user_id = ? AND checked_in_at IS NOT NULL
+                     LIMIT 1"
+                );
+                $qrStmt->execute([$fromSessionId, $userId]);
+                if ($qrStmt->fetchColumn() !== false) {
+                    throw new DomainException('This booking has already been checked in and cannot be rescheduled.');
+                }
+            } catch (PDOException $e) {
+                if ($e->getCode() !== '42S02') {
+                    throw $e;
+                }
+            }
+
+            $dstStmt = $this->pdo->prepare(
+                'SELECT id, status FROM booking WHERE session_id = ? AND user_id = ? FOR UPDATE'
+            );
+            $dstStmt->execute([$toSessionId, $userId]);
+            $dstBooking = $dstStmt->fetch();
+            if ($dstBooking && $dstBooking['status'] === 'confirmed') {
+                throw new DomainException('You already have a confirmed place in the selected session.');
+            }
+
+            $cntStmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM booking WHERE session_id = ? AND status = 'confirmed'"
+            );
+            $cntStmt->execute([$toSessionId]);
+            if ((int)$cntStmt->fetchColumn() >= (int)$lockedRows[$toSessionId]['max_participants']) {
+                throw new DomainException('The selected target session is full.');
+            }
+
+            $this->pdo->prepare("UPDATE booking SET status = 'cancelled' WHERE id = ?")
+                ->execute([(int)$srcBooking['id']]);
+
+            if ($dstBooking) {
+                $this->pdo->prepare(
+                    "UPDATE booking SET status = 'confirmed', booked_at = CURRENT_TIMESTAMP WHERE id = ?"
+                )->execute([(int)$dstBooking['id']]);
+            } else {
+                $this->pdo->prepare(
+                    "INSERT INTO booking (session_id, user_id, status, booked_at) VALUES (?, ?, 'confirmed', CURRENT_TIMESTAMP)"
+                )->execute([$toSessionId, $userId]);
+            }
+
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
     public function bookingsForUser(int $userId): array
     {
-        // Load a member's confirmed bookings, ordered by the session start time.
+        // Load a member's confirmed bookings plus upcoming cancelled bookings eligible for re-confirmation.
         $stmt = $this->pdo->prepare(
-            'SELECT b.*, ts.title AS session_title, ts.start_at, ts.location,
+            "SELECT b.*, ts.title AS session_title, ts.start_at, ts.location,
                     u.full_name AS coach_name
              FROM booking b
              JOIN training_session ts ON ts.id=b.session_id
              JOIN users u ON u.id=ts.coach_id
-             WHERE b.user_id=? AND b.status=\'confirmed\'
-             ORDER BY ts.start_at ASC'
+             WHERE b.user_id=? AND (b.status='confirmed' OR (b.status='cancelled' AND ts.start_at > NOW()))
+             ORDER BY ts.start_at ASC"
         );
         $stmt->execute([$userId]);
         return array_map([Booking::class, 'fromArray'], $stmt->fetchAll());
+    }
+
+    /**
+     * Safely deletes a cancelled booking that has NO checked-in QR attendance history.
+     * Active confirmed bookings and historically checked-in attendance records are strictly protected.
+     */
+    public function deleteCancelledBooking(int $bookingId, ?int $coachId = null): bool
+    {
+        $sql = "DELETE b FROM booking b
+                INNER JOIN training_session ts ON ts.id = b.session_id
+                WHERE b.id = :bid AND b.status = 'cancelled'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM qr_checkin_tokens t
+                      WHERE t.scope = 'session' AND t.entity_id = b.session_id
+                        AND t.user_id = b.user_id AND t.checked_in_at IS NOT NULL
+                  )";
+        $params = ['bid' => $bookingId];
+        if ($coachId !== null) {
+            $sql .= ' AND ts.coach_id = :cid';
+            $params['cid'] = $coachId;
+        }
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount() === 1;
     }
 
     public function bookingsForSession(int $sessionId): array

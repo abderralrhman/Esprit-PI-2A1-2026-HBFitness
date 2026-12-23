@@ -13,11 +13,118 @@ ob_start();
       <div class="store-flash store-flash-<?= $escape($storeFlashMessage['type']) ?>" role="status"><?= $escape(tr($storeFlashMessage['text'])) ?></div>
     <?php endif; ?>
 
+    <?php if (($enhancedSchemaState ?? 'legacy') === 'partial' && $currentUser instanceof User && $currentUser->getRoleName() === 'admin'): ?>
+      <div class="store-flash store-flash-error" role="alert"><?= tr('Marketplace schema migration 0004 is partially applied. Complete migration or restore from backup before modifying stock or images.') ?></div>
+    <?php endif; ?>
+
+    <?php if ($currentUser instanceof User && $currentUser->getRoleName() === 'admin'): ?>
+      <div class="mb-3 d-flex justify-content-end gap-2">
+        <button class="btn btn-hb-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#foMarketCreateListing" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i><?= tr('New Listing') ?>
+        </button>
+        <button class="btn btn-hb-outline btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#foMarketManageCats" aria-expanded="false">
+          <i class="fa-solid fa-tags me-1"></i><?= tr('Manage Categories') ?>
+        </button>
+      </div>
+      <div class="collapse mb-4" id="foMarketManageCats">
+        <div class="hb-card">
+          <h2 class="h6 text-uppercase mb-3"><?= tr('Equipment Categories') ?></h2>
+          <form method="post" action="index.php?page=store" class="row g-2 mb-3" data-validate-form="market_category" novalidate>
+            <input type="hidden" name="action" value="fo_create_category">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+            <div class="col-md-9"><input class="form-control form-control-sm" name="name" placeholder="<?= $escape(tr('Category name')) ?>" maxlength="80" required></div>
+            <div class="col-md-3"><button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Add Category') ?></button></div>
+          </form>
+          <div class="d-flex flex-column gap-2">
+            <?php foreach ($categories as $cat): ?>
+              <div class="d-flex flex-wrap gap-2 align-items-center border-top border-secondary pt-2">
+                <form method="post" action="index.php?page=store" class="d-flex gap-2 align-items-center flex-fill" data-validate-form="market_category" novalidate>
+                  <input type="hidden" name="action" value="fo_update_category">
+                  <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <input class="form-control form-control-sm hb-mw-240" name="name" value="<?= $escape($cat['name']) ?>" maxlength="80" required>
+                  <button class="btn btn-hb-outline btn-sm" type="submit"><?= tr('Update') ?></button>
+                </form>
+                <form method="post" action="index.php?page=store" data-confirm="Delete this category?">
+                  <input type="hidden" name="action" value="fo_delete_category">
+                  <input type="hidden" name="category_id" value="<?= (int)$cat['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <button class="btn btn-hb-danger btn-sm" type="submit"><i class="fa-solid fa-trash"></i></button>
+                </form>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </div>
+      <div class="collapse mb-4" id="foMarketCreateListing">
+        <div class="hb-card">
+          <h2 class="h6 text-uppercase mb-3"><?= tr('Create Marketplace Listing') ?></h2>
+          <form method="post" action="index.php?page=store" enctype="multipart/form-data" class="row g-2" data-validate-form="market_listing" data-market-upload-form novalidate>
+            <input type="hidden" name="action" value="fo_create_listing">
+            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+            <div class="col-md-4"><input class="form-control form-control-sm" name="title" placeholder="<?= $escape(tr('Title')) ?>" maxlength="120" required></div>
+            <div class="col-md-3">
+              <select class="form-select form-select-sm" name="category" required>
+                <?php foreach ($categories as $cat): ?>
+                  <option value="<?= $escape($cat['name']) ?>"><?= $escape(tr($cat['name'])) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <select class="form-select form-select-sm" name="condition" required>
+                <?php foreach (['Like new', 'Very good', 'Good', 'Needs repair'] as $cond): ?>
+                  <option value="<?= $escape($cond) ?>"><?= $escape(tr($cond)) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </div>
+            <div class="col-md-2"><input class="form-control form-control-sm" type="number" step="0.01" min="1" max="50000" name="price" placeholder="<?= $escape(tr('Price')) ?>" required></div>
+            <?php if (!empty($enhancedSchemaReady)): ?>
+              <div class="col-md-2"><input class="form-control form-control-sm" type="number" min="0" max="10000" step="1" name="stock_quantity" value="1" placeholder="<?= $escape(tr('Stock')) ?>" required></div>
+              <div class="col-md-6"><input class="form-control form-control-sm" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-max-files="5"></div>
+            <?php endif; ?>
+            <div class="col-md-2"><button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Add') ?></button></div>
+          </form>
+        </div>
+      </div>
+    <?php endif; ?>
+
     <?php if (isset($selectedListing) && $selectedListing !== null): ?>
+      <?php
+        $detailImages = is_array($selectedListing['images'] ?? null) ? $selectedListing['images'] : [];
+        $primaryPhoto = $selectedListing['primaryImage'] ?? null;
+        $detailStock  = (int)($selectedListing['stockQuantity'] ?? 0);
+        $maxOrderQty  = max(1, min($detailStock, MarketplaceRepository::MAX_ORDER_QUANTITY));
+        $isPurchasable = !empty($selectedListing['isPurchasable']);
+      ?>
       <section class="product-detail">
         <a class="back-link" href="index.php?page=store">← <?= tr('Back to store') ?></a>
         <div class="detail-grid">
-          <div class="detail-visual"><span><?= $escape($selectedListing['icon']) ?></span></div>
+          <div class="detail-visual-col">
+            <div class="detail-visual<?= $primaryPhoto ? ' has-photo' : '' ?>">
+              <?php if ($primaryPhoto): ?>
+                <img class="detail-gallery-main" data-gallery-main src="<?= $escape($primaryPhoto) ?>" alt="<?= $escape($selectedListing['title']) ?>">
+              <?php else: ?>
+                <span><?= $escape($selectedListing['icon']) ?></span>
+              <?php endif; ?>
+            </div>
+            <?php if ($primaryPhoto && (str_starts_with((string)$primaryPhoto, 'Views/assets/images/demo/marketplace/') || str_contains((string)$primaryPhoto, 'mkt_demo_'))): ?>
+              <p class="small text-silver mb-0"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i><?= tr('Illustrative demonstration image (generated for catalog preview).') ?></p>
+            <?php endif; ?>
+            <?php if (count($detailImages) > 1): ?>
+              <div class="detail-gallery-thumbs" role="group" aria-label="<?= $escape(tr('Equipment gallery thumbnails')) ?>">
+                <?php foreach ($detailImages as $idx => $img): ?>
+                  <button type="button"
+                          class="detail-gallery-thumb<?= ($img['imagePath'] === $primaryPhoto) ? ' is-active' : '' ?>"
+                          data-gallery-thumb
+                          data-gallery-src="<?= $escape($img['imagePath']) ?>"
+                          aria-pressed="<?= ($img['imagePath'] === $primaryPhoto) ? 'true' : 'false' ?>"
+                          aria-label="<?= $escape(tr('View image') . ' ' . ($idx + 1)) ?>">
+                    <img src="<?= $escape($img['imagePath']) ?>" alt="<?= $escape($selectedListing['title'] . ' #' . ($idx + 1)) ?>" loading="lazy">
+                  </button>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
           <div class="detail-copy">
             <span class="product-category"><?= $escape(tr($selectedListing['categoryLabel'])) ?></span>
             <h1><?= $escape($selectedListing['title']) ?></h1>
@@ -27,19 +134,158 @@ ob_start();
             <?php else: ?>
               <p class="detail-description"><?= tr('A sports item selected by our community. Contact the seller by reserving this item.') ?></p>
             <?php endif; ?>
-            <div class="detail-price">€<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
-            <?php if ($selectedListing['status'] === 'Available'): ?>
+            <div class="detail-price-row">
+              <div class="detail-price">€<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
+              <?php if (!empty($enhancedSchemaReady)): ?>
+                <?php if ($selectedListing['status'] === 'Unavailable'): ?>
+                  <span class="hb-stock-pill is-unavailable"><?= tr('Unavailable') ?></span>
+                <?php elseif ($detailStock > 0 && $selectedListing['status'] === 'Available'): ?>
+                  <span class="hb-stock-pill is-in-stock"><?= tr('In stock:') ?> <?= $detailStock ?></span>
+                <?php else: ?>
+                  <span class="hb-stock-pill is-out"><?= tr('Out of stock') ?></span>
+                <?php endif; ?>
+              <?php endif; ?>
+            </div>
+            <?php if ($isPurchasable): ?>
               <form class="reservation-form checkout-form" method="post" action="index.php?page=store" data-validate-form="market_checkout" novalidate>
                 <input type="hidden" name="action" value="buy">
                 <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <input type="hidden" name="checkout_token" value="<?= $escape($checkoutToken ?? '') ?>">
                 <label><?= tr('Your name') ?><input name="buyer_name" autocomplete="name" placeholder="<?= $escape(tr('Full name')) ?>"></label>
                 <label><?= tr('Your email') ?><input name="buyer_email" type="text" inputmode="email" autocomplete="email" placeholder="<?= $escape(tr('you@example.com')) ?>"></label>
+                <?php if (!empty($enhancedSchemaReady)): ?>
+                  <label><?= tr('Quantity') ?> (1–<?= $maxOrderQty ?>)
+                    <input type="number" name="quantity" value="1" min="1" max="<?= $maxOrderQty ?>" step="1"
+                           data-qty-input data-unit-price="<?= $escape(number_format((float)$selectedListing['price'], 2, '.', '')) ?>" required>
+                  </label>
+                  <div class="checkout-total-bar">
+                    <span><?= tr('Estimated total') ?>:</span>
+                    <strong data-checkout-total>€<?= number_format($selectedListing['price'], 2, '.', ',') ?></strong>
+                  </div>
+                <?php endif; ?>
                 <button class="store-button" type="submit"><?= tr('Reserve item') ?> <span>→</span></button>
                 <small><?= tr('Your reservation creates an order with “To process” status.') ?></small>
               </form>
+            <?php elseif ($selectedListing['status'] === 'Unavailable'): ?>
+              <div class="unavailable-note"><?= tr('This item is currently unavailable.') ?></div>
             <?php else: ?>
-              <div class="unavailable-note"><?= tr('This item is no longer available.') ?></div>
+              <div class="unavailable-note"><?= tr('This item is out of stock.') ?></div>
+            <?php endif; ?>
+
+            <?php if ($currentUser instanceof User && $currentUser->getRoleName() === 'admin'): ?>
+              <hr class="border-secondary my-3">
+              <form method="post" action="index.php?page=store" class="row g-2 mb-2" data-validate-form="market_listing" novalidate>
+                <input type="hidden" name="action" value="fo_update_listing">
+                <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <div class="col-md-5"><input class="form-control form-control-sm" name="title" value="<?= $escape($selectedListing['title']) ?>" maxlength="120" required></div>
+                <div class="col-md-3">
+                  <select class="form-select form-select-sm" name="category" required>
+                    <?php foreach ($categories as $cat): ?>
+                      <option value="<?= $escape($cat['name']) ?>" <?= ($selectedListing['category'] ?? '') === $cat['name'] ? 'selected' : '' ?>><?= $escape(tr($cat['name'])) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </div>
+                <div class="col-md-2"><input class="form-control form-control-sm" type="number" step="0.01" min="1" max="50000" name="price" value="<?= $escape($selectedListing['price']) ?>" required></div>
+                <div class="col-md-2"><button class="btn btn-hb-outline btn-sm w-100" type="submit"><?= tr('Update') ?></button></div>
+                <input type="hidden" name="condition" value="<?= $escape($selectedListing['condition']) ?>">
+                <input type="hidden" name="status" value="<?= $escape($selectedListing['status']) ?>">
+              </form>
+
+              <?php if (!empty($enhancedSchemaReady)): ?>
+                <form method="post" action="index.php?page=store" class="row g-2 mb-3 align-items-end">
+                  <input type="hidden" name="action" value="fo_update_stock">
+                  <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <div class="col-md-4">
+                    <label class="small text-silver d-block mb-1"><?= tr('Stock Quantity') ?></label>
+                    <input class="form-control form-control-sm" type="number" name="stock_quantity" min="0" max="10000" step="1" value="<?= $detailStock ?>" required>
+                  </div>
+                  <div class="col-md-5">
+                    <label class="small text-silver d-block mb-1"><?= tr('Availability Status') ?></label>
+                    <select class="form-select form-select-sm" name="status">
+                      <?php foreach (['Available', 'Sold', 'Unavailable', 'Pending'] as $stOpt): ?>
+                        <option value="<?= $escape($stOpt) ?>" <?= $selectedListing['status'] === $stOpt ? 'selected' : '' ?>><?= $escape(tr($stOpt)) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Update Stock') ?></button>
+                  </div>
+                </form>
+
+                <div class="hb-fo-gallery-admin p-3 rounded-3 mb-3">
+                  <h3 class="h6 text-uppercase mb-2"><?= tr('Equipment Gallery') ?> (<?= count($detailImages) ?>/5)</h3>
+                  <?php if (count($detailImages) < 5): ?>
+                    <form method="post" action="index.php?page=store" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mb-3" data-market-upload-form>
+                      <input type="hidden" name="action" value="fo_upload_images">
+                      <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                      <input class="form-control form-control-sm flex-fill" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple data-max-files="<?= 5 - count($detailImages) ?>" required>
+                      <button class="btn btn-hb-primary btn-sm" type="submit"><?= tr('Upload Images') ?></button>
+                    </form>
+                  <?php endif; ?>
+                  <?php if ($detailImages !== []): ?>
+                    <div class="d-flex flex-column gap-2">
+                      <?php foreach ($detailImages as $i => $img): ?>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 hb-fo-gallery-row">
+                          <div class="d-flex align-items-center gap-2">
+                            <img class="hb-fo-gallery-mini" src="<?= $escape($img['imagePath']) ?>" alt="<?= $escape($selectedListing['title']) ?>">
+                            <span class="small text-silver">#<?= $i + 1 ?><?= !empty($img['isPrimary']) ? ' · ' . tr('Primary') : '' ?></span>
+                          </div>
+                          <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <?php if (empty($img['isPrimary'])): ?>
+                              <form method="post" action="index.php?page=store" class="d-inline">
+                                <input type="hidden" name="action" value="fo_set_primary_image">
+                                <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                                <input type="hidden" name="image_id" value="<?= (int)$img['id'] ?>">
+                                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                                <button class="btn btn-hb-outline btn-sm py-0 px-2" type="submit"><?= tr('Set Primary') ?></button>
+                              </form>
+                            <?php endif; ?>
+                            <?php if ($i > 0): ?>
+                              <?php
+                                $reorderedUp = array_column($detailImages, 'id');
+                                [$reorderedUp[$i - 1], $reorderedUp[$i]] = [$reorderedUp[$i], $reorderedUp[$i - 1]];
+                              ?>
+                              <form method="post" action="index.php?page=store" class="d-inline">
+                                <input type="hidden" name="action" value="fo_reorder_images">
+                                <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                                <input type="hidden" name="ordered_ids" value="<?= $escape(implode(',', $reorderedUp)) ?>">
+                                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                                <button class="btn btn-hb-outline btn-sm py-0 px-2" type="submit" aria-label="<?= $escape(tr('Move up')) ?>">↑</button>
+                              </form>
+                            <?php endif; ?>
+                            <form method="post" action="index.php?page=store" enctype="multipart/form-data" class="d-inline-flex gap-1 align-items-center" data-market-upload-form>
+                              <input type="hidden" name="action" value="fo_replace_image">
+                              <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                              <input type="hidden" name="image_id" value="<?= (int)$img['id'] ?>">
+                              <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                              <input class="form-control form-control-sm hb-fo-replace-input" type="file" name="image" accept="image/jpeg,image/png,image/webp" data-max-files="1" required>
+                              <button class="btn btn-hb-outline btn-sm py-0 px-2" type="submit"><?= tr('Replace') ?></button>
+                            </form>
+                            <form method="post" action="index.php?page=store" class="d-inline" data-confirm="Delete this equipment image?">
+                              <input type="hidden" name="action" value="fo_delete_image">
+                              <input type="hidden" name="listing_id" value="<?= (int)$selectedListing['id'] ?>">
+                              <input type="hidden" name="image_id" value="<?= (int)$img['id'] ?>">
+                              <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                              <button class="btn btn-hb-danger btn-sm py-0 px-2" type="submit"><?= tr('Delete') ?></button>
+                            </form>
+                          </div>
+                        </div>
+                      <?php endforeach; ?>
+                    </div>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
+
+              <form method="post" action="index.php?page=store" data-confirm="Delete this listing?">
+                <input type="hidden" name="action" value="fo_delete_listing">
+                <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <button class="btn btn-hb-danger btn-sm" type="submit"><i class="fa-solid fa-trash me-1"></i><?= tr('Delete listing') ?></button>
+              </form>
             <?php endif; ?>
           </div>
         </div>
@@ -151,11 +397,16 @@ ob_start();
           <div class="product-grid">
             <?php foreach ($listings as $index => $listing): ?>
               <article class="product-card">
-                <a class="product-art product-art-<?= $index % 5 ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?> <?= $escape($listing['title']) ?>">
-                  <span class="product-art-icon"><?= $escape($listing['icon']) ?></span><span class="product-art-tag"><?= $escape(tr($listing['condition'])) ?></span>
+                <a class="product-art product-art-<?= $index % 5 ?><?= !empty($listing['primaryImage']) ? ' has-photo' : '' ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?> <?= $escape($listing['title']) ?>">
+                  <?php if (!empty($listing['primaryImage'])): ?>
+                    <img class="product-card-photo" src="<?= $escape($listing['primaryImage']) ?>" alt="<?= $escape($listing['title']) ?>" loading="lazy">
+                  <?php else: ?>
+                    <span class="product-art-icon"><?= $escape($listing['icon']) ?></span>
+                  <?php endif; ?>
+                  <span class="product-art-tag"><?= $escape(tr($listing['condition'])) ?></span>
                 </a>
                 <div class="product-card-body">
-                  <span class="product-category"><?= $escape(tr($listing['categoryLabel'])) ?></span>
+                  <span class="product-category"><?= $escape(tr($listing['categoryLabel'])) ?><?php if (!empty($enhancedSchemaReady)): ?> · <?= (int)($listing['stockQuantity'] ?? 0) ?> <?= tr('in stock') ?><?php endif; ?></span>
                   <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>
                   <div class="product-card-bottom"><strong>€<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= tr('View item') ?> <span>↗</span></a></div>
                   <div class="product-seller"><?= tr('Listed by') ?> <?= $escape($listing['seller']) ?></div>
@@ -167,6 +418,7 @@ ob_start();
       </section>
     <?php endif; ?>
 </div>
+<script src="Views/assets/js/marketplace-store.js?v=1"></script>
 <?php
 $content = (string) ob_get_clean();
 $title = isset($selectedListing) && $selectedListing

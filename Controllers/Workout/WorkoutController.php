@@ -22,6 +22,20 @@ final class WorkoutController
 
     public function showPlans(): void
     {
+        $currentUser = $this->auth->getCurrentUser();
+        $csrfToken = $this->auth->getCsrfToken();
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $adminUser = $this->auth->requireRole('admin');
+            $retPlanId = filter_var($_POST['plan_id'] ?? null, FILTER_VALIDATE_INT);
+            $action = (string)($_POST['workout_action'] ?? '');
+            $dest = 'index.php?action=workouts';
+            if ($retPlanId !== false && $retPlanId > 0 && $action !== 'plan_delete' && $action !== 'plan_create') {
+                $dest .= '&plan_id=' . $retPlanId;
+            }
+            $this->handleManagementPost($adminUser->getId(), $dest);
+        }
+
         $level = $this->queryFilter('level', self::LEVELS);
         $goal = $this->queryFilter('goal', self::GOALS);
         $plans = $this->listPlans($level, $goal);
@@ -31,8 +45,10 @@ final class WorkoutController
             ? $this->getPlan($planId)
             : null;
         $exercises = $selectedPlan ? $this->listExercises((int)$selectedPlan['id']) : [];
+        $planSummary = $selectedPlan
+            ? $this->repo->summarizeExercises($exercises, (int)$selectedPlan['id'])
+            : ['exercise_count' => 0, 'total_sets' => 0, 'estimated_minutes' => 0, 'muscle_groups' => []];
         $currentPage = 'workouts';
-        $currentUser = $this->auth->getCurrentUser();
 
         ob_start();
         require __DIR__ . '/../../Views/Frontoffice/workout/workouts.php';
@@ -115,12 +131,12 @@ final class WorkoutController
         $this->repo->deleteExercise($id, $planId);
     }
 
-    private function handleManagementPost(int $createdBy): void
+    private function handleManagementPost(int $createdBy, string $redirectUrl = 'index.php?action=admin_workouts'): void
     {
         $csrfToken = $_POST['csrf_token'] ?? null;
         if (!is_string($csrfToken) || !$this->auth->verifyCsrfToken($csrfToken)) {
             AuthController::flash('Your form has expired. Reload the page and try again.', 'error');
-            $this->redirectToManager();
+            $this->redirectToManager($redirectUrl);
         }
 
         try {
@@ -174,7 +190,7 @@ final class WorkoutController
             AuthController::flash('Unable to save workout data. Check the values and try again.', 'error');
         }
 
-        $this->redirectToManager();
+        $this->redirectToManager($redirectUrl);
     }
 
     private function readPlan(int $id, int $createdBy): WorkoutPlan
@@ -281,9 +297,9 @@ final class WorkoutController
         return $number;
     }
 
-    private function redirectToManager(): void
+    private function redirectToManager(string $url = 'index.php?action=admin_workouts'): void
     {
-        header('Location: index.php?action=admin_workouts', true, 303);
+        header('Location: ' . $url, true, 303);
         exit;
     }
 }

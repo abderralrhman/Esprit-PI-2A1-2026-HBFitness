@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Recipe.php';
+require_once __DIR__ . '/RecipeStep.php';
+
 /**
  * Models/RecipeRepository.php
  * Nutrition module data access. Two entities:
@@ -41,13 +44,17 @@ final class RecipeRepository
 
         $sql = 'SELECT r.id, r.title, r.description, r.category, r.prep_minutes, r.servings,
                        r.calories, r.protein_g, r.carbs_g, r.fat_g, r.created_at, r.author_id,
-                       u.full_name AS author
+                       u.full_name AS author,
+                       COUNT(rs.id) AS steps_count
                 FROM recipes r
-                JOIN users u ON u.id = r.author_id';
+                JOIN users u ON u.id = r.author_id
+                LEFT JOIN recipe_steps rs ON rs.recipe_id = r.id';
         if ($conditions !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
-        $sql .= ' ORDER BY r.created_at DESC, r.id DESC';
+        $sql .= ' GROUP BY r.id, r.title, r.description, r.category, r.prep_minutes, r.servings,
+                           r.calories, r.protein_g, r.carbs_g, r.fat_g, r.created_at, r.author_id, u.full_name
+                  ORDER BY r.created_at DESC, r.id DESC';
 
         $statement = $this->pdo->prepare($sql);
         $statement->execute($parameters);
@@ -81,13 +88,13 @@ final class RecipeRepository
     /** @return array<int, array{id:int, file:string}> steps in the order they were added */
     public function steps(int $recipeId): array
     {
-        $statement = $this->pdo->prepare('SELECT id, `file` FROM recipe_steps WHERE recipe_id = ? ORDER BY id');
+        $statement = $this->pdo->prepare('SELECT id, recipe_id, `file` FROM recipe_steps WHERE recipe_id = ? ORDER BY id');
         $statement->execute([$recipeId]);
 
-        return array_map(static fn (array $row): array => [
-            'id' => (int)$row['id'],
-            'file' => $row['file'],
-        ], $statement->fetchAll());
+        return array_map(
+            static fn (array $row): array => RecipeStep::fromArray($row, $recipeId)->toArray(),
+            $statement->fetchAll()
+        );
     }
 
     /**
@@ -239,6 +246,26 @@ final class RecipeRepository
         }
     }
 
+    /** Adds a single validated media step to an existing recipe. */
+    public function addSingleStep(int $recipeId, string $file): int
+    {
+        $stmt = $this->pdo->prepare('INSERT INTO recipe_steps (recipe_id, file) VALUES (?, ?)');
+        $stmt->execute([$recipeId, $file]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    /** Deletes a single step from a recipe and returns its file path for safe reference-counted cleanup. */
+    public function deleteSingleStep(int $stepId, int $recipeId): ?string
+    {
+        $step = $this->findStep($stepId, $recipeId);
+        if (!$step) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare('DELETE FROM recipe_steps WHERE id = ? AND recipe_id = ?');
+        $stmt->execute([$stepId, $recipeId]);
+        return $stmt->rowCount() === 1 ? (string)$step['file'] : null;
+    }
+
     /**
      * Deletes a recipe (its steps are removed by the foreign key cascade).
      *
@@ -317,20 +344,6 @@ final class RecipeRepository
 
     private function formatRecipe(array $row): array
     {
-        return [
-            'id' => (int)$row['id'],
-            'title' => $row['title'],
-            'description' => $row['description'],
-            'category' => $row['category'],
-            'author_id' => (int)$row['author_id'],
-            'author' => $row['author'],
-            'prep_minutes' => (int)$row['prep_minutes'],
-            'servings' => (int)$row['servings'],
-            'calories' => (int)$row['calories'],
-            'protein_g' => (float)$row['protein_g'],
-            'carbs_g' => (float)$row['carbs_g'],
-            'fat_g' => (float)$row['fat_g'],
-            'date' => date('Y-m-d', strtotime((string)$row['created_at'])),
-        ];
+        return Recipe::fromArray($row)->toArray();
     }
 }

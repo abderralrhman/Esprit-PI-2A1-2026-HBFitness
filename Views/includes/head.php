@@ -263,16 +263,26 @@ $clientTranslationKeys = [
     'Revoke verification for this coach?',
     'Accessibility preferences saved.',
     'Accessibility preferences reset to defaults.',
+    'Please select a valid role.',
+    'Please select a valid status.',
+    'Local Catalog Fallback',
+    'Move this article to Trash?',
+    'Delete this step?',
+    'Delete this sponsor?',
+    'Delete this category?',
+    'Delete this listing?',
+    'Delete this cancelled booking?',
 ];
 $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $clientTranslationKeys));
 ?>
-<script>window.HBFitnessI18n = <?= json_encode($clientTranslations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
+<script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">window.HBFitnessI18n = <?= json_encode($clientTranslations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
 <link href="Views/assets/css/style.css?v=4" rel="stylesheet">
+<link href="Views/assets/css/csp_utilities.css?v=1" rel="stylesheet">
 <?php if ($isAdminLayout): ?>
 <link href="Views/assets/css/backoffice.css?v=6" rel="stylesheet">
 <?php else: ?>

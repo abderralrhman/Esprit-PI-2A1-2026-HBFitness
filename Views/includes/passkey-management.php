@@ -1,7 +1,7 @@
 <?php
 $passkeys = $passkeys ?? [];
 ?>
-<section class="mt-4 pt-4" style="border-top:1px solid var(--hb-border);"
+<section class="mt-4 pt-4 hb-border-t"
          data-passkey-management data-csrf-token="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <div class="eyebrow mb-1"><?= tr('Windows Hello and Passkeys') ?></div>
     <h2 class="h4 mb-2"><?= tr('Passkey sign-in') ?></h2>
@@ -10,8 +10,7 @@ $passkeys = $passkeys ?? [];
     <?php if (!empty($passkeys)): ?>
         <div class="list-group mb-3">
             <?php foreach ($passkeys as $passkey): ?>
-                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
-                     style="background:#0D0D10;color:var(--hb-text);border-color:var(--hb-border);">
+                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 hb-surface-input-dark">
                     <div>
                         <strong><?= htmlspecialchars((string)$passkey['device_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                         <div class="small text-silver">
