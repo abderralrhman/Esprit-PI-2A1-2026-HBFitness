@@ -80,8 +80,8 @@ ob_start();
                         <span class="text-white"><?= $e(tr((string)$row['category'])) ?></span>
                         <strong class="text-success"><?= (int)$row['reused_count'] ?></strong>
                     </div>
-                    <div class="progress" style="height:8px;background:#0D0D10;">
-                        <div class="progress-bar bg-success" style="width:<?= $pct ?>%;"></div>
+                    <div class="progress hb-progress-8">
+                        <div class="progress-bar bg-success" data-hb-width="<?= $pct ?>"></div>
                     </div>
                 </div>
             <?php endforeach; ?>

@@ -8,7 +8,7 @@ declare(strict_types=1);
 $e = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ob_start();
 ?>
-<div class="container py-5" style="max-width:860px;">
+<div class="container py-5 hb-mw-860">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <div>
             <div class="eyebrow mb-1"><?= tr('Account Updates') ?></div>

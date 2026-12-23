@@ -23,4 +23,10 @@ final class Exercise
     public function getRestSeconds(): int { return $this->restSeconds; }
     public function getVideoUrl(): ?string { return $this->videoUrl; }
     public function getPlanId(): int { return $this->planId; }
+
+    public function getEstimatedDurationSeconds(): int
+    {
+        $sets = max(1, $this->sets);
+        return ($sets * 45) + (max(0, $sets - 1) * max(0, $this->restSeconds));
+    }
 }

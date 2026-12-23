@@ -78,16 +78,14 @@ function showBlogToast(message, isError = false) {
     if (!toast) {
         toast = document.createElement('div');
         toast.id = 'hb-blog-toast';
-        toast.style.cssText = 'position:fixed;bottom:1.25rem;inset-inline-end:1.25rem;z-index:1100;padding:0.75rem 1.15rem;border-radius:10px;font-size:0.88rem;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,0.45);transition:opacity 0.25s ease;';
+        toast.className = 'hb-blog-toast';
         document.body.appendChild(toast);
     }
-    toast.style.background = isError ? '#910329' : '#1A1A1D';
-    toast.style.border = `1px solid ${isError ? '#E8405E' : '#10B981'}`;
-    toast.style.color = '#FFFFFF';
+    toast.classList.toggle('is-error', Boolean(isError));
     toast.textContent = message;
-    toast.style.opacity = '1';
+    toast.classList.add('is-visible');
     clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+    toast._timer = setTimeout(() => { toast.classList.remove('is-visible'); }, 3000);
 }
 
 function initAjaxEngagement() {

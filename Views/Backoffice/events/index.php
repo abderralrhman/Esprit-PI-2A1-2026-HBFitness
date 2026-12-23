@@ -394,8 +394,7 @@ ob_start();
 
                 <div
                     class="ecc-progress-fill"
-                    style="width: <?= $overallUsage ?>%"
-                ></div>
+                 data-hb-width="<?= $overallUsage ?>"></div>
 
             </div>
 
@@ -853,7 +852,7 @@ ob_start();
                                         src="<?= $escape($sponsorLogo) ?>"
                                         alt="<?= $escape($sponsorName) ?> logo"
                                         loading="lazy"
-                                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;"
+                                        data-fallback-next="1"
                                     >
 
                                 <?php endif; ?>
@@ -965,8 +964,7 @@ ob_start();
 
                                 <div
                                     class="ecc-registration-fill"
-                                    style="width: <?= $percentage ?>%"
-                                ></div>
+                                 data-hb-width="<?= $percentage ?>"></div>
 
                             </div>
 
@@ -1109,7 +1107,7 @@ ob_start();
 
                                         action="index.php?action=admin_delete_event&amp;id=<?= $eventId ?>"
 
-                                        onsubmit="return confirm('Are you sure you want to delete this event?');"
+                                        data-confirm="Are you sure you want to delete this event?"
                                     >
 
                                         <input

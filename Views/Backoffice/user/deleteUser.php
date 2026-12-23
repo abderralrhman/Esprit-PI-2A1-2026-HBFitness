@@ -7,7 +7,7 @@
 ob_start();
 $isSelf = $targetUser->getId() === $currentUser->getId();
 ?>
-<div class="hb-card mx-auto" style="max-width:600px;border-top:5px solid var(--hb-crimson);">
+<div class="hb-card mx-auto hb-delete-user-card">
     <div class="eyebrow mb-1"><?= tr('User CRUD · Delete Confirmation') ?></div>
     <h2 class="h4 text-uppercase mb-3">
         <i class="fa-solid fa-triangle-exclamation text-coral me-2"></i><?= tr('Delete User #') ?><?= $targetUser->getId() ?>
@@ -24,7 +24,7 @@ $isSelf = $targetUser->getId() === $currentUser->getId();
         </div>
     <?php endif; ?>
 
-    <div class="p-3 rounded-3 mb-4" style="background:#0D0D10;border:1px solid var(--hb-border);">
+    <div class="p-3 rounded-3 mb-4 hb-surface-dark">
         <div class="d-flex align-items-center gap-3">
             <div class="hb-avatar"><?= htmlspecialchars($targetUser->getInitials(), ENT_QUOTES, 'UTF-8') ?></div>
             <div>

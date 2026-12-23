@@ -27,7 +27,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
             <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="fo-brand-img">
             <div>
                 <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
-                <small class="d-block eyebrow d-none d-xxl-block" style="font-size:0.62rem;"><?= tr('Train smart. Reuse more.') ?></small>
+                <small class="d-block eyebrow d-none d-xxl-block hb-fs-62"><?= tr('Train smart. Reuse more.') ?></small>
             </div>
         </a>
 
@@ -36,7 +36,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
         </button>
 
         <div class="collapse navbar-collapse" id="foNavMenu">
-            <ul class="navbar-nav mx-auto gap-0 align-items-xl-center" style="font-size:0.82rem;">
+            <ul class="navbar-nav mx-auto gap-0 align-items-xl-center hb-fs-82">
                 <?php if (!$isAuthenticated): ?>
                     <li class="nav-item">
                         <a class="nav-link <?= $isActive('home') ?>" href="index.php?action=home">
@@ -137,12 +137,7 @@ $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 's
                     </span>
                 <?php endif; ?>
                 <?php if ($isAuthenticated): ?>
-                    <?php
-                    if (empty($_SESSION['csrf_token'])) {
-                        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                    }
-                    $navLogoutCsrf = (string)$_SESSION['csrf_token'];
-                    ?>
+                    <?php $navLogoutCsrf = (string)($csrfToken ?? (function_exists('hb_csrf_token') ? hb_csrf_token() : '')); ?>
                     <form method="POST" action="index.php?action=logout" class="d-inline m-0">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($navLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
                         <button type="submit" class="btn btn-hb-outline btn-sm">

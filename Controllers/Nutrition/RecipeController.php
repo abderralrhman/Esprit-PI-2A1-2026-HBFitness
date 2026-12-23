@@ -371,6 +371,7 @@ final class RecipeController
         $recipes     = $recipeRepository->recipes($activeCategory !== '' ? $activeCategory : null, $search);
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
         $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'recipes';
         require __DIR__ . '/../../Views/Frontoffice/nutrition/recipes.php';
         break;
@@ -653,6 +654,195 @@ final class RecipeController
             AuthController::flash('Recipe deleted.');
         }
         header('Location: ' . $back);
+        exit;
+
+    case 'fo_create_recipe':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+            header('Location: index.php?action=recipes');
+            exit;
+        }
+        $old = $this->fromPost($_POST);
+        $errors = $this->validate($old);
+        $savedFiles = [];
+        if ($errors === []) {
+            [$savedFiles, $uploadErr] = $this->storeUploads($_FILES['step_files'] ?? null);
+            if ($uploadErr !== null) {
+                $errors['step_files'] = $uploadErr;
+            }
+        }
+        if ($errors !== []) {
+            $this->deleteFiles($savedFiles);
+            AuthController::flash((string)reset($errors), 'error');
+            header('Location: index.php?action=recipes');
+            exit;
+        }
+        $newId = (new RecipeRepository($pdo))->create($this->normalized($old), $currentUser->getId(), $savedFiles);
+        AuthController::flash('Recipe created.');
+        header('Location: index.php?action=recipe_details&id=' . $newId);
+        exit;
+
+    case 'fo_edit_recipe':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $rid = (int)($_POST['id'] ?? 0);
+        $recipeRepository = new RecipeRepository($pdo);
+        $target = $recipeRepository->find($rid);
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } elseif (!$target || !$this->canManage($currentUser, $target)) {
+            AuthController::flash('Recipe not found or access denied.', 'error');
+        } else {
+            $old = $this->fromPost($_POST);
+            $errors = $this->validate($old);
+            $savedFiles = [];
+            if ($errors === []) {
+                [$savedFiles, $uploadErr] = $this->storeUploads($_FILES['step_files'] ?? null);
+                if ($uploadErr !== null) {
+                    $errors['step_files'] = $uploadErr;
+                }
+            }
+            if ($errors !== []) {
+                $this->deleteFiles($savedFiles);
+                AuthController::flash((string)reset($errors), 'error');
+            } else {
+                $removed = $recipeRepository->update($rid, $this->normalized($old), $savedFiles, []);
+                if (is_array($removed)) {
+                    $this->deleteFiles($removed, $pdo);
+                }
+                AuthController::flash('Recipe updated.');
+            }
+        }
+        header('Location: index.php?action=recipe_details&id=' . $rid);
+        exit;
+
+    case 'fo_edit_recipe_step':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $rid = (int)($_POST['recipe_id'] ?? 0);
+        $stepId = (int)($_POST['step_id'] ?? 0);
+        $recipeRepository = new RecipeRepository($pdo);
+        $target = $recipeRepository->find($rid);
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } elseif (!$target || !$this->canManage($currentUser, $target)) {
+            AuthController::flash('Recipe step not found or access denied.', 'error');
+        } else {
+            [$newFile, $uploadErr] = $this->storeSingleUpload($_FILES['step_file'] ?? null);
+            if ($uploadErr !== null || $newFile === null) {
+                AuthController::flash((string)($uploadErr ?? 'Please select a replacement file.'), 'error');
+            } else {
+                $oldFile = $recipeRepository->replaceStepFile($stepId, $rid, $newFile);
+                if ($oldFile === null) {
+                    $this->deleteFiles([$newFile]);
+                    AuthController::flash('Recipe step not found or access denied.', 'error');
+                } else {
+                    if ($oldFile !== $newFile) {
+                        $this->deleteFiles([$oldFile], $pdo);
+                    }
+                    AuthController::flash('Recipe step updated successfully.');
+                }
+            }
+        }
+        header('Location: index.php?action=recipe_details&id=' . $rid);
+        exit;
+
+    case 'fo_add_recipe_step':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $rid = (int)($_POST['recipe_id'] ?? 0);
+        $recipeRepository = new RecipeRepository($pdo);
+        $target = $recipeRepository->find($rid);
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } elseif (!$target || !$this->canManage($currentUser, $target)) {
+            AuthController::flash('Recipe not found or access denied.', 'error');
+        } else {
+            [$newFile, $uploadErr] = $this->storeSingleUpload($_FILES['step_file'] ?? null);
+            if ($uploadErr !== null || $newFile === null) {
+                AuthController::flash((string)($uploadErr ?? 'Please select a file.'), 'error');
+            } else {
+                $recipeRepository->addSingleStep($rid, $newFile);
+                AuthController::flash('Recipe step added.');
+            }
+        }
+        header('Location: index.php?action=recipe_details&id=' . $rid);
+        exit;
+
+    case 'fo_delete_recipe_step':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $rid = (int)($_POST['recipe_id'] ?? 0);
+        $stepId = (int)($_POST['step_id'] ?? 0);
+        $recipeRepository = new RecipeRepository($pdo);
+        $target = $recipeRepository->find($rid);
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } elseif (!$target || !$this->canManage($currentUser, $target)) {
+            AuthController::flash('Recipe step not found or access denied.', 'error');
+        } else {
+            $removedFile = $recipeRepository->deleteSingleStep($stepId, $rid);
+            if ($removedFile === null) {
+                AuthController::flash('Recipe step not found or access denied.', 'error');
+            } else {
+                $this->deleteFiles([$removedFile], $pdo);
+                AuthController::flash('Recipe step deleted.');
+            }
+        }
+        header('Location: index.php?action=recipe_details&id=' . $rid);
+        exit;
+
+    case 'fo_delete_recipe':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            $recipeRepository = new RecipeRepository($pdo);
+            $target = $recipeRepository->find((int)($_POST['id'] ?? 0));
+            if (!$target || !$this->canManage($currentUser, $target)) {
+                AuthController::flash('Recipe not found or access denied.', 'error');
+            } else {
+                $removed = $recipeRepository->delete($target['id']);
+                if ($removed !== null) {
+                    $this->deleteFiles($removed, $pdo);
+                }
+                AuthController::flash('Recipe deleted.');
+            }
+        }
+        header('Location: index.php?action=recipes');
         exit;
         }
     }

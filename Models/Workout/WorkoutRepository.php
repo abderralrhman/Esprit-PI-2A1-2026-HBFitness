@@ -30,13 +30,17 @@ final class WorkoutRepository
         $sql = '
             SELECT p.id, p.title, p.`level`, p.goal, p.duration_weeks, p.created_at,
                    u.full_name AS creator_name,
-                   (SELECT COUNT(*) FROM exercises e WHERE e.plan_id = p.id) AS exercise_count
+                   COUNT(e.id) AS exercise_count,
+                   COALESCE(SUM(e.sets), 0) AS total_sets,
+                   CEIL(COALESCE(SUM(e.sets * 45 + GREATEST(e.sets - 1, 0) * e.rest_seconds), 0) / 60) AS estimated_minutes
             FROM workout_plans p
             INNER JOIN users u ON u.id = p.created_by
+            LEFT JOIN exercises e ON e.plan_id = p.id
         ';
         if ($conditions !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
+        $sql .= ' GROUP BY p.id, p.title, p.`level`, p.goal, p.duration_weeks, p.created_at, u.full_name';
         $sql .= ' ORDER BY p.created_at DESC, p.id DESC';
 
         $statement = $this->db->prepare($sql);
@@ -62,13 +66,61 @@ final class WorkoutRepository
     public function listExercises(int $planId): array
     {
         $statement = $this->db->prepare('
-            SELECT id, name, muscle_group, sets, reps, rest_seconds, video_url
-            FROM exercises
-            WHERE plan_id = :plan_id
-            ORDER BY id ASC
+            SELECT e.id, e.name, e.muscle_group, e.sets, e.reps, e.rest_seconds, e.video_url,
+                   p.title AS plan_title
+            FROM exercises e
+            INNER JOIN workout_plans p ON p.id = e.plan_id
+            WHERE e.plan_id = :plan_id
+            ORDER BY e.id ASC
         ');
         $statement->execute(['plan_id' => $planId]);
         return $statement->fetchAll();
+    }
+
+    /**
+     * Computes aggregate workout training metrics using Exercise domain entities.
+     * Estimate assumes ~45s work per set plus configured rest intervals between sets.
+     *
+     * @return array{exercise_count: int, total_sets: int, estimated_minutes: int, muscle_groups: list<string>}
+     */
+    public function summarizeExercises(array $exercises, int $planId = 0): array
+    {
+        if ($exercises === []) {
+            return [
+                'exercise_count' => 0,
+                'total_sets' => 0,
+                'estimated_minutes' => 0,
+                'muscle_groups' => [],
+            ];
+        }
+
+        $totalSets = 0;
+        $estSec = 0;
+        $muscles = [];
+        foreach ($exercises as $row) {
+            $entity = new Exercise(
+                isset($row['id']) ? (int)$row['id'] : null,
+                (string)($row['name'] ?? ''),
+                trim((string)($row['muscle_group'] ?? '')),
+                max(1, (int)($row['sets'] ?? 1)),
+                (string)($row['reps'] ?? '10'),
+                max(0, (int)($row['rest_seconds'] ?? 0)),
+                isset($row['video_url']) ? (string)$row['video_url'] : null,
+                $planId
+            );
+            $totalSets += $entity->getSets();
+            $estSec += $entity->getEstimatedDurationSeconds();
+            if ($entity->getMuscleGroup() !== '') {
+                $muscles[$entity->getMuscleGroup()] = true;
+            }
+        }
+
+        return [
+            'exercise_count' => count($exercises),
+            'total_sets' => $totalSets,
+            'estimated_minutes' => max(1, (int)ceil($estSec / 60)),
+            'muscle_groups' => array_keys($muscles),
+        ];
     }
 
     public function addPlan(WorkoutPlan $plan): void

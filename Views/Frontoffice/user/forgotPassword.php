@@ -11,7 +11,7 @@ $old    = $old ?? [];
 <div class="container py-4">
     <div class="hb-card fo-auth-card">
         <div class="text-center mb-4">
-            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;" class="mb-2">
+            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="mb-2 hb-logo-48">
             <div class="eyebrow mb-1"><?= tr('Local Demo') ?></div>
             <h1 class="h2 text-uppercase mb-1"><?= tr('Forgot Password?') ?></h1>
             <p class="text-silver small mb-0"><?= tr('Enter your account email. Reset messages go to the local Mailpit inbox, not to real email.') ?></p>

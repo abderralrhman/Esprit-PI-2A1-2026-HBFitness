@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../Models/Blog/CategoryTagRepository.php';
 require_once __DIR__ . '/BlogAuthAdapter.php';
-require_once __DIR__ . '/BlogContentService.php';
+require_once __DIR__ . '/../../Services/BlogContentService.php';
 
 /**
  * Controllers/Blog/CategoryTagController.php

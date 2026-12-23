@@ -40,7 +40,7 @@ ob_start();
                 <div class="hb-stat-value" data-count="<?= (int)($stats['coach_articles'] ?? 0) ?>"><?= (int)($stats['coach_articles'] ?? 0) ?></div>
                 <div class="hb-stat-label"><?= tr('Coach Articles') ?></div>
             </div>
-            <div class="hb-stat-icon" style="color:#fbbf24;background:rgba(245,158,11,0.14);"><i class="fa-solid fa-medal"></i></div>
+            <div class="hb-stat-icon hb-badge-amber-soft"><i class="fa-solid fa-medal"></i></div>
         </div>
     </div>
     <div class="col-sm-6 col-xl-3">
@@ -76,13 +76,13 @@ ob_start();
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 text-center h-100">
-            <div class="h4 mb-0 fw-bold" style="color:#fbbf24;"><?= (int)($kpi['draft_articles'] ?? 0) ?> / <?= (int)($kpi['scheduled_articles'] ?? 0) ?></div>
+            <div class="h4 mb-0 fw-bold hb-accent-amber"><?= (int)($kpi['draft_articles'] ?? 0) ?> / <?= (int)($kpi['scheduled_articles'] ?? 0) ?></div>
             <div class="small text-muted-hb"><?= tr('Drafts / Scheduled') ?></div>
         </div>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
         <div class="hb-card p-3 text-center h-100">
-            <div class="h4 mb-0 fw-bold" style="color:#38bdf8;"><?= (int)($kpi['featured_articles'] ?? 0) ?></div>
+            <div class="h4 mb-0 fw-bold hb-accent-sky"><?= (int)($kpi['featured_articles'] ?? 0) ?></div>
             <div class="small text-muted-hb"><i class="fa-solid fa-star me-1"></i><?= tr('Featured') ?></div>
         </div>
     </div>
@@ -140,7 +140,7 @@ ob_start();
                     <span class="text-muted-hb"><?= (int)$bc['cnt'] ?></span>
                 </div>
                 <div class="hb-bar-track">
-                    <div class="hb-bar-fill" style="width:<?= $pct ?>%;background:<?= htmlspecialchars((string)($bc['color'] ?: '#E8405E'), ENT_QUOTES, 'UTF-8') ?>;"></div>
+                    <div class="hb-bar-fill" data-hb-width="<?= $pct ?>" data-hb-bg="<?= htmlspecialchars((string)($bc['color'] ?: '#E8405E'), ENT_QUOTES, 'UTF-8') ?>"></div>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -223,7 +223,7 @@ ob_start();
             <?php else: ?>
                 <div class="d-flex flex-column gap-3">
                     <?php foreach ($recentComments as $c): ?>
-                        <div class="p-3 rounded-3" style="background:rgba(255,255,255,0.03);border:1px solid var(--hb-border);">
+                        <div class="p-3 rounded-3 hb-surface-subtle">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <strong class="small text-white">
                                     <?= htmlspecialchars($c->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>

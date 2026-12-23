@@ -12,10 +12,10 @@ $backRoute      = $isAdminContext
 ob_start();
 ?>
 <section class="<?= $isAdminContext ? '' : 'container py-5' ?>">
-    <div class="mx-auto" style="max-width: 720px;">
+    <div class="mx-auto hb-mw-720">
         <?php if ($isAdminContext): ?>
             <nav aria-label="<?= htmlspecialchars(tr('Breadcrumb'), ENT_QUOTES, 'UTF-8') ?>" class="mb-3">
-                <ol class="breadcrumb small mb-0" style="--bs-breadcrumb-divider-color:var(--hb-muted);">
+                <ol class="breadcrumb small mb-0 hb-breadcrumb-muted">
                     <li class="breadcrumb-item"><a href="index.php?action=admin_blog_dashboard" class="text-silver text-decoration-none"><?= tr('Blog Overview') ?></a></li>
                     <li class="breadcrumb-item"><a href="index.php?action=admin_comments" class="text-silver text-decoration-none"><?= tr('Moderate Comments') ?></a></li>
                     <li class="breadcrumb-item active text-white" aria-current="page"><?= tr('Edit Comment') ?> #<?= $comment->getId() ?></li>
@@ -29,7 +29,7 @@ ob_start();
         </div>
 
         <div class="hb-card reveal">
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Update Comment #') ?><?= $comment->getId() ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Update Comment #') ?><?= $comment->getId() ?></span>
             <h1 class="h3 mt-1 mb-2"><?= tr('Edit Comment') ?></h1>
             <p class="text-silver small mb-4">
                 <?= tr('Related Article:') ?>

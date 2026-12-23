@@ -63,6 +63,9 @@ final class SessionController
         $currentUser = $authController->getCurrentUser();
         $sessionRepository = new SessionRepository($pdo);
         $upcoming = $sessionRepository->upcoming();
+        $coaches = ($currentUser && in_array($currentUser->getRoleName(), ['admin', 'coach'], true))
+            ? $sessionRepository->coaches()
+            : [];
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
         $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
         $csrfToken = $authController->getCsrfToken();
@@ -70,10 +73,87 @@ final class SessionController
         require __DIR__ . '/../../Views/Frontoffice/coaching/sessions.php';
         break;
 
+    case 'fo_create_session':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            $postData = $_POST;
+            if ($currentUser->getRoleName() === 'coach') {
+                $postData['coach_id'] = (string)$currentUser->getId();
+            }
+            $errs = $this->validate($postData);
+            if ($errs !== []) {
+                AuthController::flash(reset($errs), 'error');
+            } else {
+                $this->sessions->create($this->normalized($postData));
+                AuthController::flash('Training session created.');
+            }
+        }
+        header('Location: index.php?action=sessions');
+        exit;
+
+    case 'fo_edit_session':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $sid = (int)($_POST['id'] ?? 0);
+        $existing = $this->sessions->find($sid);
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } elseif (!$existing || !$this->updatableFor($currentUser, $existing)) {
+            AuthController::flash('Session not found or access denied.', 'error');
+        } else {
+            $postData = $_POST;
+            if ($currentUser->getRoleName() === 'coach') {
+                $postData['coach_id'] = (string)$currentUser->getId();
+            }
+            $errs = $this->validate($postData);
+            if ($errs !== []) {
+                AuthController::flash(reset($errs), 'error');
+            } else {
+                try {
+                    $this->sessions->update($sid, $this->normalized($postData));
+                    AuthController::flash('Training session updated.');
+                } catch (DomainException $error) {
+                    AuthController::flash($error->getMessage(), 'error');
+                }
+            }
+        }
+        header('Location: index.php?action=sessions');
+        exit;
+
+    case 'fo_delete_session':
+        $currentUser = $authController->requireRole('admin');
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            try {
+                $this->sessions->delete((int)($_POST['id'] ?? 0));
+                AuthController::flash('Training session deleted.');
+            } catch (DomainException $error) {
+                AuthController::flash($error->getMessage(), 'error');
+            }
+        }
+        header('Location: index.php?action=sessions');
+        exit;
+
     case 'my_bookings':
         $currentUser = $authController->requireAuth();
         $sessionRepository = new SessionRepository($pdo);
         $bookings = $sessionRepository->bookingsForUser($currentUser->getId());
+        $upcomingSessions = $sessionRepository->upcoming();
         $csrfToken = $authController->getCsrfToken();
         $currentPage = 'sessions';
         require __DIR__ . '/../../Views/Frontoffice/coaching/bookings.php';
@@ -122,6 +202,38 @@ final class SessionController
                 (new QrCheckinRepository($pdo))->revokeToken('session', $cancelledSessionId, $currentUser->getId());
             }
             AuthController::flash($cancelled ? 'Your booking has been cancelled.' : 'No cancellable upcoming booking was found.', $cancelled ? 'success' : 'error');
+        }
+        header('Location: index.php?action=my_bookings');
+        exit;
+
+    case 'reschedule_booking':
+        $currentUser = $authController->requireAuth();
+        HttpHelper::requirePost();
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            $fromSessionId = (int)($_POST['from_session_id'] ?? 0);
+            $toSessionId = (int)($_POST['to_session_id'] ?? 0);
+            try {
+                $this->sessions->reschedule($fromSessionId, $toSessionId, $currentUser->getId());
+                require_once __DIR__ . '/../../Models/Shared/QrCheckinRepository.php';
+                (new QrCheckinRepository($pdo))->revokeToken('session', $fromSessionId, $currentUser->getId());
+                require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+                (new AdvancedFeaturesRepository($pdo))->notify(
+                    $currentUser->getId(),
+                    'booking',
+                    'Booking Rescheduled',
+                    'Your coaching session booking has been rescheduled to a new session.',
+                    'index.php?action=my_bookings',
+                    'bk_resched_' . $currentUser->getId() . '_' . $fromSessionId . '_' . $toSessionId
+                );
+                AuthController::flash('Your booking has been rescheduled successfully.');
+            } catch (DomainException $error) {
+                AuthController::flash($error->getMessage(), 'error');
+            } catch (Throwable $error) {
+                error_log('[Session reschedule] ' . $error->getMessage());
+                AuthController::flash('The booking could not be rescheduled. Please try again.', 'error');
+            }
         }
         header('Location: index.php?action=my_bookings');
         exit;
@@ -289,9 +401,35 @@ final class SessionController
             exit;
         }
         $bookings = $sessionRepository->bookingsForSession($session->getId());
+        $csrfToken = $authController->getCsrfToken();
         $currentPage = 'admin_sessions';
         require __DIR__ . '/../../Views/Backoffice/coaching/sessionBookings.php';
         break;
+
+    case 'admin_delete_booking':
+    case 'coach_delete_booking':
+        $currentUser = $authController->requireAuth();
+        if (!in_array($currentUser->getRoleName(), ['admin', 'coach'], true)) {
+            http_response_code(403);
+            echo '403 Access Denied';
+            break;
+        }
+        HttpHelper::requirePost();
+        $sessionId = (int)($_POST['session_id'] ?? 0);
+        $redirectAction = $currentUser->getRoleName() === 'admin' ? 'admin_session_bookings' : 'coach_session_bookings';
+        if (!$authController->verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            AuthController::flash('Your form has expired. Please try again.', 'error');
+        } else {
+            $bookingId = (int)($_POST['booking_id'] ?? 0);
+            $coachScope = $currentUser->getRoleName() === 'admin' ? null : $currentUser->getId();
+            $deleted = (new SessionRepository($pdo))->deleteCancelledBooking($bookingId, $coachScope);
+            AuthController::flash(
+                $deleted ? 'Cancelled booking deleted.' : 'Only cancelled bookings without check-in attendance can be deleted.',
+                $deleted ? 'success' : 'error'
+            );
+        }
+        header('Location: index.php?action=' . $redirectAction . '&id=' . $sessionId);
+        exit;
 
         }
     }

@@ -37,7 +37,7 @@ class Database
         if (self::$pdo === null) {
             $host     = getenv('HBFITESS_DB_HOST') ?: 'localhost';
             $port     = getenv('HBFITESS_DB_PORT') ?: '';
-            $dbname   = getenv('HBFITESS_DB_NAME') ?: 'hbfitess_unified_dev';
+            $dbname   = getenv('HBFITESS_DB_NAME') ?: 'hbfitess_db';
             $username = getenv('HBFITESS_DB_USER') ?: 'root';
             $password = getenv('HBFITESS_DB_PASS') !== false ? (string)getenv('HBFITESS_DB_PASS') : '';
 

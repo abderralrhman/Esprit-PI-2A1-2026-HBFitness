@@ -6,7 +6,7 @@ $title = 'Add Comment — HB FITNESS Blog';
 ob_start();
 ?>
 <section class="container py-5">
-    <div class="mx-auto" style="max-width: 720px;">
+    <div class="mx-auto hb-mw-720">
         <div class="mb-3">
             <a href="index.php?action=article_details&id=<?= $article->getId() ?>" class="btn btn-hb-outline btn-sm">
                 <i class="fa-solid fa-arrow-left me-1"></i><?= tr('Back to Article') ?>
@@ -14,7 +14,7 @@ ob_start();
         </div>
 
         <div class="hb-card reveal">
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('New Community Comment') ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('New Community Comment') ?></span>
             <h1 class="h3 mt-1 mb-2"><?= tr('Comment on Article') ?></h1>
             <p class="text-silver small mb-4">
                 <?= tr('Article:') ?> <strong class="text-white"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></strong>

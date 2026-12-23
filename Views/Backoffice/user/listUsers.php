@@ -85,14 +85,14 @@ ob_start();
                         <td><strong>#<?= $u->getId() ?></strong></td>
                         <td>
                             <div class="d-flex align-items-center gap-2">
-                                <div class="hb-avatar" style="width:36px;height:36px;font-size:0.82rem;">
+                                <div class="hb-avatar hb-avatar-36">
                                     <?= htmlspecialchars($u->getInitials(), ENT_QUOTES, 'UTF-8') ?>
                                 </div>
                                 <div>
                                     <div class="fw-bold">
                                         <?= htmlspecialchars($u->getFullName(), ENT_QUOTES, 'UTF-8') ?>
                                         <?php if ($isSelf): ?>
-                                            <span class="hb-badge hb-badge-admin ms-1" style="font-size:0.62rem;"><?= tr('YOU') ?></span>
+                                            <span class="hb-badge hb-badge-admin ms-1 hb-fs-62"><?= tr('YOU') ?></span>
                                         <?php endif; ?>
                                     </div>
                                     <small class="text-silver"><?= htmlspecialchars($u->getEmail(), ENT_QUOTES, 'UTF-8') ?></small>

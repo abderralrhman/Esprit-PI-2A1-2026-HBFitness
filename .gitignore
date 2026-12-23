@@ -18,6 +18,12 @@ node_modules/
 !/uploads/recipes/
 /uploads/recipes/*
 !/uploads/recipes/.htaccess
+!/uploads/marketplace/
+/uploads/marketplace/*
+!/uploads/marketplace/.htaccess
+!/uploads/sponsors/
+/uploads/sponsors/*
+!/uploads/sponsors/.htaccess
 Views/assets/uploads/*
 !Views/assets/uploads/blog/
 Views/assets/uploads/blog/*

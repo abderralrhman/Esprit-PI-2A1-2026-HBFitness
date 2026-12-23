@@ -1,5 +1,16 @@
 /* Views/assets/js/events-sponsors-admin.js — Extracted from Events & Sponsors Backoffice Views */
 
+/* CSP-safe image fallback handler (replaces inline onerror attributes) */
+document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (img && img.tagName === 'IMG' && img.getAttribute('data-fallback-next') === '1') {
+        img.hidden = true;
+        if (img.nextElementSibling) {
+            img.nextElementSibling.hidden = false;
+        }
+    }
+}, true);
+
 /* === Views/Backoffice/events/index.php === */
 (function () {
 

@@ -2,14 +2,14 @@
 declare(strict_types=1);
 
 /**
- * Controllers/Blog/BlogContentService.php
- * Reusable Blog helper for:
+ * Services/BlogContentService.php
+ * Reusable Blog domain & content service for:
  *  - Safe server-side Markdown rendering (XSS-proof, zero third-party deps)
  *  - Reading-time estimation & URL slug generation
  *  - Secure cover image upload/cleanup (MIME + getimagesize + random filename)
  *  - Structured interactive block parsing & validation
  *  - CSV formula-injection neutralization
- *  - Future cross-module integration hooks (Nutrition / Workout / Events / Coaching)
+ *  - Cross-module integration hooks (Nutrition / Workout / Events / Coaching)
  */
 class BlogContentService
 {
@@ -227,7 +227,7 @@ class BlogContentService
             return ['filename' => null, 'error' => 'The uploaded file is not a valid image.'];
         }
 
-        $uploadDir = __DIR__ . '/../../Views/assets/uploads/blog';
+        $uploadDir = __DIR__ . '/../Views/assets/uploads/blog';
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
             return ['filename' => null, 'error' => 'Unable to prepare upload directory.'];
         }
@@ -252,7 +252,7 @@ class BlogContentService
         if ($safe !== $filename || str_contains($safe, '..')) {
             return;
         }
-        $path = __DIR__ . '/../../Views/assets/uploads/blog/' . $safe;
+        $path = __DIR__ . '/../Views/assets/uploads/blog/' . $safe;
         if (is_file($path)) {
             @unlink($path);
         }
@@ -353,7 +353,7 @@ class BlogContentService
     {
         return [
             'recipe_id'          => $recipeId,
-            'nutrition_enabled'  => false, // Enable once Nutrition module is merged into this branch
+            'nutrition_enabled'  => false,
             'workout_enabled'    => false,
             'events_enabled'     => false,
             'coaching_enabled'   => false,

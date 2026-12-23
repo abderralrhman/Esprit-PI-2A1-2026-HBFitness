@@ -20,7 +20,7 @@ class CommentController
     public function __construct(?BlogAuthAdapter $auth = null, ?CommentRepository $repo = null)
     {
         $this->auth = $auth ?? new BlogAuthAdapter();
-        $this->repo = $repo ?? new CommentRepository($this->auth);
+        $this->repo = $repo ?? new CommentRepository();
     }
 
     /** @return Comment[] */
@@ -68,47 +68,78 @@ class CommentController
 
     public function createComment(array $post, array $currentUser): array
     {
-        return $this->repo->createComment($post, $currentUser);
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['Invalid security token. Please refresh and try again.'];
+        }
+        $errors = $this->repo->createComment($post, $currentUser);
+        if (empty($errors)) {
+            $_SESSION['last_comment_ts'] = time();
+        }
+        return $errors;
     }
 
     public function updateComment(int $id, array $post, array $currentUser): array
     {
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['Invalid security token. Please refresh and try again.'];
+        }
         return $this->repo->updateComment($id, $post, $currentUser);
     }
 
     public function deleteComment(int $id, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->deleteComment($id, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token. Please try again.'];
+        }
+        return $this->repo->deleteComment($id, $currentUser);
     }
 
     public function toggleCommentLike(int $commentId, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->toggleCommentLike($commentId, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['ok' => false, 'error' => 'Invalid security token.'];
+        }
+        return $this->repo->toggleCommentLike($commentId, $currentUser);
     }
 
     public function reportComment(int $commentId, array $post, array $currentUser): array
     {
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['Invalid security token.'];
+        }
         return $this->repo->reportComment($commentId, $post, $currentUser);
     }
 
     public function togglePin(int $commentId, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->togglePin($commentId, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->togglePin($commentId, $currentUser);
     }
 
     public function moderateComment(int $commentId, string $action, array $currentUser, ?string $csrfToken, string $note = ''): array
     {
-        return $this->repo->moderateComment($commentId, $action, $currentUser, $csrfToken, $note);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->moderateComment($commentId, $action, $currentUser, $note);
     }
 
     public function resolveReport(int $reportId, string $decision, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->resolveReport($reportId, $decision, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->resolveReport($reportId, $decision, $currentUser);
     }
 
     public function bulkModerate(array $commentIds, string $action, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->bulkModerate($commentIds, $action, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->bulkModerate($commentIds, $action, $currentUser);
     }
 
     public static function canManageComment(Comment $comment, ?array $user): bool

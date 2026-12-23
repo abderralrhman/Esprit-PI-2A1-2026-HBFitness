@@ -92,7 +92,7 @@ final class EventModuleRequest
         ob_start();
         ?>
         <div class="container py-5">
-            <div class="hb-card mx-auto" style="max-width: 42rem">
+            <div class="hb-card mx-auto hb-mw-42rem">
                 <h1 class="h4">Events &amp; Sponsors</h1>
                 <p><?= htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
                 <a class="btn btn-hb-dark" href="index.php?action=events">Back to events</a>

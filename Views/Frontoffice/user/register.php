@@ -9,9 +9,9 @@ $old    = $old ?? [];
 $errors = $errors ?? [];
 ?>
 <div class="container py-4">
-    <div class="hb-card fo-auth-card" style="max-width:520px;">
+    <div class="hb-card fo-auth-card hb-mw-520">
         <div class="text-center mb-4">
-            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:46px;width:auto;" class="mb-2">
+            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="mb-2 hb-logo-46">
             <div class="eyebrow mb-1"><?= tr('Join HB FITNESS') ?></div>
             <h1 class="h2 text-uppercase mb-1"><?= tr('Create an Account') ?></h1>
             <p class="text-silver small mb-0"><?= tr('Public registration creates a standard Athlete (user) account.') ?></p>
@@ -66,7 +66,7 @@ $errors = $errors ?? [];
                     </button>
                 </div>
                 <div class="strength-track"><div class="strength-bar" id="regStrengthBar"></div></div>
-                <small id="regStrengthLabel" class="text-silver" style="font-size:0.75rem;"></small>
+                <small id="regStrengthLabel" class="text-silver hb-fs-75"></small>
                 <div class="field-error"></div>
             </div>
 

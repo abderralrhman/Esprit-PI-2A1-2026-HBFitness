@@ -63,13 +63,13 @@ ob_start();
                             <div class="fw-bold">
                                 <?= htmlspecialchars($u->getFullName(), ENT_QUOTES, 'UTF-8') ?>
                                 <?php if ($isSelf): ?>
-                                    <span class="hb-badge hb-badge-admin ms-1" style="font-size:0.62rem;"><?= tr('YOU') ?></span>
+                                    <span class="hb-badge hb-badge-admin ms-1 hb-fs-62"><?= tr('YOU') ?></span>
                                 <?php endif; ?>
                             </div>
                             <small class="text-silver"><?= htmlspecialchars($u->getEmail(), ENT_QUOTES, 'UTF-8') ?></small>
                         </td>
                         <td colspan="3">
-                            <form method="POST" action="index.php?action=admin_roles" class="row g-2 align-items-center">
+                            <form method="POST" action="index.php?action=admin_roles" class="row g-2 align-items-center" data-validate-form="role_assignment" novalidate>
                                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                 <input type="hidden" name="user_id" value="<?= $u->getId() ?>">
 

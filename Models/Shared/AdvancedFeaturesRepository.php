@@ -65,18 +65,22 @@ final class AdvancedFeaturesRepository
     // =========================================================================
     public function getGreenImpactData(?int $userId = null): array
     {
+        $hasOrderSnapshots = $this->hasColumn('market_order', 'total_price_snapshot') && $this->hasColumn('market_order', 'quantity');
+        $valueExpr = $hasOrderSnapshots ? 'COALESCE(SUM(o.total_price_snapshot), 0)' : 'COALESCE(SUM(l.price), 0)';
+        $itemsExpr = $hasOrderSnapshots ? 'COALESCE(SUM(o.quantity), 0)' : 'COUNT(DISTINCT o.listing_id)';
+
         $comm = $this->pdo->query("
             SELECT
-                COUNT(DISTINCT o.listing_id) AS completed_reused_items,
+                {$itemsExpr} AS completed_reused_items,
                 COUNT(o.id) AS completed_orders,
-                COALESCE(SUM(l.price), 0) AS total_reused_value
+                {$valueExpr} AS total_reused_value
             FROM market_order o
             INNER JOIN listing l ON l.id = o.listing_id
             WHERE o.status = 'completed'
         ")->fetch(PDO::FETCH_ASSOC) ?: [];
 
         $byCategory = $this->pdo->query("
-            SELECT c.name AS category, COUNT(DISTINCT o.listing_id) AS reused_count
+            SELECT c.name AS category, {$itemsExpr} AS reused_count
             FROM market_order o
             INNER JOIN listing l ON l.id = o.listing_id
             INNER JOIN equipment_category c ON c.id = l.category_id
@@ -149,8 +153,13 @@ final class AdvancedFeaturesRepository
         ");
         $savedArticles->execute(['uid' => $userId]);
 
+        $hasOrderSnapshots = $this->hasColumn('market_order', 'total_price_snapshot') && $this->hasColumn('market_order', 'quantity');
+        $orderSelect = $hasOrderSnapshots
+            ? 'o.id, o.status, o.created_at, o.quantity, o.total_price_snapshot AS price, o.price_source, l.id AS listing_id, l.title'
+            : 'o.id, o.status, o.created_at, 1 AS quantity, l.price, \'legacy_migration\' AS price_source, l.id AS listing_id, l.title';
+
         $orders = $this->pdo->prepare("
-            SELECT o.id, o.status, o.created_at, l.id AS listing_id, l.title, l.price
+            SELECT {$orderSelect}
             FROM market_order o
             INNER JOIN listing l ON l.id = o.listing_id
             WHERE o.buyer_id = :uid
@@ -744,16 +753,36 @@ final class AdvancedFeaturesRepository
     {
         $suggestions = [];
         $lower = mb_strtolower($message);
-        if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين/', $lower)) {
+        if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين|خطة|قوة/u', $lower)) {
             $rows = $this->pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
             foreach ($rows as $r) {
-                $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts'];
+                $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts&plan_id=' . (int)$r['id']];
             }
         }
-        if (preg_match('/recipe|meal|protein|eat|nutrition|diet|وصفة|تغذية/', $lower)) {
+        if (preg_match('/recipe|meal|protein|eat|nutrition|diet|wrap|وصفة|تغذية|وجبة/u', $lower)) {
             $rows = $this->pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'recipe', 'title' => (string)$r['title'], 'url' => 'index.php?action=recipe_details&id=' . (int)$r['id']];
+            }
+        }
+        if (preg_match('/coach|session|book|workshop|class|تدريب|حصة|مدرب|حجز/u', $lower)) {
+            $rows = $this->pdo->query('SELECT id, title FROM training_session WHERE start_at > NOW() ORDER BY start_at ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $suggestions[] = ['type' => 'coaching', 'title' => (string)$r['title'], 'url' => 'index.php?action=sessions'];
+            }
+        }
+        if (preg_match('/event|race|marathon|run|community|sponsor|فعالية|حدث|سباق/u', $lower)) {
+            $rows = $this->pdo->query('SELECT id, title FROM events WHERE event_date > NOW() ORDER BY event_date ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $suggestions[] = ['type' => 'event', 'title' => (string)$r['title'], 'url' => 'index.php?action=event&id=' . (int)$r['id']];
+            }
+        }
+        if (preg_match('/equipment|gear|buy|store|market|kettlebell|dumbbell|mat|band|shop|معدات|سوق|شراء/u', $lower)) {
+            $stockClause = $this->hasColumn('listing', 'stock_quantity') ? ' AND stock_quantity > 0' : '';
+            $rows = $this->pdo->query("SELECT id, title, price FROM listing WHERE status = 'available'{$stockClause} ORDER BY id DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $r) {
+                $priceLabel = number_format((float)$r['price'], 2, '.', '');
+                $suggestions[] = ['type' => 'listing', 'title' => (string)$r['title'] . " (€{$priceLabel})", 'url' => 'index.php?page=store&listing=' . (int)$r['id']];
             }
         }
         if (count($suggestions) < 3) {
@@ -762,6 +791,6 @@ final class AdvancedFeaturesRepository
                 $suggestions[] = ['type' => 'article', 'title' => (string)$r['title'], 'url' => 'index.php?action=article_details&id=' . (int)$r['id']];
             }
         }
-        return array_slice($suggestions, 0, 3);
+        return array_slice($suggestions, 0, 5);
     }
 }

@@ -119,6 +119,56 @@ case 'admin_sponsor_qr_image':
                     EventModuleRequest::requireCsrf($this->auth, $currentUser);
                     $this->delete(EventModuleRequest::id());
 
+                case 'fo_create_sponsor':
+                case 'fo_update_sponsor':
+                    EventModuleRequest::allow('POST');
+                    EventModuleRequest::requireCsrf($this->auth, $currentUser);
+                    $spId = $action === 'fo_update_sponsor' ? EventModuleRequest::id() : 0;
+                    if ($spId > 0) {
+                        $this->find($spId);
+                    }
+                    $errors = [];
+                    $values = EventModuleRequest::values([
+                        'name' => '', 'logo' => '', 'website' => '', 'contact_email' => '',
+                    ], $errors);
+                    $errors += $this->validate($values);
+                    if ($errors !== []) {
+                        AuthController::flash((string)reset($errors), 'error');
+                    } else {
+                        $entity = new Sponsor(
+                            id: $spId,
+                            name: $values['name'],
+                            logo: $values['logo'] !== '' ? $values['logo'] : null,
+                            website: $values['website'] !== '' ? $values['website'] : null,
+                            contactEmail: $values['contact_email'] !== '' ? $values['contact_email'] : null
+                        );
+                        try {
+                            if ($spId === 0) {
+                                $this->sponsors->create($entity);
+                                AuthController::flash('Sponsor created.');
+                            } else {
+                                $this->sponsors->update($entity);
+                                AuthController::flash('Sponsor updated.');
+                            }
+                        } catch (DomainException $error) {
+                            AuthController::flash($error->getMessage(), 'error');
+                        }
+                    }
+                    EventModuleRequest::redirect('events');
+                    return;
+
+                case 'fo_delete_sponsor':
+                    EventModuleRequest::allow('POST');
+                    EventModuleRequest::requireCsrf($this->auth, $currentUser);
+                    try {
+                        $this->sponsors->delete(EventModuleRequest::id());
+                        AuthController::flash('Sponsor deleted.');
+                    } catch (DomainException $error) {
+                        AuthController::flash($error->getMessage(), 'error');
+                    }
+                    EventModuleRequest::redirect('events');
+                    return;
+
                 case 'admin_create_sponsor':
 case 'admin_update_sponsor':
 

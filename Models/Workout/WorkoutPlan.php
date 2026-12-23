@@ -19,4 +19,5 @@ final class WorkoutPlan
     public function getGoal(): string { return $this->goal; }
     public function getDurationWeeks(): int { return $this->durationWeeks; }
     public function getCreatedBy(): int { return $this->createdBy; }
+    public function getTotalDurationDays(): int { return max(0, $this->durationWeeks * 7); }
 }

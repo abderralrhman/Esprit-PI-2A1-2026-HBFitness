@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../Models/Blog/ArticleRepository.php';
 require_once __DIR__ . '/BlogAuthAdapter.php';
-require_once __DIR__ . '/BlogContentService.php';
+require_once __DIR__ . '/../../Services/BlogContentService.php';
 
 /**
  * Controllers/Blog/ArticleController.php
@@ -18,7 +18,7 @@ class ArticleController
     public function __construct(?BlogAuthAdapter $auth = null, ?ArticleRepository $repo = null)
     {
         $this->auth = $auth ?? new BlogAuthAdapter();
-        $this->repo = $repo ?? new ArticleRepository($this->auth);
+        $this->repo = $repo ?? new ArticleRepository();
     }
 
     public static function publicVisibilityWhere(string $alias = 'a'): string
@@ -98,32 +98,50 @@ class ArticleController
 
     public function createArticle(array $post, array $currentUser, ?array $files = null, ?int &$createdId = null): array
     {
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['Invalid security token. Please refresh and try again.'];
+        }
         return $this->repo->createArticle($post, $currentUser, $files, $createdId);
     }
 
     public function updateArticle(int $id, array $post, array $currentUser, ?array $files = null): array
     {
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['Invalid security token. Please refresh and try again.'];
+        }
         return $this->repo->updateArticle($id, $post, $currentUser, $files);
     }
 
     public function toggleFeatured(int $id, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->toggleFeatured($id, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->toggleFeatured($id, $currentUser);
     }
 
     public function deleteArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->deleteArticle($id, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token. Please try again.'];
+        }
+        return $this->repo->deleteArticle($id, $currentUser);
     }
 
     public function restoreArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->restoreArticle($id, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->restoreArticle($id, $currentUser);
     }
 
     public function permanentlyDeleteArticle(int $id, array $currentUser, ?string $csrfToken): array
     {
-        return $this->repo->permanentlyDeleteArticle($id, $currentUser, $csrfToken);
+        if (!$this->auth->verifyCsrfToken($csrfToken)) {
+            return ['Invalid security token.'];
+        }
+        return $this->repo->permanentlyDeleteArticle($id, $currentUser);
     }
 
     public function handleRoute(string $action, BlogAuthAdapter $blogAuth, CommentController $commentController, CategoryTagController $categoryTagController, EngagementController $engagementController, PDO $pdo, ?string $flashMessage = null, string $flashType = 'success'): void
@@ -596,6 +614,63 @@ class ArticleController
             BlogAuthAdapter::flash(empty($errs) ? "Article #{$aid} permanently deleted." : $errs[0], empty($errs) ? 'success' : 'error');
         }
         header('Location: index.php?action=admin_blog_trash');
+        exit;
+
+    case 'fo_create_article':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        HttpHelper::requirePost();
+        $createdId = null;
+        $errors = $this->createArticle($_POST, $currentUser, $_FILES, $createdId);
+        if (empty($errors) && $createdId) {
+            BlogAuthAdapter::flash("Article #{$createdId} created successfully.");
+            header('Location: index.php?action=article_details&id=' . $createdId);
+            exit;
+        }
+        BlogAuthAdapter::flash((string)($errors[0] ?? 'Unable to create article.'), 'error');
+        header('Location: index.php?action=articles');
+        exit;
+
+    case 'fo_update_article':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        HttpHelper::requirePost();
+        $articleId = (int)($_POST['id'] ?? 0);
+        $article   = $this->getArticleById($articleId);
+        if (!$article || !ArticleController::canManageArticle($article, $currentUser)) {
+            BlogAuthAdapter::flash('Article not found or access denied.', 'error');
+            header('Location: index.php?action=articles');
+            exit;
+        }
+        $errors = $this->updateArticle($articleId, $_POST, $currentUser, $_FILES);
+        BlogAuthAdapter::flash(empty($errors) ? 'Article updated successfully.' : (string)$errors[0], empty($errors) ? 'success' : 'error');
+        header('Location: index.php?action=article_details&id=' . $articleId);
+        exit;
+
+    case 'fo_delete_article':
+        $currentUser = $blogAuth->requireArticlePublisher();
+        HttpHelper::requirePost();
+        $articleId = (int)($_POST['id'] ?? 0);
+        $article   = $this->getArticleById($articleId);
+        if (!$article || !ArticleController::canManageArticle($article, $currentUser)) {
+            BlogAuthAdapter::flash('Article not found or access denied.', 'error');
+            header('Location: index.php?action=articles');
+            exit;
+        }
+        $errors = $this->deleteArticle($articleId, $currentUser, $_POST['csrf_token'] ?? null);
+        BlogAuthAdapter::flash(empty($errors) ? "Article #{$articleId} moved to Trash." : (string)$errors[0], empty($errors) ? 'success' : 'error');
+        header('Location: index.php?action=articles');
+        exit;
+
+    case 'admin_create_comment':
+        $currentUser = $blogAuth->requireAdmin();
+        HttpHelper::requirePost();
+        $articleId = (int)($_POST['article_id'] ?? 0);
+        // Strictly uses $currentUser (authenticated Admin's own identity — never impersonates another user)
+        $errors = $commentController->createComment($_POST, $currentUser);
+        BlogAuthAdapter::flash(
+            empty($errors) ? 'Admin comment posted.' : (string)$errors[0],
+            empty($errors) ? 'success' : 'error'
+        );
+        header('Location: index.php?action=admin_article_details&id=' . $articleId);
         exit;
 
     // =========================================================================

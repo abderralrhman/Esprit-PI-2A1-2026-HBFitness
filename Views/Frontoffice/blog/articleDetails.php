@@ -58,8 +58,7 @@ ob_start();
             <?php endif; ?>
             <?php if ($article->getCategoryName()): ?>
                 <a href="index.php?action=articles&category_id=<?= $article->getCategoryId() ?>"
-                   class="hb-badge text-decoration-none"
-                   style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid <?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                   class="hb-badge text-decoration-none hb-cat-pill-glass" data-hb-border-color="<?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                     <?= htmlspecialchars($article->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                 </a>
             <?php endif; ?>
@@ -97,7 +96,7 @@ ob_start();
         <?php endif; ?>
 
         <!-- Engagement Action Bar (Feature 03 — Disabled in Preview Mode) -->
-        <div class="d-flex flex-wrap align-items-center gap-2 pb-4 mb-4 border-bottom" style="border-color:var(--hb-border) !important;">
+        <div class="d-flex flex-wrap align-items-center gap-2 pb-4 mb-4 border-bottom hb-border-base-imp">
             <?php if (!$isPreviewMode && $currentUser): ?>
                 <button type="button"
                         class="hb-engage-btn <?= $article->isLiked() ? 'is-active' : '' ?>"
@@ -135,7 +134,32 @@ ob_start();
                     <i class="fa-regular fa-comments"></i> <?= $article->getCommentsCount() ?> <?= tr('Comments') ?>
                 </button>
             <?php endif; ?>
+            <?php if (!$isPreviewMode && $currentUser && ArticleController::canManageArticle($article, $currentUser)): ?>
+                <button type="button" class="btn btn-hb-outline btn-sm ms-auto" data-bs-toggle="collapse" data-bs-target="#foBlogEditPanel">
+                    <i class="fa-solid fa-pen me-1"></i><?= tr('Edit') ?>
+                </button>
+                <form method="POST" action="index.php?action=fo_delete_article" class="d-inline" data-confirm="Move this article to Trash?">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="id" value="<?= $article->getId() ?>">
+                    <button type="submit" class="btn btn-hb-danger btn-sm"><i class="fa-solid fa-trash me-1"></i><?= tr('Delete') ?></button>
+                </form>
+            <?php endif; ?>
         </div>
+
+        <?php if (!$isPreviewMode && $currentUser && ArticleController::canManageArticle($article, $currentUser)): ?>
+            <div class="collapse mb-4" id="foBlogEditPanel">
+                <div class="hb-card">
+                    <form method="POST" action="index.php?action=fo_update_article" class="row g-2" data-validate="article" novalidate>
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="id" value="<?= $article->getId() ?>">
+                        <input type="hidden" name="publish_action" value="<?= htmlspecialchars($article->getStatus(), ENT_QUOTES, 'UTF-8') ?>">
+                        <div class="col-12"><input class="form-control form-control-sm" name="title" value="<?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?>" maxlength="200" required></div>
+                        <div class="col-12"><textarea class="form-control form-control-sm" name="content" rows="5" required><?= htmlspecialchars($article->getContent(), ENT_QUOTES, 'UTF-8') ?></textarea></div>
+                        <div class="col-12"><button type="submit" class="btn btn-hb-primary btn-sm"><?= tr('Save Changes') ?></button></div>
+                    </form>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <!-- Safely Rendered Article Body (Plain or Markdown) -->
         <div class="hb-article-body">
@@ -147,7 +171,7 @@ ob_start();
             <?php $bType = $blk['block_type']; $p = $blk['payload']; ?>
             <?php if ($bType === 'tip' && !empty($p['body'])): ?>
                 <details class="hb-interactive-block" open>
-                    <summary class="fw-bold text-white" style="cursor:pointer;">
+                    <summary class="fw-bold text-white hb-cursor-pointer">
                         <i class="fa-solid fa-lightbulb text-warning me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?>
                     </summary>
                     <p class="text-silver mb-0 mt-2"><?= nl2br(htmlspecialchars((string)$p['body'], ENT_QUOTES, 'UTF-8')) ?></p>
@@ -169,7 +193,7 @@ ob_start();
                     </div>
                     <div class="d-flex flex-column gap-2">
                         <?php foreach ($p['items'] as $ci => $item): ?>
-                            <label class="d-flex align-items-center gap-2 text-silver" style="cursor:pointer;">
+                            <label class="d-flex align-items-center gap-2 text-silver hb-cursor-pointer">
                                 <input type="checkbox" class="form-check-input mt-0">
                                 <span><?= htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') ?></span>
                             </label>
@@ -199,7 +223,7 @@ ob_start();
         <div class="hb-card mb-5 reveal">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="hb-avatar" style="width:52px;height:52px;font-size:1.25rem;"><?= htmlspecialchars(strtoupper(mb_substr($authorSummary['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorSummary['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                     <div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <strong class="text-white fs-5"><?= htmlspecialchars($authorSummary['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
@@ -330,13 +354,12 @@ ob_start();
                         <?php if ($comment->isDeleted()): ?>
                             <p class="mb-2 text-muted-hb fst-italic"><?= tr('[Comment removed by author or moderator]') ?></p>
                         <?php else: ?>
-                            <p class="mb-2 text-silver" style="white-space:pre-line;"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
+                            <p class="mb-2 text-silver hb-pre-line"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
 
                             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                                 <?php if ($currentUser): ?>
                                     <button type="button"
-                                            class="hb-engage-btn py-1 px-2 <?= $comment->isLiked() ? 'is-active' : '' ?>"
-                                            style="font-size:0.76rem;"
+                                            class="hb-engage-btn py-1 px-2 <?= $comment->isLiked() ? 'is-active' : '' ?> hb-fs-76"
                                             data-ajax-action="ajax_toggle_comment_like"
                                             data-comment-id="<?= $comment->getId() ?>"
                                             data-csrf="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
@@ -344,12 +367,12 @@ ob_start();
                                         <span class="hb-engage-count"><?= $comment->getLikesCount() ?></span>
                                     </button>
                                     <?php if (!$isReply): ?>
-                                        <button type="button" class="hb-engage-btn py-1 px-2" style="font-size:0.76rem;" data-toggle-panel="reply-panel-<?= $comment->getId() ?>">
+                                        <button type="button" class="hb-engage-btn py-1 px-2 hb-fs-76" data-toggle-panel="reply-panel-<?= $comment->getId() ?>">
                                             <i class="fa-solid fa-reply"></i> <?= tr('Reply') ?>
                                         </button>
                                     <?php endif; ?>
                                     <?php if ($comment->getUserId() !== (int)$currentUser['id']): ?>
-                                        <button type="button" class="hb-engage-btn py-1 px-2" style="font-size:0.76rem;" data-toggle-panel="report-panel-<?= $comment->getId() ?>">
+                                        <button type="button" class="hb-engage-btn py-1 px-2 hb-fs-76" data-toggle-panel="report-panel-<?= $comment->getId() ?>">
                                             <i class="fa-regular fa-flag"></i> <?= tr('Report') ?>
                                         </button>
                                     <?php endif; ?>
@@ -359,7 +382,7 @@ ob_start();
                             </div>
 
                             <?php if ($currentUser && !$isReply): ?>
-                                <div id="reply-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
+                                <div id="reply-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none hb-surface-dark">
                                     <form method="POST" action="index.php?action=create_comment" data-validate="comment" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
@@ -371,7 +394,7 @@ ob_start();
                             <?php endif; ?>
 
                             <?php if ($currentUser && $comment->getUserId() !== (int)$currentUser['id']): ?>
-                                <div id="report-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none" style="background:#0d0d10;border:1px solid var(--hb-border);">
+                                <div id="report-panel-<?= $comment->getId() ?>" class="mt-3 p-3 rounded-3 d-none hb-surface-dark">
                                     <form method="POST" action="index.php?action=report_comment" data-validate="report" novalidate>
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="comment_id" value="<?= $comment->getId() ?>">

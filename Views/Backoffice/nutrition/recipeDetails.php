@@ -64,7 +64,7 @@ ob_start();
 
 <div class="hb-card mb-4">
     <h2 class="h5 mb-3"><i class="fa-solid fa-align-left text-coral me-2"></i><?= tr('Description') ?></h2>
-    <p class="mb-0 text-silver" style="white-space:pre-line;"><?= $e($recipe['description']) ?></p>
+    <p class="mb-0 text-silver hb-pre-line"><?= $e($recipe['description']) ?></p>
 </div>
 
 <div class="hb-card">

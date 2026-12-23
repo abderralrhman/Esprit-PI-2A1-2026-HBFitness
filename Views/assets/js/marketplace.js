@@ -3,6 +3,7 @@ let orders = [];
 let categories = [];
 let sellers = [];
 let reviews = [];
+let enhancedReady = false;
 let currentView = "dashboard";
 let listingFilter = "All";
 let orderFilter = "All";
@@ -51,7 +52,7 @@ const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (character) => (
 const money = (value) => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
 const initials = (name) => name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase();
 const safeStatusClass = (status) => ({
-  "Available": "available", "Pending": "waiting", "Sold": "sold",
+  "Available": "available", "Pending": "waiting", "Sold": "sold", "Unavailable": "cancelled",
   "To process": "pending", "Shipped": "shipped", "Completed": "done", "Cancelled": "cancelled"
 }[status] || "waiting");
 
@@ -94,11 +95,13 @@ async function apiRequest(resource, options = {}) {
 async function loadDashboard() {
   try {
     const data = await apiRequest("dashboard");
+    enhancedReady = Boolean(data.enhancedReady);
     listings = data.listings;
     orders = data.orders;
     categories = data.categories;
     sellers = Array.isArray(data.sellers) ? data.sellers : [];
     reviews = Array.isArray(data.reviews) ? data.reviews : [];
+    document.getElementById("listing-stock-row")?.classList.toggle("hidden", !enhancedReady);
     render();
   } catch (error) {
     console.error("Unable to load marketplace data.", error);
@@ -175,12 +178,14 @@ function renderCategoryRows() {
     count: listings.filter((listing) => listing.category === category.name).length
   }));
   const maxCount = Math.max(1, ...listingCounts.map((category) => category.count));
-  document.getElementById("dashboard-categories").innerHTML = listingCounts.slice(0, 4).map((category) => `
+  const dashCatsEl = document.getElementById("dashboard-categories");
+  dashCatsEl.innerHTML = listingCounts.slice(0, 4).map((category) => `
     <div class="category-row">
       <span class="category-emoji">${escapeHTML(category.icon)}</span>
-      <div class="category-info"><strong>${escapeHTML(category.label)}</strong><div class="progress"><span style="width:${Math.max(4, category.count / maxCount * 100)}%"></span></div></div>
+      <div class="category-info"><strong>${escapeHTML(category.label)}</strong><div class="progress"><span data-hb-width="${Math.max(4, category.count / maxCount * 100)}"></span></div></div>
       <span class="category-amount">${category.count}</span>
     </div>`).join("");
+  window.applyHbDynamicStyles?.(dashCatsEl);
 
   const needle = categorySearchTerm.trim().toLocaleLowerCase(locale);
   const filteredCategories = categories.filter((category) => !needle || [category.name, category.label, category.description].some((value) => String(value).toLocaleLowerCase(locale).includes(needle)));
@@ -193,19 +198,25 @@ function renderCategoryRows() {
     return String(first.label).localeCompare(String(second.label), locale, { sensitivity: "base" });
   });
   const maxCategoryCount = Math.max(1, ...filteredCategories.map((category) => listings.filter((listing) => listing.category === category.name).length));
-  document.getElementById("category-cards").innerHTML = filteredCategories.map((category) => {
+  const catCardsEl = document.getElementById("category-cards");
+  catCardsEl.innerHTML = filteredCategories.map((category) => {
     const count = listings.filter((listing) => listing.category === category.name).length;
     const percent = Math.max(8, count / maxCategoryCount * 100);
-    return `<article class="category-card" data-category-id="${category.id}"><div class="category-card-top"><span class="category-emoji">${escapeHTML(category.icon)}</span><span class="category-card-count"><strong>${count}</strong><small>${t(count === 1 ? "listing" : "listings")}</small></span></div><h3>${escapeHTML(category.label)}</h3><p>${escapeHTML(category.description)}</p><div class="category-progress"><span style="width:${percent}%"></span></div><div class="category-actions"><button type="button" data-category-edit="${category.id}" class="category-edit-button">${t("Edit")}</button><button type="button" data-category-delete="${category.id}" class="category-delete-button">${t("Delete")}</button></div></article>`;
+    return `<article class="category-card" data-category-id="${category.id}"><div class="category-card-top"><span class="category-emoji">${escapeHTML(category.icon)}</span><span class="category-card-count"><strong>${count}</strong><small>${t(count === 1 ? "listing" : "listings")}</small></span></div><h3>${escapeHTML(category.label)}</h3><p>${escapeHTML(category.description)}</p><div class="category-progress"><span data-hb-width="${percent}"></span></div><div class="category-actions"><button type="button" data-category-edit="${category.id}" class="category-edit-button">${t("Edit")}</button><button type="button" data-category-delete="${category.id}" class="category-delete-button">${t("Delete")}</button></div></article>`;
   }).join("") + `<div class="category-add-card"><button id="category-add-card-button"><span>+</span><strong>${t("Add category")}</strong><small>${t("Create a new catalog section")}</small></button></div>`;
+  window.applyHbDynamicStyles?.(catCardsEl);
   const total = document.getElementById("category-total");
   if (total) total.textContent = `${filteredCategories.length} ${t(filteredCategories.length === 1 ? "category" : "categories")}`;
   document.getElementById("category-add-card-button")?.addEventListener("click", addCategory);
 }
 
 function listingRow(listing, index) {
+  const thumbHtml = listing.primaryImage
+    ? `<span class="product-thumb has-photo"><img src="${escapeHTML(listing.primaryImage)}" alt="${escapeHTML(listing.title)}" loading="lazy"></span>`
+    : `<span class="product-thumb tone-${index % 6}">${escapeHTML(listing.icon || "📦")}</span>`;
+  const stockMeta = enhancedReady ? ` · ${t("Stock")}: ${Number(listing.stockQuantity ?? 0)}` : "";
   return `<tr>
-    <td><div class="listing-cell"><span class="product-thumb tone-${index % 6}">${escapeHTML(listing.icon || "📦")}</span><span><span class="listing-name">${escapeHTML(listing.title)}</span><span class="listing-meta">${escapeHTML(listing.condition || "Good")}</span></span></div></td>
+    <td><div class="listing-cell">${thumbHtml}<span><span class="listing-name">${escapeHTML(listing.title)}</span><span class="listing-meta">${escapeHTML(t(listing.condition || "Good"))}${escapeHTML(stockMeta)}</span></span></div></td>
     <td><span class="seller-cell"><span class="mini-avatar alt-${index % 4}">${escapeHTML(initials(listing.seller))}</span>${escapeHTML(listing.seller)}</span></td>
     <td>${escapeHTML(listing.categoryLabel)}</td><td class="price-cell">${money(listing.price)}</td>
     <td><span class="status ${safeStatusClass(listing.status)}">${escapeHTML(t(listing.status))}</span></td>
@@ -282,11 +293,11 @@ function renderOrders() {
   document.getElementById("all-orders").innerHTML = filtered.map((order, index) => `
     <tr>
       <td><span class="order-reference">#${escapeHTML(order.reference)}</span></td>
-      <td><span class="order-article"><span class="product-thumb tone-${index % 6}">${escapeHTML(order.icon || "📦")}</span>${escapeHTML(order.item)}</span></td>
+      <td><span class="order-article"><span class="product-thumb tone-${index % 6}">${escapeHTML(order.icon || "📦")}</span>${escapeHTML(order.item)} <span class="small text-silver">×${Number(order.quantity || 1)}</span></span></td>
       <td><span class="seller-cell"><span class="mini-avatar alt-${index % 4}">${escapeHTML(initials(order.buyer))}</span>${escapeHTML(order.buyer)}</span></td>
-      <td>${escapeHTML(order.date)}</td><td class="price-cell">${money(order.amount)}</td>
+      <td>${escapeHTML(order.date)}</td><td class="price-cell">${money(order.amount)}${enhancedReady && order.priceSource === "legacy_migration" ? `<div class="small text-silver">${escapeHTML(t("Legacy est."))}</div>` : ""}</td>
       <td><span class="status ${safeStatusClass(order.status)}">${escapeHTML(t(order.status))}</span></td>
-      <td><div class="order-actions"><button type="button" class="order-update-button" data-order-edit="${escapeHTML(order.id)}">${t("Edit")}</button>${order.status === "Completed" || order.status === "Cancelled" ? "" : `<button type="button" class="order-update-button" data-order-update="${escapeHTML(order.id)}">${t(order.status === "To process" ? "Ship" : "Complete")}</button><button type="button" class="order-delete-button" data-order-cancel="${escapeHTML(order.id)}">${t("Cancel")}</button>`}<button type="button" class="order-delete-button" data-order-delete="${escapeHTML(order.id)}">${t("Delete")}</button></div></td>
+      <td><div class="order-actions"><button type="button" class="order-update-button" data-order-edit="${escapeHTML(order.id)}">${t("Edit")}</button>${order.status === "Completed" || order.status === "Cancelled" ? "" : `<button type="button" class="order-update-button" data-order-update="${escapeHTML(order.id)}">${t(order.status === "To process" ? "Ship" : "Complete")}</button><button type="button" class="order-delete-button" data-order-cancel="${escapeHTML(order.id)}">${t("Cancel")}</button>`}${order.status === "Completed" || order.status === "Shipped" ? "" : `<button type="button" class="order-delete-button" data-order-delete="${escapeHTML(order.id)}">${t("Delete")}</button>`}</div></td>
     </tr>`).join("");
   document.getElementById("order-empty").classList.toggle("hidden", filtered.length > 0);
   const searchCount = document.getElementById("order-search-count");
@@ -309,7 +320,7 @@ function renderReviews() {
       <td><strong>${escapeHTML(rev.listingTitle)}</strong><div class="small text-silver">#${rev.listingId}</div></td>
       <td><strong>${escapeHTML(rev.reviewer)}</strong><div class="small text-silver">${escapeHTML(rev.reviewerEmail)}</div></td>
       <td><span class="badge-pill available">${"★".repeat(Math.max(1, Math.min(5, Number(rev.rating))))} (${Number(rev.rating)}/5)</span></td>
-      <td style="max-width:340px;white-space:normal;">${escapeHTML(rev.comment)}</td>
+      <td class="hb-review-comment-cell">${escapeHTML(rev.comment)}</td>
       <td>${escapeHTML(String(rev.createdAt).slice(0, 10))}</td>
       <td>
         <button type="button" class="action-btn danger" data-review-delete="${rev.id}">${escapeHTML(t("Delete"))}</button>
@@ -366,10 +377,42 @@ function populateSellerOptions(selectedSellerId = null, selectedSellerName = "")
   }
 }
 
+function renderModalGallery(listingId, imgs) {
+  const section = document.getElementById("listing-gallery-section");
+  const listEl = document.getElementById("modal-gallery-list");
+  const countEl = document.getElementById("modal-gallery-count");
+  if (!section || !listEl || !countEl) return;
+  if (!enhancedReady || !listingId) {
+    section.classList.add("hidden");
+    return;
+  }
+  section.classList.remove("hidden");
+  const arr = Array.isArray(imgs) ? imgs : [];
+  countEl.textContent = String(arr.length);
+  if (arr.length === 0) {
+    listEl.innerHTML = `<p class="small text-silver mb-0">${escapeHTML(t("No equipment images uploaded yet."))}</p>`;
+    return;
+  }
+  listEl.innerHTML = arr.map((img, i) => `
+    <div class="modal-gallery-card">
+      <img src="${escapeHTML(img.imagePath)}" alt="Image ${i + 1}">
+      <div class="modal-gallery-card-actions">
+        ${img.isPrimary ? `<span class="small text-coral fw-semibold">${escapeHTML(t("Primary"))}</span>` : `<button type="button" class="btn btn-hb-outline btn-sm py-0 px-1" data-gal-primary="${img.id}">${escapeHTML(t("Primary"))}</button>`}
+        ${i > 0 ? `<button type="button" class="btn btn-hb-outline btn-sm py-0 px-1" data-gal-left="${img.id}" aria-label="${escapeHTML(t("Move left"))}">←</button>` : ""}
+        <button type="button" class="btn btn-hb-danger btn-sm py-0 px-1" data-gal-del="${img.id}">×</button>
+      </div>
+    </div>
+  `).join("");
+}
+
 function openListingModal() {
   const categorySelect = document.querySelector('#listing-form select[name="category"]');
   categorySelect.innerHTML = categories.map((category) => `<option value="${escapeHTML(category.name)}">${escapeHTML(category.label)}</option>`).join("");
-  document.getElementById("listing-form").reset();
+  const form = document.getElementById("listing-form");
+  form.reset();
+  if (form.elements.stockQuantity) form.elements.stockQuantity.value = "1";
+  if (form.elements.status) form.elements.status.value = "Available";
+  renderModalGallery(0, []);
   populateSellerOptions(null, "");
   document.getElementById("listing-modal").classList.remove("hidden");
   document.querySelector('#listing-form input[name="title"]').focus();
@@ -378,6 +421,7 @@ function openListingModal() {
 function closeListingModal() {
   document.getElementById("listing-modal").classList.add("hidden");
   document.querySelector('#listing-form input[name="listing_id"]').value = "";
+  renderModalGallery(0, []);
   document.getElementById("modal-title").textContent = t("Create a listing");
 }
 
@@ -417,7 +461,10 @@ function openListingEdit(listing) {
   form.elements.category.value = listing.category;
   form.elements.price.value = String(listing.price);
   form.elements.condition.value = listing.condition;
+  if (form.elements.stockQuantity) form.elements.stockQuantity.value = String(listing.stockQuantity ?? 1);
+  if (form.elements.status) form.elements.status.value = listing.status || "Available";
   populateSellerOptions(listing.sellerId, listing.seller);
+  renderModalGallery(listing.id, listing.images || []);
   document.getElementById("modal-title").textContent = t("Edit listing");
   document.getElementById("listing-modal").classList.remove("hidden");
   form.elements.title.focus();
@@ -559,7 +606,12 @@ document.getElementById("order-form").addEventListener("submit", async (event) =
       await apiRequest(`orders&id=${orderId}`, { method: "PATCH", body: { listingId, buyerName, status: String(formData.get("orderStatus") || "") } });
       showToast(t("Order updated."));
     } else {
-      await apiRequest("orders", { method: "POST", body: { listingId, buyerName, buyerEmail } });
+      const quantity = Number(formData.get("quantity") || 1);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+        showToast(t("Order quantity must be a whole number between 1 and 10."));
+        return;
+      }
+      await apiRequest("orders", { method: "POST", body: { listingId, buyerName, buyerEmail, quantity } });
       showToast(t("Order created."));
     }
     document.getElementById("order-modal").classList.add("hidden");
@@ -660,10 +712,15 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
     price: Number(formData.get("price")),
     sellerId: Number(formData.get("sellerId") || 0),
     condition: String(formData.get("condition")),
-    status: "Available"
+    status: String(formData.get("status") || "Available"),
+    stockQuantity: enhancedReady ? Number(formData.get("stockQuantity") ?? 1) : 1
   };
   if (!listing.title || listing.title.length > 120 || /[<>]/.test(listing.title) || !listing.category || !Number.isInteger(listing.sellerId) || listing.sellerId < 1 || !Number.isFinite(listing.price) || listing.price <= 0 || listing.price > 999999.99) {
     showToast(t("Check the listing details: title, seller and valid price are required."));
+    return;
+  }
+  if (enhancedReady && (!Number.isInteger(listing.stockQuantity) || listing.stockQuantity < 0 || listing.stockQuantity > 10000)) {
+    showToast(t("Stock quantity must be between 0 and 10,000."));
     return;
   }
   try {
@@ -684,6 +741,68 @@ document.getElementById("listing-form").addEventListener("submit", async (event)
   } catch (error) {
     console.error("Unable to publish listing.", error);
     showToast(error.message);
+  }
+});
+
+// E06 Backoffice Modal Gallery Controls
+document.getElementById("modal-gallery-upload-btn")?.addEventListener("click", async () => {
+  const lid = Number(document.querySelector('#listing-form input[name="listing_id"]')?.value || 0);
+  const input = document.getElementById("modal-gallery-upload-input");
+  if (!lid || !input || !input.files || input.files.length === 0) {
+    showToast(t("Select at least one JPEG, PNG, or WebP image."));
+    return;
+  }
+  const fd = new FormData();
+  for (const f of input.files) fd.append("images[]", f);
+  try {
+    const resp = await fetch(`api.php?resource=listing_images&id=${lid}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": getMarketCsrfToken(), "Accept": "application/json" },
+      body: fd
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "Upload failed.");
+    input.value = "";
+    renderModalGallery(lid, data.images || []);
+    await loadDashboard();
+    showToast(t("Equipment images uploaded."));
+  } catch (err) {
+    showToast(err.message);
+  }
+});
+
+document.getElementById("modal-gallery-list")?.addEventListener("click", async (event) => {
+  const lid = Number(document.querySelector('#listing-form input[name="listing_id"]')?.value || 0);
+  if (!lid) return;
+  const primBtn = event.target.closest("[data-gal-primary]");
+  const leftBtn = event.target.closest("[data-gal-left]");
+  const delBtn = event.target.closest("[data-gal-del]");
+  try {
+    if (primBtn) {
+      const res = await apiRequest(`listing_images&id=${lid}`, { method: "PATCH", body: { op: "set_primary", imageId: Number(primBtn.dataset.galPrimary) } });
+      renderModalGallery(lid, res.images || []);
+      await loadDashboard();
+      showToast(t("Primary image updated."));
+    } else if (leftBtn) {
+      const cur = listings.find((x) => x.id === lid);
+      const ids = (cur?.images || []).map((x) => Number(x.id));
+      const idx = ids.indexOf(Number(leftBtn.dataset.galLeft));
+      if (idx > 0) {
+        [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
+        const res = await apiRequest(`listing_images&id=${lid}`, { method: "PATCH", body: { op: "reorder", orderedIds: ids } });
+        renderModalGallery(lid, res.images || []);
+        await loadDashboard();
+        showToast(t("Gallery order updated."));
+      }
+    } else if (delBtn) {
+      const res = await apiRequest(`listing_images&id=${lid}&image_id=${Number(delBtn.dataset.galDel)}`, { method: "DELETE" });
+      renderModalGallery(lid, res.images || []);
+      await loadDashboard();
+      showToast(t("Image deleted."));
+    }
+  } catch (err) {
+    showToast(err.message);
   }
 });
 

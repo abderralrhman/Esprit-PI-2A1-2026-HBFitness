@@ -41,7 +41,7 @@ ob_start();
 
 <!-- Open Reports Queue -->
 <?php if (!empty($reportsQueue)): ?>
-<div class="hb-card mb-4" style="border-color: rgba(239,68,68,0.45);">
+<div class="hb-card mb-4 hb-border-danger-soft">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h5 mb-0 text-danger"><i class="fa-solid fa-flag me-2"></i><?= tr('Open Comment Reports Queue') ?> (<?= count($reportsQueue) ?>)</h2>
         <span class="small text-muted-hb"><?= tr('Review reported comments and hide or dismiss') ?></span>
@@ -59,7 +59,7 @@ ob_start();
             <tbody>
                 <?php foreach ($reportsQueue as $rep): ?>
                     <tr>
-                        <td style="max-width:300px;">
+                        <td class="hb-mw-300">
                             <div class="small text-white fw-semibold mb-1">
                                 <?= htmlspecialchars((string)$rep['comment_author'], ENT_QUOTES, 'UTF-8') ?>
                                 <span class="hb-status-badge hb-status-<?= htmlspecialchars((string)$rep['moderation_status'], ENT_QUOTES, 'UTF-8') ?> ms-1">
@@ -167,12 +167,12 @@ ob_start();
         <form method="POST" action="index.php?action=admin_comments" id="bulkModForm">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="mod_op" value="bulk">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom" style="border-color:var(--hb-border) !important;">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom hb-border-base-imp">
                 <div class="small text-silver">
                     Showing <strong><?= count($comments) ?></strong> comment<?= count($comments) === 1 ? '' : 's' ?>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <select name="bulk_action" class="form-select form-select-sm hb-select" style="width:auto;">
+                    <select name="bulk_action" class="form-select form-select-sm hb-select hb-w-auto">
                         <option value="approve">Bulk Approve / Restore</option>
                         <option value="hide">Bulk Hide Selected</option>
                     </select>
@@ -185,8 +185,8 @@ ob_start();
             <table class="hb-table">
                 <thead>
                     <tr>
-                        <th style="width:36px;">
-                            <input type="checkbox" class="form-check-input" id="selectAllComments" onclick="document.querySelectorAll('.bulk-comment-cb').forEach(cb => cb.checked = this.checked);">
+                        <th class="hb-w-36">
+                            <input type="checkbox" class="form-check-input" id="selectAllComments" data-select-all-target=".bulk-comment-cb">
                         </th>
                         <th>Comment &amp; Status</th>
                         <th>Author</th>
@@ -202,7 +202,7 @@ ob_start();
                             <td>
                                 <input type="checkbox" form="bulkModForm" name="comment_ids[]" value="<?= $c->getId() ?>" class="form-check-input bulk-comment-cb">
                             </td>
-                            <td style="max-width:340px;">
+                            <td class="hb-mw-340">
                                 <div class="d-flex flex-wrap gap-1 mb-1">
                                     <span class="hb-status-badge hb-status-<?= htmlspecialchars($c->getModerationStatus(), ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars(ucfirst($c->getModerationStatus()), ENT_QUOTES, 'UTF-8') ?>

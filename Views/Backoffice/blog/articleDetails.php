@@ -19,7 +19,7 @@ ob_start();
 ?>
 <!-- Breadcrumb & Back Navigation -->
 <nav aria-label="<?= htmlspecialchars(tr('Breadcrumb'), ENT_QUOTES, 'UTF-8') ?>" class="mb-3">
-    <ol class="breadcrumb small mb-0" style="--bs-breadcrumb-divider-color:var(--hb-muted);">
+    <ol class="breadcrumb small mb-0 hb-breadcrumb-muted">
         <li class="breadcrumb-item"><a href="index.php?action=admin_blog_dashboard" class="text-silver text-decoration-none"><?= tr('Blog Overview') ?></a></li>
         <li class="breadcrumb-item"><a href="index.php?action=admin_articles" class="text-silver text-decoration-none"><?= tr('Manage Articles') ?></a></li>
         <li class="breadcrumb-item active text-white" aria-current="page">
@@ -29,8 +29,7 @@ ob_start();
 </nav>
 
 <?php if ($isPreviewMode): ?>
-    <div class="hb-alert mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2" role="status"
-         style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);color:#FCD34D;">
+    <div class="hb-alert mb-4 d-flex flex-wrap align-items-center justify-content-between gap-2 hb-banner-amber" role="status">
         <div class="d-flex align-items-center gap-2">
             <i class="fa-solid fa-eye"></i>
             <div>
@@ -40,7 +39,7 @@ ob_start();
                 <?php if ($article->getStatus() === 'scheduled' && $article->getScheduledAt()): ?>
                     <span class="ms-2 small">(<?= tr('Scheduled for') ?> <?= htmlspecialchars(date('M d, Y H:i', strtotime($article->getScheduledAt())), ENT_QUOTES, 'UTF-8') ?>)</span>
                 <?php endif; ?>
-                <div class="small mt-1" style="opacity:0.9;">
+                <div class="small mt-1 hb-opacity-90">
                     <?= tr('Public view counters and reader engagement actions are disabled in Backoffice Preview Mode.') ?>
                 </div>
             </div>
@@ -170,7 +169,7 @@ ob_start();
                     <span class="hb-featured-badge"><i class="fa-solid fa-star me-1"></i><?= tr('Featured') ?></span>
                 <?php endif; ?>
                 <?php if ($article->getCategoryName()): ?>
-                    <span class="hb-cat-pill" style="--cat-color:<?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>;">
+                    <span class="hb-cat-pill" data-hb-cat-color="<?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
                         <?= htmlspecialchars($article->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
                     </span>
                 <?php endif; ?>
@@ -199,10 +198,10 @@ ob_start();
             <?php endif; ?>
 
             <?php if ($article->getCoverImage()): ?>
-                <div class="mb-4 rounded-3 overflow-hidden" style="border:1px solid var(--hb-border);">
+                <div class="mb-4 rounded-3 overflow-hidden hb-border-1-base">
                     <img src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
                          alt="<?= htmlspecialchars($article->getCoverAlt() ?: $article->getTitle(), ENT_QUOTES, 'UTF-8') ?>"
-                         class="w-100" style="max-height:420px;object-fit:cover;display:block;">
+                         class="w-100 hb-img-cover-420">
                 </div>
             <?php endif; ?>
 
@@ -211,7 +210,7 @@ ob_start();
             </div>
 
             <?php if (!empty($blocks)): ?>
-                <hr class="my-4" style="border-color:var(--hb-border);">
+                <hr class="my-4 hb-border-base">
                 <h2 class="h5 text-white mb-3"><i class="fa-solid fa-cubes text-coral me-2"></i><?= tr('Interactive Content Blocks') ?> (<?= count($blocks) ?>)</h2>
                 <?php foreach ($blocks as $blk):
                     $bType = $blk['block_type'] ?? '';
@@ -219,7 +218,7 @@ ob_start();
                 ?>
                     <?php if ($bType === 'tip' && !empty($p['body'])): ?>
                         <details class="hb-interactive-block" open>
-                            <summary class="fw-bold text-white" style="cursor:pointer;">
+                            <summary class="fw-bold text-white hb-cursor-pointer">
                                 <i class="fa-solid fa-lightbulb text-warning me-2"></i><?= htmlspecialchars((string)$blk['title'], ENT_QUOTES, 'UTF-8') ?>
                             </summary>
                             <p class="text-silver mb-0 mt-2"><?= nl2br(htmlspecialchars((string)$p['body'], ENT_QUOTES, 'UTF-8')) ?></p>
@@ -241,7 +240,7 @@ ob_start();
                             </div>
                             <div class="d-flex flex-column gap-2">
                                 <?php foreach ($p['items'] as $item): ?>
-                                    <label class="d-flex align-items-center gap-2 text-silver" style="cursor:pointer;">
+                                    <label class="d-flex align-items-center gap-2 text-silver hb-cursor-pointer">
                                         <input type="checkbox" class="form-check-input mt-0">
                                         <span><?= htmlspecialchars((string)$item, ENT_QUOTES, 'UTF-8') ?></span>
                                     </label>
@@ -270,7 +269,7 @@ ob_start();
         <?php if (!$isPreviewMode): ?>
             <!-- Associated Comments & Moderation Section -->
             <section class="hb-card p-0 overflow-hidden" id="admin-comments-section">
-                <div class="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom" style="border-color:var(--hb-border) !important;">
+                <div class="p-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom hb-border-base-imp">
                     <h2 class="h5 mb-0">
                         <i class="fa-solid fa-comments text-coral me-2"></i><?= tr('Associated Comments & Moderation') ?> (<?= count($articleComments) ?>)
                     </h2>
@@ -408,7 +407,7 @@ ob_start();
         <div class="hb-card">
             <h2 class="h6 text-uppercase text-muted-hb mb-3"><i class="fa-solid fa-user-pen me-2 text-coral"></i><?= tr('Author Information') ?></h2>
             <div class="d-flex align-items-center gap-3 mb-3">
-                <span class="hb-avatar" style="width:44px;height:44px;font-size:1.1rem;">
+                <span class="hb-avatar hb-avatar-44">
                     <?= htmlspecialchars(strtoupper(mb_substr($article->getAuthorName(), 0, 1)), ENT_QUOTES, 'UTF-8') ?>
                 </span>
                 <div>
@@ -426,6 +425,18 @@ ob_start();
             <a href="index.php?action=admin_articles&author_id=<?= $article->getAuthorId() ?>" class="btn btn-hb-outline btn-sm w-100">
                 <i class="fa-solid fa-filter me-1"></i><?= tr('View Author Articles in Backoffice') ?>
             </a>
+        </div>
+
+        <div class="hb-card mt-4">
+            <h2 class="h6 text-uppercase text-muted-hb mb-3"><i class="fa-solid fa-comment-medical me-2 text-coral"></i><?= tr('Post Official Admin Comment') ?></h2>
+            <form method="POST" action="index.php?action=admin_create_comment" data-validate="comment" novalidate>
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="article_id" value="<?= $article->getId() ?>">
+                <div class="mb-2">
+                    <textarea name="content" class="form-control form-control-sm hb-input" rows="3" maxlength="1000" placeholder="<?= htmlspecialchars(tr('Write a comment as administrator...'), ENT_QUOTES, 'UTF-8') ?>" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-hb-primary btn-sm w-100"><?= tr('Post Comment') ?></button>
+            </form>
         </div>
     </div>
 </div>

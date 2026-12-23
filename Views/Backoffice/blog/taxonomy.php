@@ -47,7 +47,7 @@ ob_start();
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small text-silver"><?= tr('Color') ?></label>
-                        <input type="color" name="color" class="form-control form-control-color w-100" value="#E8405E" style="height:38px;">
+                        <input type="color" name="color" class="form-control form-control-color w-100 hb-h-38" value="#E8405E">
                     </div>
                     <div class="col-12 mt-2">
                         <button type="submit" class="btn btn-hb-primary btn-sm">
@@ -59,7 +59,7 @@ ob_start();
         </div>
 
         <div class="hb-card p-0 overflow-hidden">
-            <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
+            <div class="p-3 border-bottom hb-border-base-imp">
                 <h3 class="h6 mb-0"><?= tr('Existing Categories') ?> (<?= count($categories) ?>)</h3>
             </div>
             <?php if (empty($categories)): ?>
@@ -82,9 +82,9 @@ ob_start();
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="update_category">
                                             <input type="hidden" name="id" value="<?= $cat->getId() ?>">
-                                            <input type="color" name="color" value="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-color" style="width:36px;height:32px;padding:2px;" title="<?= htmlspecialchars(tr('Badge Color'), ENT_QUOTES, 'UTF-8') ?>">
-                                            <input type="text" name="name" value="<?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" style="max-width:170px;" required maxlength="80">
-                                            <input type="text" name="description" value="<?= htmlspecialchars($cat->getDescription() ?? '', ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input" style="max-width:190px;" placeholder="<?= htmlspecialchars(tr('Description'), ENT_QUOTES, 'UTF-8') ?>" maxlength="255">
+                                            <input type="color" name="color" value="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-color hb-color-swatch-input" title="<?= htmlspecialchars(tr('Badge Color'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <input type="text" name="name" value="<?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input hb-mw-170" required maxlength="80">
+                                            <input type="text" name="description" value="<?= htmlspecialchars($cat->getDescription() ?? '', ENT_QUOTES, 'UTF-8') ?>" class="form-control form-control-sm hb-input hb-mw-190" placeholder="<?= htmlspecialchars(tr('Description'), ENT_QUOTES, 'UTF-8') ?>" maxlength="255">
                                             <button type="submit" class="btn btn-hb-outline btn-sm" title="<?= htmlspecialchars(tr('Save Category'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-check"></i></button>
                                         </form>
                                     </td>
@@ -93,7 +93,7 @@ ob_start();
                                     </td>
                                     <td class="text-end">
                                         <?php $delCatConfirm = tr('Delete this category? Articles will remain intact as uncategorized.'); ?>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delCatConfirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>);">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" data-confirm="<?= htmlspecialchars($delCatConfirm, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="delete_category">
                                             <input type="hidden" name="id" value="<?= $cat->getId() ?>">
@@ -124,7 +124,7 @@ ob_start();
         </div>
 
         <div class="hb-card p-0 overflow-hidden">
-            <div class="p-3 border-bottom" style="border-color:var(--hb-border) !important;">
+            <div class="p-3 border-bottom hb-border-base-imp">
                 <h3 class="h6 mb-0"><?= tr('Existing Tags') ?> (<?= count($tags) ?>)</h3>
             </div>
             <?php if (empty($tags)): ?>
@@ -156,7 +156,7 @@ ob_start();
                                     </td>
                                     <td class="text-end">
                                         <?php $delTagConfirm = tr('Delete this tag?'); ?>
-                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode($delTagConfirm, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>);">
+                                        <form method="POST" action="index.php?action=admin_blog_taxonomy" class="d-inline" data-confirm="<?= htmlspecialchars($delTagConfirm, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)$csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="op" value="delete_tag">
                                             <input type="hidden" name="id" value="<?= $tag->getId() ?>">

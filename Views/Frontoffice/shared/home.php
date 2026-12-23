@@ -17,7 +17,7 @@ ob_start();
                     <?= tr('TRAIN SMART AND GROW') ?><br>
                     <span class="gradient-text typed-word" id="typedWord"><?= tr('STRONGER') ?></span>
                 </h1>
-                <p class="lead text-silver mb-4" style="max-width:560px;">
+                <p class="lead text-silver mb-4 hb-mw-560">
                     <?= tr('HB FITNESS connects Athletes, Coaches, and Administrators in one sustainable fitness platform with secure role-based access and profile management.') ?>
                 </p>
                 <div class="d-flex flex-wrap gap-3">
@@ -52,8 +52,8 @@ ob_start();
                 <?php endif; ?>
             </div>
 
-            <div class="col-lg-6 reveal" style="overflow:hidden;">
-                <div class="fo-hero-visual" style="max-width:100%;overflow:hidden;">
+            <div class="col-lg-6 reveal hb-overflow-hidden">
+                <div class="fo-hero-visual hb-mw-100-hidden">
                     <div class="pulse-ring r1"></div>
                     <div class="pulse-ring r2"></div>
                     <div class="pulse-ring r3"></div>
@@ -62,25 +62,25 @@ ob_start();
                         <img src="Views/assets/images/hb-fitness-logo.svg" alt="HB FITNESS Monogram">
                     </div>
 
-                    <div class="floating-chip" style="top:28px;left:24px;">
+                    <div class="floating-chip hb-hero-float-1">
                         <i class="fa-solid fa-users"></i> <?= (int)($stats['total_users'] ?? 0) ?> <?= tr('registered members') ?>
                     </div>
-                    <div class="floating-chip" style="top:135px;right:24px;animation-delay:1s;">
+                    <div class="floating-chip hb-hero-float-2">
                         <i class="fa-solid fa-medal"></i> <?= (int)($stats['total_coaches'] ?? 0) ?> <?= tr('certified coaches') ?>
                     </div>
-                    <div class="floating-chip" style="bottom:98px;left:28px;animation-delay:1.9s;">
+                    <div class="floating-chip hb-hero-float-3">
                         <i class="fa-solid fa-shield-halved"></i> <?= (int)($stats['total_active'] ?? 0) ?> <?= tr('active accounts') ?>
                     </div>
 
                     <div class="equalizer-bars">
-                        <div class="eq-bar" style="animation-delay:.05s;"></div>
-                        <div class="eq-bar" style="animation-delay:.25s;"></div>
-                        <div class="eq-bar" style="animation-delay:.12s;"></div>
-                        <div class="eq-bar" style="animation-delay:.4s;"></div>
-                        <div class="eq-bar" style="animation-delay:.18s;"></div>
-                        <div class="eq-bar" style="animation-delay:.48s;"></div>
-                        <div class="eq-bar" style="animation-delay:.22s;"></div>
-                        <div class="eq-bar" style="animation-delay:.35s;"></div>
+                        <div class="eq-bar hb-hero-bar-1"></div>
+                        <div class="eq-bar hb-hero-bar-2"></div>
+                        <div class="eq-bar hb-hero-bar-3"></div>
+                        <div class="eq-bar hb-hero-bar-4"></div>
+                        <div class="eq-bar hb-hero-bar-5"></div>
+                        <div class="eq-bar hb-hero-bar-6"></div>
+                        <div class="eq-bar hb-hero-bar-7"></div>
+                        <div class="eq-bar hb-hero-bar-8"></div>
                     </div>
                 </div>
             </div>
@@ -120,7 +120,7 @@ ob_start();
         <div class="text-center mb-5 reveal">
             <div class="eyebrow mb-2"><?= tr('02 · Platform Pillars') ?></div>
             <h2 class="display-6 text-uppercase"><?= tr('Everything Athletes Need in One Hub') ?></h2>
-            <p class="text-silver mx-auto" style="max-width:600px;">
+            <p class="text-silver mx-auto hb-mw-600">
                 <?= tr('Built around a unified User, Role, and Account Status core with strict MVC architecture and session security.') ?>
             </p>
         </div>

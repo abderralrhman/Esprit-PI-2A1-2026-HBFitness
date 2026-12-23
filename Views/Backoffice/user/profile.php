@@ -6,8 +6,8 @@
  */
 ob_start();
 ?>
-<div class="hb-card mx-auto" style="max-width:780px;">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-4 mb-4" style="border-bottom:1px solid var(--hb-border);">
+<div class="hb-card mx-auto hb-mw-780">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-4 mb-4 hb-border-b">
         <div class="d-flex align-items-center gap-3">
             <div class="hb-avatar hb-avatar-lg"><?= htmlspecialchars($currentUser->getInitials(), ENT_QUOTES, 'UTF-8') ?></div>
             <div>
@@ -28,25 +28,25 @@ ob_start();
 
     <div class="row g-3">
         <div class="col-md-6">
-            <div class="p-3 rounded-3" style="background:#0D0D10;border:1px solid var(--hb-border);">
+            <div class="p-3 rounded-3 hb-surface-dark">
                 <div class="eyebrow mb-1"><?= tr('Email Address') ?></div>
                 <div class="fw-bold"><?= htmlspecialchars($currentUser->getEmail(), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="p-3 rounded-3" style="background:#0D0D10;border:1px solid var(--hb-border);">
+            <div class="p-3 rounded-3 hb-surface-dark">
                 <div class="eyebrow mb-1"><?= tr('Phone Number') ?></div>
                 <div class="fw-bold"><?= htmlspecialchars($currentUser->getPhone() ?? 'Not provided', ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="p-3 rounded-3" style="background:#0D0D10;border:1px solid var(--hb-border);">
+            <div class="p-3 rounded-3 hb-surface-dark">
                 <div class="eyebrow mb-1"><?= tr('Created At') ?></div>
                 <div class="fw-bold"><?= htmlspecialchars($currentUser->getCreatedAt(), ENT_QUOTES, 'UTF-8') ?></div>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="p-3 rounded-3" style="background:#0D0D10;border:1px solid var(--hb-border);">
+            <div class="p-3 rounded-3 hb-surface-dark">
                 <div class="eyebrow mb-1"><?= tr('Last Updated') ?></div>
                 <div class="fw-bold"><?= htmlspecialchars($currentUser->getUpdatedAt(), ENT_QUOTES, 'UTF-8') ?></div>
             </div>

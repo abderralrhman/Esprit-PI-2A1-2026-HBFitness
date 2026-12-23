@@ -14,7 +14,7 @@ $needsSetup = $needsSetup ?? false;
 <div class="container py-4">
     <div class="hb-card fo-auth-card">
         <div class="text-center mb-4">
-            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;" class="mb-2">
+            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="mb-2 hb-logo-48">
             <?php if ($isSetup): ?>
                 <div class="eyebrow mb-1"><?= tr('Localhost First-Run Setup') ?></div>
                 <h1 class="h2 text-uppercase mb-1"><?= tr('Initialize Demo Accounts') ?></h1>
@@ -125,7 +125,7 @@ $needsSetup = $needsSetup ?? false;
             </div>
 
             <?php if ($needsSetup): ?>
-                <div class="mt-3 p-3 rounded-3 small" style="background:#0D0D10;border:1px solid var(--hb-border-accent);">
+                <div class="mt-3 p-3 rounded-3 small hb-surface-dark-accent">
                     <strong class="text-coral"><i class="fa-solid fa-screwdriver-wrench me-1"></i><?= tr('No admin account yet?') ?></strong>
                     <a href="index.php?action=setup" class="text-white text-decoration-underline ms-1"><?= tr('Run local setup') ?></a>
                 </div>

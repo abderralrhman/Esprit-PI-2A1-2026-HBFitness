@@ -10,7 +10,7 @@ $errors = $errors ?? [];
 <div class="container py-4">
     <div class="hb-card fo-auth-card">
         <div class="text-center mb-4">
-            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" style="height:48px;width:auto;" class="mb-2">
+            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="mb-2 hb-logo-48">
             <div class="eyebrow mb-1"><?= tr('Account Security') ?></div>
             <h1 class="h2 text-uppercase mb-1"><?= tr('Set a New Password') ?></h1>
         </div>

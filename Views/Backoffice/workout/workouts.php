@@ -62,7 +62,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                 <h2 class="h4 text-uppercase mb-1"><?= $escape($plan['title']) ?></h2>
                 <p class="small text-silver mb-0"><?= (int)$plan['duration_weeks'] ?> <?= tr('weeks ·') ?> <?= (int)$plan['exercise_count'] ?> <?= tr('exercises') ?></p>
             </div>
-            <form method="post" action="index.php?action=admin_workouts" onsubmit="return confirm('Delete this plan and all its exercises?')">
+            <form method="post" action="index.php?action=admin_workouts" data-confirm="Delete this plan and all its exercises?">
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                 <input type="hidden" name="workout_action" value="plan_delete">
                 <input type="hidden" name="plan_id" value="<?= $planId ?>">
@@ -139,7 +139,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                         <button class="btn btn-hb-outline btn-sm" type="submit" aria-label="<?= htmlspecialchars(tr('Save exercise'), ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-floppy-disk"></i></button>
                     </div>
                 </form>
-                <form method="post" action="index.php?action=admin_workouts" class="text-end mt-2" onsubmit="return confirm('Delete this exercise?')">
+                <form method="post" action="index.php?action=admin_workouts" class="text-end mt-2" data-confirm="Delete this exercise?">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                     <input type="hidden" name="workout_action" value="exercise_delete">
                     <input type="hidden" name="plan_id" value="<?= $planId ?>">

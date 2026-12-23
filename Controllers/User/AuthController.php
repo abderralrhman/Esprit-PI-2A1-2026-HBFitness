@@ -89,7 +89,7 @@ class AuthController
             return null;
         }
         $sessionAuthVersion = $_SESSION['auth_version'] ?? null;
-        $authVersionValid = is_int($sessionAuthVersion) && $sessionAuthVersion === $user->getAuthVersion();
+        $authVersionValid = $user !== null && is_int($sessionAuthVersion) && $sessionAuthVersion === $user->getAuthVersion();
         if (!$user || $user->getStatusName() !== 'active' || !$authVersionValid) {
             $wasSuspended = $user && $user->getStatusName() === 'suspended';
             $wasRevoked   = $user && $user->getStatusName() === 'active' && !$authVersionValid;
@@ -137,8 +137,8 @@ class AuthController
             ob_start();
             ?>
             <div class="container py-5">
-                <div class="hb-card text-center mx-auto" style="max-width:560px;padding:3rem 2rem;">
-                    <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-shield-halved"></i></div>
+                <div class="hb-card text-center mx-auto hb-err-card-560">
+                    <div class="mb-3 hb-err-icon"><i class="fa-solid fa-shield-halved"></i></div>
                     <h1 class="mb-2">403 — Access Denied</h1>
                     <p class="text-silver mb-4">You do not have the required administrator permissions to access this backoffice resource.</p>
                     <a href="index.php?action=<?= htmlspecialchars($profileAction, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-primary">
@@ -358,6 +358,7 @@ class AuthController
         $_SESSION['last_activity'] = time();
         $_SESSION['login_time']    = date('Y-m-d H:i:s');
         $_SESSION['auth_version']  = $user->getAuthVersion();
+        $_SESSION['_hb_db_scope']  = Database::getDatabaseName();
         $this->clearRateLimit($user->getEmail());
         unset(
             $_SESSION['login_attempts'],
@@ -438,41 +439,8 @@ class AuthController
      */
     private function isLocalSmtpReachable(string $host, int $port, int $timeoutMs): bool
     {
-        if ($host === '' || $port < 1 || $port > 65535) {
-            return false;
-        }
-
-        $errno      = 0;
-        $errstr     = '';
-        $targetHost = (str_contains($host, ':') && !str_starts_with($host, '['))
-            ? '[' . $host . ']'
-            : $host;
-        $sock       = @stream_socket_client(
-            'tcp://' . $targetHost . ':' . $port,
-            $errno,
-            $errstr,
-            0,
-            STREAM_CLIENT_CONNECT | STREAM_CLIENT_ASYNC_CONNECT
-        );
-        if (!is_resource($sock)) {
-            return false;
-        }
-
-        try {
-            stream_set_blocking($sock, false);
-            $read   = null;
-            $write  = [$sock];
-            $except = [$sock];
-            $sec    = intdiv($timeoutMs, 1000);
-            $usec   = ($timeoutMs % 1000) * 1000;
-            $ready  = @stream_select($read, $write, $except, $sec, $usec);
-            if ($ready === false || $ready === 0 || empty($write) || !empty($except)) {
-                return false;
-            }
-            return @stream_socket_get_name($sock, true) !== false;
-        } finally {
-            @fclose($sock);
-        }
+        require_once __DIR__ . '/../../Services/MailService.php';
+        return (new MailService($host, $port))->isReachable($timeoutMs);
     }
 
     /**
@@ -489,47 +457,32 @@ class AuthController
 
     private function sendLocalPasswordResetEmail(User $user, string $token): bool
     {
-        $autoloadPath = __DIR__ . '/../../vendor/autoload.php';
-        if (!is_file($autoloadPath)) {
-            error_log('[Password Reset Mail] PHPMailer is missing. Run composer install.');
-            return false;
-        }
-        require_once $autoloadPath;
-
+        require_once __DIR__ . '/../../Services/MailService.php';
         $smtpCfg = $this->getLocalSmtpConfig();
-
-        try {
-            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-            $mail->isSMTP();
-            $mail->Host        = $smtpCfg['host'];
-            $mail->Port        = $smtpCfg['port'];
-            $mail->SMTPAuth    = false;
-            $mail->SMTPAutoTLS = false;
-            $mail->Timeout     = self::PASSWORD_RESET_SMTP_CONNECT_TIMEOUT;
-            $smtp              = $mail->getSMTPInstance();
-            $smtp->Timeout     = self::PASSWORD_RESET_SMTP_CONNECT_TIMEOUT;
-            $smtp->Timelimit   = self::PASSWORD_RESET_SMTP_TIMELIMIT;
-            $mail->CharSet     = 'UTF-8';
-            $mail->setFrom(getenv('HBFITESS_MAIL_FROM') ?: 'no-reply@hbfitess.local', 'HB FITNESS');
-            $mail->addAddress($user->getEmail(), $user->getFullName());
-            $mail->Subject = 'Reset your HB FITNESS password';
-            $mail->Body = sprintf(
-                "Hello %s,\n\n"
-                . "Use this link to choose a new password:\n"
-                . "http://localhost%s/index.php?action=reset_password&token=%s\n\n"
-                . "This link expires in 30 minutes and can only be used once.\n"
-                . "If you did not request this, you can ignore this message.\n",
-                $user->getFullName(),
-                BASE_URL,
-                rawurlencode($token)
-            );
-            $mail->send();
-        } catch (\PHPMailer\PHPMailer\Exception $e) {
-            error_log('[Password Reset Mail] ' . $e->getMessage());
-            return false;
-        }
-
-        return true;
+        $mailer = new MailService(
+            $smtpCfg['host'],
+            $smtpCfg['port'],
+            null,
+            self::PASSWORD_RESET_SMTP_CONNECT_TIMEOUT,
+            self::PASSWORD_RESET_SMTP_TIMELIMIT
+        );
+        $body = sprintf(
+            "Hello %s,\n\n"
+            . "Use this link to choose a new password:\n"
+            . "http://localhost%s/index.php?action=reset_password&token=%s\n\n"
+            . "This link expires in 30 minutes and can only be used once.\n"
+            . "If you did not request this, you can ignore this message.\n",
+            $user->getFullName(),
+            BASE_URL,
+            rawurlencode($token)
+        );
+        $res = $mailer->sendPlainText(
+            $user->getEmail(),
+            $user->getFullName(),
+            'Reset your HB FITNESS password',
+            $body
+        );
+        return $res['ok'];
     }
 
     /**
@@ -656,6 +609,19 @@ class AuthController
     // =========================================================================
     public function logout(): void
     {
+        $logoutUid = (int)($_SESSION['user_id'] ?? 0);
+        $logoutSid = session_id();
+        if ($logoutUid > 0 && $logoutSid !== '') {
+            $dbScope = Database::getDatabaseName();
+            $histPath = rtrim(sys_get_temp_dir(), "\\/")
+                . DIRECTORY_SEPARATOR
+                . 'hbfitess_ai_hist_'
+                . sha1($dbScope . '|' . $logoutSid . '|' . $logoutUid)
+                . '.json';
+            if (is_file($histPath)) {
+                @unlink($histPath);
+            }
+        }
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();

@@ -39,7 +39,7 @@ $sponsorInitial = function_exists('mb_substr')
 ob_start();
 ?>
 
-<style>
+<style nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">
 /* ==========================================
    HB FITNESS SPONSOR POSTER
 ========================================== */
@@ -631,7 +631,7 @@ ob_start();
     </div>
 </div>
 
-<script>
+<script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">
 document.getElementById('hb-print-poster')?.addEventListener('click', function () {
     window.print();
 });

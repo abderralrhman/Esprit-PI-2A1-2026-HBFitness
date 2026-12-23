@@ -8,7 +8,7 @@ ob_start();
 
 <div class="container py-5">
 
-    <article class="hb-card mx-auto" style="max-width: 850px;">
+    <article class="hb-card mx-auto hb-mw-850">
 
         <div class="text-center mb-4">
 
@@ -16,8 +16,7 @@ ob_start();
                 <img
                     src="<?= $escape($sponsor->getLogo()) ?>"
                     alt="<?= $escape($sponsor->getName()) ?> logo"
-                    style="max-width: 160px; max-height: 120px; object-fit: contain;"
-                    class="mb-3"
+                    class="mb-3 hb-sponsor-logo-card"
                 >
             <?php endif; ?>
 

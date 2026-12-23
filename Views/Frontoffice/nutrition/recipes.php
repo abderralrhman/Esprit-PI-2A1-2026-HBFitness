@@ -22,11 +22,45 @@ ob_start();
             <p class="text-silver mb-0"><?= tr('Calories and macros for every meal, with step-by-step preparation.') ?></p>
         </div>
         <?php if ($manageLink !== ''): ?>
-            <a href="index.php?action=<?= $e($manageLink) ?>" class="btn btn-hb-primary">
-                <i class="fa-solid fa-pen-to-square me-1"></i> <?= tr('Manage recipes') ?>
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-hb-primary" type="button" data-bs-toggle="collapse" data-bs-target="#foRecipeCreatePanel" aria-expanded="false">
+                    <i class="fa-solid fa-plus me-1"></i> <?= tr('New recipe') ?>
+                </button>
+                <a href="index.php?action=<?= $e($manageLink) ?>" class="btn btn-hb-outline">
+                    <i class="fa-solid fa-pen-to-square me-1"></i> <?= tr('Manage recipes') ?>
+                </a>
+            </div>
         <?php endif; ?>
     </div>
+
+    <?php if ($manageLink !== ''): ?>
+        <section class="collapse mb-4" id="foRecipeCreatePanel">
+            <div class="hb-card">
+                <h2 class="h5 mb-3"><i class="fa-solid fa-plus text-coral me-2"></i><?= tr('New recipe') ?></h2>
+                <form method="post" action="index.php?action=fo_create_recipe" enctype="multipart/form-data" class="row g-2" data-validate-form="recipe" novalidate>
+                    <input type="hidden" name="csrf_token" value="<?= $e($csrfToken ?? '') ?>">
+                    <div class="col-md-6"><label class="form-label text-silver"><?= tr('Title') ?></label><input class="form-control form-control-sm" name="title" maxlength="150" required></div>
+                    <div class="col-md-6">
+                        <label class="form-label text-silver"><?= tr('Category') ?></label>
+                        <select class="form-select form-select-sm" name="category" required>
+                            <?php foreach (RecipeController::CATEGORIES as $catName): ?>
+                                <option value="<?= $e($catName) ?>"><?= $e(tr($catName)) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12"><label class="form-label text-silver"><?= tr('Description') ?></label><textarea class="form-control form-control-sm" name="description" rows="2" maxlength="2000" required></textarea></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Prep (min)') ?></label><input class="form-control form-control-sm" name="prep_minutes" value="15" required></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Servings') ?></label><input class="form-control form-control-sm" name="servings" value="2" required></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Calories') ?></label><input class="form-control form-control-sm" name="calories" value="400" required></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Protein (g)') ?></label><input class="form-control form-control-sm" name="protein_g" value="30" required></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Carbs (g)') ?></label><input class="form-control form-control-sm" name="carbs_g" value="40" required></div>
+                    <div class="col-4 col-md-2"><label class="form-label text-silver"><?= tr('Fat (g)') ?></label><input class="form-control form-control-sm" name="fat_g" value="12" required></div>
+                    <div class="col-md-8"><label class="form-label text-silver"><?= tr('Step files') ?></label><input class="form-control form-control-sm" type="file" name="step_files[]" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.pdf"></div>
+                    <div class="col-md-4 d-flex align-items-end"><button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Create recipe') ?></button></div>
+                </form>
+            </div>
+        </section>
+    <?php endif; ?>
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <nav class="d-flex flex-wrap gap-2" aria-label="<?= htmlspecialchars(tr('Filter by category'), ENT_QUOTES, 'UTF-8') ?>">
@@ -83,7 +117,7 @@ ob_start();
                             <small class="text-silver">
                                 <?= tr('By') ?> <?= $e($recipe['author']) ?>
                                 <?php if (!empty($verifiedCoachIds[(int)($recipe['author_id'] ?? 0)])): ?>
-                                    <span class="hb-badge hb-badge-active ms-1" style="font-size:0.62rem;"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
+                                    <span class="hb-badge hb-badge-active ms-1 hb-fs-62"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
                                 <?php endif; ?>
                             </small>
                             <a class="btn btn-hb-outline btn-sm"

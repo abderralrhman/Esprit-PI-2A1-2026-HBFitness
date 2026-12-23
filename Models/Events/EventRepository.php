@@ -73,6 +73,18 @@ final class EventRepository
             if ($this->countRegistrations($id) > 0) {
                 throw new DomainException('An event with registrations cannot be deleted.');
             }
+            $hasQrTable = (bool)$this->db->query(
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'qr_checkin_tokens' LIMIT 1"
+            )->fetchColumn();
+            if ($hasQrTable) {
+                $qrChk = $this->db->prepare(
+                    "SELECT 1 FROM qr_checkin_tokens WHERE scope = 'event' AND entity_id = :id AND checked_in_at IS NOT NULL LIMIT 1"
+                );
+                $qrChk->execute(['id' => $id]);
+                if ($qrChk->fetchColumn() !== false) {
+                    throw new DomainException('An event with historical QR attendance records cannot be deleted.');
+                }
+            }
 
             $stmt = $this->db->prepare('DELETE FROM events WHERE id = :id');
             $stmt->execute(['id' => $id]);
