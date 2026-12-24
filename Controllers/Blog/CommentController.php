@@ -23,6 +23,12 @@ class CommentController
         $this->repo = $repo ?? new CommentRepository();
     }
 
+    /** @return array<string, string> */
+    public function getValidReportReasons(): array
+    {
+        return CommentRepository::VALID_REPORT_REASONS;
+    }
+
     /** @return Comment[] */
     public function getCommentsByArticle(int $articleId, int $currentUserId = 0, string $sort = 'oldest'): array
     {
