@@ -247,10 +247,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 intInRange(form.querySelector('[name="prep_minutes"]'), 1, 1440, t('Prep time must be between 1 and 1440 minutes.'));
                 intInRange(form.querySelector('[name="servings"]'), 1, 100, t('Servings must be between 1 and 100.'));
-                intInRange(form.querySelector('[name="calories"]'), 0, 10000, t('Calories must be between 0 and 10000.'));
-                floatInRange(form.querySelector('[name="protein_g"]'), 0, 1000, t('Protein must be between 0 and 1000 g.'));
-                floatInRange(form.querySelector('[name="carbs_g"]'), 0, 1000, t('Carbs must be between 0 and 1000 g.'));
-                floatInRange(form.querySelector('[name="fat_g"]'), 0, 1000, t('Fat must be between 0 and 1000 g.'));
+                const calEl = form.querySelector('[name="calories"]');
+                const proEl = form.querySelector('[name="protein_g"]');
+                const carbEl = form.querySelector('[name="carbs_g"]');
+                const fatEl = form.querySelector('[name="fat_g"]');
+                const calOk = intInRange(calEl, 0, 10000, t('Calories must be between 0 and 10000.'));
+                const proOk = floatInRange(proEl, 0, 1000, t('Protein must be between 0 and 1000 g.'));
+                const carbOk = floatInRange(carbEl, 0, 1000, t('Carbs must be between 0 and 1000 g.'));
+                const fatOk = floatInRange(fatEl, 0, 1000, t('Fat must be between 0 and 1000 g.'));
+                if (calOk && proOk && carbOk && fatOk && calEl && proEl && carbEl && fatEl) {
+                    const cal = Number(calEl.value.trim());
+                    const p = Number(proEl.value.trim().replace(',', '.'));
+                    const c = Number(carbEl.value.trim().replace(',', '.'));
+                    const f = Number(fatEl.value.trim().replace(',', '.'));
+                    const estimated = (4 * p) + (4 * c) + (9 * f);
+                    const tolerance = Math.max(20, estimated * 0.15);
+                    if (Math.abs(cal - estimated) > (tolerance + 1e-9)) {
+                        const msg = t('Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).')
+                            .replace('%d', String(Math.round(estimated)));
+                        check(calEl, msg);
+                    }
+                }
 
                 const filesInput = form.querySelector('[name="step_files[]"]');
                 if (filesInput && filesInput.files && filesInput.files.length > 0) {

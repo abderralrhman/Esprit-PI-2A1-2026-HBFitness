@@ -1584,6 +1584,7 @@ function tr(string $text): string
         'Protein must be between 0 and 1000 g.' => 'يجب أن يتراوح البروتين بين 0 و1000 غرام.',
         'Carbs must be between 0 and 1000 g.' => 'يجب أن تتراوح الكربوهيدرات بين 0 و1000 غرام.',
         'Fat must be between 0 and 1000 g.' => 'يجب أن تتراوح الدهون بين 0 و1000 غرام.',
+        'Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).' => 'يجب أن تكون السعرات الحرارية قريبة من التقدير المحسوب من العناصر الغذائية بحوالي %d سعرة (البروتين × 4 + الكربوهيدرات × 4 + الدهون × 9).',
         'Unsupported file type. Allowed: mp4, webm, jpg, png, webp, gif, pdf.' => 'نوع الملف غير مدعوم. الأنواع المسموحة: mp4, webm, jpg, png, webp, gif, pdf.',
         'Each file must be 20 MB or smaller.' => 'يجب ألا يتجاوز حجم كل ملف 20 ميغابايت.',
         'Plan title must be between 3 and 150 characters.' => 'يجب أن يتراوح عنوان الخطة بين 3 و150 حرفًا.',
