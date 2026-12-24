@@ -23,7 +23,7 @@ final class RecipeRepository
     // =========================================================================
 
     /** Lists recipes with their author (SQL JOIN). Optional filters. */
-    public function recipes(?string $category = null, ?string $search = null, ?int $authorId = null): array
+    public function recipes(?string $category = null, ?string $search = null, ?int $authorId = null, string $sort = 'recent', ?int $limit = null, int $offset = 0): array
     {
         $conditions = [];
         $parameters = [];
@@ -53,13 +53,46 @@ final class RecipeRepository
             $sql .= ' WHERE ' . implode(' AND ', $conditions);
         }
         $sql .= ' GROUP BY r.id, r.title, r.description, r.category, r.prep_minutes, r.servings,
-                           r.calories, r.protein_g, r.carbs_g, r.fat_g, r.created_at, r.author_id, u.full_name
-                  ORDER BY r.created_at DESC, r.id DESC';
+                           r.calories, r.protein_g, r.carbs_g, r.fat_g, r.created_at, r.author_id, u.full_name';
+        $order = match ($sort) {
+            'calories_asc' => 'r.calories ASC, r.id DESC',
+            'calories_desc' => 'r.calories DESC, r.id DESC',
+            'protein' => 'r.protein_g DESC, r.id DESC',
+            'prep' => 'r.prep_minutes ASC, r.id DESC',
+            default => 'r.created_at DESC, r.id DESC',
+        };
+        $sql .= ' ORDER BY ' . $order;
+        if ($limit !== null) {
+            $sql .= ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
+        }
 
         $statement = $this->pdo->prepare($sql);
         $statement->execute($parameters);
 
         return array_map([$this, 'formatRecipe'], $statement->fetchAll());
+    }
+
+    /** Count recipes matching the public browser filters. */
+    public function countRecipes(?string $category, string $search): int
+    {
+        $conditions = [];
+        $parameters = [];
+        if ($category !== null && $category !== '') {
+            $conditions[] = 'category = ?';
+            $parameters[] = $category;
+        }
+        if ($search !== '') {
+            $conditions[] = '(title LIKE ? OR description LIKE ? OR category LIKE ?)';
+            $term = '%' . $search . '%';
+            array_push($parameters, $term, $term, $term);
+        }
+        $sql = 'SELECT COUNT(*) FROM recipes';
+        if ($conditions !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($parameters);
+        return (int)$statement->fetchColumn();
     }
 
     /** One recipe with its steps (files), or null. */

@@ -12,6 +12,14 @@ final class RecipeController
 {
     /** The category is an attribute of the recipe: it must be one of these values. */
     public const CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Smoothies', 'High Protein'];
+    public const BROWSE_SORTS = [
+        'recent' => 'Newest first',
+        'calories_asc' => 'Lowest calories',
+        'calories_desc' => 'Highest calories',
+        'protein' => 'Highest protein',
+        'prep' => 'Shortest preparation',
+    ];
+    public const BROWSE_PAGE_SIZE = 9;
 
     /** Allowed step files: extension => kind of file. */
     private const ALLOWED_EXTENSIONS = [
@@ -401,7 +409,13 @@ final class RecipeController
             $activeCategory = '';
         }
         $search      = trim((string)($_GET['q'] ?? ''));
-        $recipes     = $recipeRepository->recipes($activeCategory !== '' ? $activeCategory : null, $search);
+        $sort = is_string($_GET['sort'] ?? null) && isset(self::BROWSE_SORTS[$_GET['sort']]) ? $_GET['sort'] : 'recent';
+        $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+        $category = $activeCategory !== '' ? $activeCategory : null;
+        $totalRecipes = $recipeRepository->countRecipes($category, $search);
+        $pageCount = max(1, (int)ceil($totalRecipes / self::BROWSE_PAGE_SIZE));
+        $page = min($pageCount, max(1, $requestedPage === false ? 1 : $requestedPage));
+        $recipes = $recipeRepository->recipes($category, $search, null, $sort, self::BROWSE_PAGE_SIZE, ($page - 1) * self::BROWSE_PAGE_SIZE);
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
         $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
         $csrfToken   = $authController->getCsrfToken();

@@ -12,6 +12,10 @@ $currentPage = 'recipes';
 $title       = 'Healthy Recipes — HB FITNESS';
 $role        = $currentUser ? $currentUser->getRoleName() : '';
 $manageLink  = $role === 'admin' ? 'admin_recipes' : ($role === 'coach' ? 'coach_recipes' : '');
+$browseUrl = static function (array $changes = []) use ($activeCategory, $search, $sort): string {
+    $query = array_merge(['action' => 'recipes', 'category' => $activeCategory, 'q' => $search, 'sort' => $sort], $changes);
+    return 'index.php?' . http_build_query(array_filter($query, static fn ($value) => $value !== ''));
+};
 
 ob_start();
 ?>
@@ -65,22 +69,27 @@ ob_start();
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <nav class="d-flex flex-wrap gap-2" aria-label="<?= htmlspecialchars(tr('Filter by category'), ENT_QUOTES, 'UTF-8') ?>">
             <a class="btn btn-sm <?= $activeCategory === '' ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
-               href="index.php?action=recipes<?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>"><?= tr('All') ?></a>
+               href="<?= $e($browseUrl(['category' => ''])) ?>"><?= tr('All') ?></a>
             <?php foreach (RecipeController::CATEGORIES as $categoryName): ?>
                 <a class="btn btn-sm <?= $activeCategory === $categoryName ? 'btn-hb-primary' : 'btn-hb-outline' ?>"
-                   href="index.php?action=recipes&amp;category=<?= rawurlencode($categoryName) ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
-                    <?= $e($categoryName) ?>
+                   href="<?= $e($browseUrl(['category' => $categoryName])) ?>">
+                    <?= $e(tr($categoryName)) ?>
                 </a>
             <?php endforeach; ?>
         </nav>
 
-        <form class="d-flex gap-2" method="get" action="index.php">
+        <form class="d-flex flex-wrap gap-2" method="get" action="index.php">
             <input type="hidden" name="action" value="recipes">
             <?php if ($activeCategory !== ''): ?>
                 <input type="hidden" name="category" value="<?= $e($activeCategory) ?>">
             <?php endif; ?>
             <input type="search" name="q" value="<?= $e($search) ?>" class="form-control"
                    placeholder="<?= htmlspecialchars(tr('Search recipes'), ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(tr('Search recipes'), ENT_QUOTES, 'UTF-8') ?>" maxlength="100">
+            <select name="sort" class="form-select" aria-label="<?= $e(tr('Sort recipes')) ?>">
+                <?php foreach (RecipeController::BROWSE_SORTS as $value => $label): ?>
+                    <option value="<?= $e($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= $e(tr($label)) ?></option>
+                <?php endforeach; ?>
+            </select>
             <button type="submit" class="btn btn-hb-primary"><?= tr('Search') ?></button>
         </form>
     </div>
@@ -93,7 +102,7 @@ ob_start();
             <a href="index.php?action=recipes" class="btn btn-hb-outline btn-sm"><?= tr('Reset filters') ?></a>
         </div>
     <?php else: ?>
-        <p class="text-silver small mb-3"><?= count($recipes) ?> <?= tr('recipe') ?><?= count($recipes) === 1 ? '' : 's' ?></p>
+        <p class="text-silver small mb-3"><?= $totalRecipes ?> <?= tr('recipe') ?><?= $totalRecipes === 1 ? '' : 's' ?></p>
         <div class="row g-4">
             <?php foreach ($recipes as $recipe): ?>
                 <div class="col-md-6 col-lg-4">
@@ -127,6 +136,17 @@ ob_start();
                 </div>
             <?php endforeach; ?>
         </div>
+        <?php if ($pageCount > 1): ?>
+            <nav class="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="<?= $e(tr('Recipe pages')) ?>">
+                <?php if ($page > 1): ?>
+                    <a class="btn btn-hb-outline btn-sm" href="<?= $e($browseUrl(['page' => $page - 1])) ?>"><?= $e(tr('Previous')) ?></a>
+                <?php endif; ?>
+                <span class="text-silver"><?= $page ?> / <?= $pageCount ?></span>
+                <?php if ($page < $pageCount): ?>
+                    <a class="btn btn-hb-outline btn-sm" href="<?= $e($browseUrl(['page' => $page + 1])) ?>"><?= $e(tr('Next')) ?></a>
+                <?php endif; ?>
+            </nav>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php
