@@ -54,6 +54,36 @@ final class Recipe
     }
 
     /**
+     * Estimates calories per serving from macronutrients (4 kcal/g protein & carbs, 9 kcal/g fat).
+     */
+    public static function estimateMacroCalories(float $proteinG, float $carbsG, float $fatG): float
+    {
+        return (4.0 * $proteinG) + (4.0 * $carbsG) + (9.0 * $fatG);
+    }
+
+    /**
+     * Returns the allowed macro-calorie tolerance (minimum 20 kcal or 15% of estimated calories).
+     */
+    public static function macroCalorieTolerance(float $estimatedCalories): float
+    {
+        return max(20.0, $estimatedCalories * 0.15);
+    }
+
+    /**
+     * Checks whether entered calories are consistent with macronutrients within inclusive tolerance.
+     */
+    public static function isCalorieConsistentWithMacros(float $enteredCalories, float $proteinG, float $carbsG, float $fatG): bool
+    {
+        if (!is_finite($enteredCalories) || !is_finite($proteinG) || !is_finite($carbsG) || !is_finite($fatG)) {
+            return false;
+        }
+        $estimated = self::estimateMacroCalories($proteinG, $carbsG, $fatG);
+        $tolerance = self::macroCalorieTolerance($estimated);
+
+        return abs($enteredCalories - $estimated) <= ($tolerance + 1e-9);
+    }
+
+    /**
      * Computes macronutrient energy percentage split (4 kcal/g protein & carbs, 9 kcal/g fat).
      * @return array{protein_pct: int, carbs_pct: int, fat_pct: int}
      */

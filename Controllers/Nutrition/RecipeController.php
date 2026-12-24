@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../Models/Nutrition/Recipe.php';
+
 /**
  * Controllers/RecipeController.php
  * Validation, file uploads and permissions for the Nutrition module.
@@ -44,16 +46,17 @@ final class RecipeController
     /** Raw POST values kept as typed so the form can be redisplayed on error. */
     public function fromPost(array $post): array
     {
+        $scalar = static fn (mixed $v): string => is_scalar($v) ? trim((string)$v) : '';
         return [
-            'title' => trim((string)($post['title'] ?? '')),
-            'description' => trim((string)($post['description'] ?? '')),
-            'category' => trim((string)($post['category'] ?? '')),
-            'prep_minutes' => trim((string)($post['prep_minutes'] ?? '')),
-            'servings' => trim((string)($post['servings'] ?? '')),
-            'calories' => trim((string)($post['calories'] ?? '')),
-            'protein_g' => trim((string)($post['protein_g'] ?? '')),
-            'carbs_g' => trim((string)($post['carbs_g'] ?? '')),
-            'fat_g' => trim((string)($post['fat_g'] ?? '')),
+            'title' => $scalar($post['title'] ?? ''),
+            'description' => $scalar($post['description'] ?? ''),
+            'category' => $scalar($post['category'] ?? ''),
+            'prep_minutes' => $scalar($post['prep_minutes'] ?? ''),
+            'servings' => $scalar($post['servings'] ?? ''),
+            'calories' => $scalar($post['calories'] ?? ''),
+            'protein_g' => $scalar($post['protein_g'] ?? ''),
+            'carbs_g' => $scalar($post['carbs_g'] ?? ''),
+            'fat_g' => $scalar($post['fat_g'] ?? ''),
         ];
     }
 
@@ -105,6 +108,27 @@ final class RecipeController
             $value = $this->toFloat($data[$field] ?? null);
             if ($value === null || $value < 0 || $value > 500) {
                 $errors[$field] = $label . ' must be between 0 and 500 g.';
+            }
+        }
+
+        // Check macro-calorie consistency only after individual numeric fields pass validation.
+        if (
+            !isset($errors['calories'])
+            && !isset($errors['protein_g'])
+            && !isset($errors['carbs_g'])
+            && !isset($errors['fat_g'])
+        ) {
+            $protein = (float)$this->toFloat($data['protein_g'] ?? null);
+            $carbs = (float)$this->toFloat($data['carbs_g'] ?? null);
+            $fat = (float)$this->toFloat($data['fat_g'] ?? null);
+            $enteredCalories = (int)$data['calories'];
+
+            if (!Recipe::isCalorieConsistentWithMacros((float)$enteredCalories, $protein, $carbs, $fat)) {
+                $estimatedCalories = Recipe::estimateMacroCalories($protein, $carbs, $fat);
+                $template = function_exists('tr')
+                    ? tr('Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).')
+                    : 'Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).';
+                $errors['calories'] = sprintf($template, (int)round($estimatedCalories));
             }
         }
 
@@ -344,6 +368,9 @@ final class RecipeController
 
     private function isIntBetween(mixed $value, int $min, int $max): bool
     {
+        if (!is_scalar($value)) {
+            return false;
+        }
         $int = filter_var($value, FILTER_VALIDATE_INT);
 
         return $int !== false && $int >= $min && $int <= $max;
@@ -351,10 +378,16 @@ final class RecipeController
 
     private function toFloat(mixed $value): ?float
     {
+        if (!is_scalar($value)) {
+            return null;
+        }
         $normalized = str_replace(',', '.', trim((string)$value));
         $float = filter_var($normalized, FILTER_VALIDATE_FLOAT);
+        if ($float === false || !is_finite((float)$float)) {
+            return null;
+        }
 
-        return $float === false ? null : (float)$float;
+        return (float)$float;
     }
 
     public function handleRoute(string $action, AuthController $authController, PDO $pdo, ?string $flashMessage = null, string $flashType = 'success'): void

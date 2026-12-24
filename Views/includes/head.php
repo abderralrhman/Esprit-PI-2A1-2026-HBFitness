@@ -210,6 +210,7 @@ $clientTranslationKeys = [
     'Protein must be between 0 and 1000 g.',
     'Carbs must be between 0 and 1000 g.',
     'Fat must be between 0 and 1000 g.',
+    'Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).',
     'You can upload at most 10 files at a time.',
     'Unsupported file type. Allowed: mp4, webm, jpg, png, webp, gif, pdf.',
     'Each file must be 20 MB or smaller.',
