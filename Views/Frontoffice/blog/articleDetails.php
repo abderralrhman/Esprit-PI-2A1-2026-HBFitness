@@ -315,7 +315,7 @@ ob_start();
         <?php else: ?>
             <div class="d-flex flex-column gap-3">
                 <?php
-                $renderComment = static function (Comment $comment, bool $isReply = false) use ($currentUser, $csrfToken, $article, &$renderComment): void {
+                $renderComment = static function (Comment $comment, bool $isReply = false) use ($currentUser, $csrfToken, $article, $validReportReasons, &$renderComment): void {
                     $cRole      = $comment->getAuthorRole();
                     $cBadge     = $cRole === 'admin' ? 'hb-badge-admin' : ($cRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user');
                     $itemClass  = ($cRole === 'admin' ? 'is-admin' : ($cRole === 'coach' ? 'is-coach' : '')) . ($comment->isPinned() ? ' is-pinned' : '');
@@ -403,7 +403,7 @@ ob_start();
                                             <div class="col-md-5">
                                                 <select name="reason" class="form-select hb-input form-select-sm" required>
                                                     <option value=""><?= tr('Select reason...') ?></option>
-                                                    <?php foreach (CommentController::VALID_REPORT_REASONS as $rk => $rl): ?>
+                                                    <?php foreach (($validReportReasons ?? []) as $rk => $rl): ?>
                                                         <option value="<?= $rk ?>"><?= htmlspecialchars(tr($rl), ENT_QUOTES, 'UTF-8') ?></option>
                                                     <?php endforeach; ?>
                                                 </select>

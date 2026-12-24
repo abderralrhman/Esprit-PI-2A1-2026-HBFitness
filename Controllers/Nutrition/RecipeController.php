@@ -404,11 +404,13 @@ final class RecipeController
     case 'recipes':
         $currentUser      = $authController->getCurrentUser();
         $recipeRepository = new RecipeRepository($pdo);
-        $activeCategory   = trim((string)($_GET['category'] ?? ''));
+        $rawCategory      = $_GET['category'] ?? '';
+        $activeCategory   = is_string($rawCategory) ? trim($rawCategory) : '';
         if (!in_array($activeCategory, RecipeController::CATEGORIES, true)) {
             $activeCategory = '';
         }
-        $search      = trim((string)($_GET['q'] ?? ''));
+        $rawSearch   = $_GET['q'] ?? '';
+        $search      = is_string($rawSearch) ? trim($rawSearch) : '';
         $sort = is_string($_GET['sort'] ?? null) && isset(self::BROWSE_SORTS[$_GET['sort']]) ? $_GET['sort'] : 'recent';
         $requestedPage = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
         $category = $activeCategory !== '' ? $activeCategory : null;

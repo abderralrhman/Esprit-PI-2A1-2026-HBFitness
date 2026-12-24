@@ -230,6 +230,7 @@ class ArticleController
 
         $commentSort     = (string)($_GET['comment_sort'] ?? 'oldest');
         $comments        = $isPreviewMode ? [] : $commentController->getCommentsByArticle($articleId, $uid, $commentSort);
+        $validReportReasons = $isPreviewMode ? [] : $commentController->getValidReportReasons();
         $authorSummary   = $this->getAuthorSummary($article->getAuthorId());
         $relatedArticles = $engagementController->getRelatedArticles($article, 3);
         $authorMore      = $this->queryArticles(['author_id' => $article->getAuthorId(), 'per_page' => 4, 'current_user_id' => $uid])['items'];

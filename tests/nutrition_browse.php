@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 // Run with php tests/nutrition_browse.php (requires pdo_sqlite).
 require_once __DIR__ . '/../Models/Nutrition/RecipeRepository.php';
 
