@@ -156,7 +156,7 @@ ob_start();
                          aria-label="<?= $escape(tr('Registration progress')) ?>"
                          aria-valuemin="0" aria-valuemax="<?= max(1, $capacity) ?>"
                          aria-valuenow="<?= min($registrationsCount, max(1, $capacity)) ?>">
-                        <span style="width: <?= $progress ?>%"></span>
+                        <span data-hb-width="<?= $progress ?>"></span>
                     </div>
                     <div class="event-capacity-foot">
                         <span><?= tr('registered') ?></span>

@@ -336,10 +336,6 @@
     color: var(--hb-silver);
 }
 
-html[dir="rtl"] .bo-wrapper {
-    flex-direction: row-reverse;
-}
-
 html[dir="rtl"] .bo-sidebar {
     border-right: 0;
     border-left: 1px solid rgba(145, 3, 41, 0.4);

@@ -379,7 +379,7 @@ ob_start();
                                          aria-valuemin="0"
                                          aria-valuemax="<?= max(1, $capacity) ?>"
                                          aria-valuenow="<?= min($item['registrations'], max(1, $capacity)) ?>">
-                                        <span style="width: <?= $progress ?>%"></span>
+                                        <span data-hb-width="<?= $progress ?>"></span>
                                     </div>
                                 </div>
                                 <a class="events-view-button" href="index.php?action=event&amp;id=<?= $event->getId() ?>"
