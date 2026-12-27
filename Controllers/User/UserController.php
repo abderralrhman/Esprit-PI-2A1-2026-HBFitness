@@ -410,7 +410,7 @@ class UserController
 
     case 'login':
         $returnUrl = trim((string)($_POST['return_url'] ?? $_GET['return'] ?? ''));
-        if (!preg_match('/^index\.php\?page=store(?:&listing=\d+)?$/', $returnUrl)) {
+        if (!preg_match('/^index\.php\?page=store(?:&listing=\d+|&basket=1)?$/', $returnUrl)) {
             $returnUrl = '';
         }
         if (AuthController::isAuthenticated()) {
@@ -430,7 +430,7 @@ class UserController
                 $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'home';
                 AuthController::flash('Welcome back, ' . tr_name((string)($_SESSION['full_name'] ?? 'Athlete')) . '!');
                 $postReturn = trim((string)($_POST['return_url'] ?? ''));
-                if (preg_match('/^index\.php\?page=store(?:&listing=\d+)?$/', $postReturn)) {
+                if (preg_match('/^index\.php\?page=store(?:&listing=\d+|&basket=1)?$/', $postReturn)) {
                     header('Location: ' . $postReturn);
                 } else {
                     header('Location: index.php?action=' . $target);
