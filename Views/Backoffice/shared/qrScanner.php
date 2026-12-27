@@ -40,9 +40,9 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
         <?= tr('QR Check-in requires the optional QR database migration (2026_12_13_0003_qr_checkin).') ?>
     </div>
 <?php else: ?>
-    <div class="row g-4">
+    <div class="row g-4 qr-checkin-layout">
         <div class="col-lg-5">
-            <div class="hb-card mb-4">
+            <div class="hb-card mb-4 qr-event-selector-card">
                 <h2 class="h5 text-uppercase mb-3"><i class="fa-solid fa-filter text-coral me-2"></i><?= $e($qrConfig['select_heading']) ?></h2>
                 <form method="get" action="index.php" class="mb-3">
                     <input type="hidden" name="action" value="<?= $e($actionName) ?>">
@@ -64,7 +64,7 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
                 </form>
             </div>
 
-            <div class="hb-card" id="hb-qr-scanner-root"
+            <div class="hb-card qr-token-scanner" id="hb-qr-scanner-root"
                  data-msg-ready="<?= $e(tr('Camera idle. Click Start Scanner or enter a token manually.')) ?>"
                  data-msg-starting="<?= $e(tr('Requesting camera permission...')) ?>"
                  data-msg-scanning="<?= $e(tr('Scanning locally... Point camera at participant QR pass.')) ?>"
@@ -78,7 +78,7 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
                  data-msg-no-camera="<?= $e(tr('No camera device was found. Use manual entry or image upload.')) ?>">
                 <h2 class="h5 text-uppercase mb-3"><i class="fa-solid fa-check-double text-coral me-2"></i><?= tr('Verify QR Check-in Token') ?></h2>
 
-                <div class="mb-3 p-3 rounded border border-secondary">
+                <div class="mb-3 p-3 rounded border border-secondary qr-camera-panel">
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         <button type="button" class="btn btn-hb-outline btn-sm" id="qr-start-camera-btn" <?= $selectedId <= 0 ? 'disabled' : '' ?>>
                             <i class="fa-solid fa-camera me-1"></i><?= tr('Start Scanner') ?>
@@ -118,7 +118,7 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
         </div>
 
         <div class="col-lg-7">
-            <div class="hb-card">
+            <div class="hb-card qr-attendance-roster">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-clipboard-check text-coral me-2"></i><?= $e($qrConfig['roster_heading']) ?></h2>
                     <span class="hb-badge hb-badge-active"><?= count($attendance) ?> <?= tr('Passes') ?></span>
@@ -136,7 +136,12 @@ $returnLinks = (array)($qrConfig['return_links'] ?? []);
                         <tbody>
                             <?php if (empty($attendance)): ?>
                                 <tr>
-                                    <td colspan="4" class="text-center text-silver py-4"><?= $e($qrConfig['empty_message']) ?></td>
+                                    <td colspan="4" class="text-center text-silver py-4">
+                                        <div class="qr-roster-empty-state">
+                                            <span aria-hidden="true"><i class="fa-solid fa-ticket"></i></span>
+                                            <p><?= $e($qrConfig['empty_message']) ?></p>
+                                        </div>
+                                    </td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($attendance as $row): ?>

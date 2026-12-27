@@ -29,8 +29,11 @@ final class SponsorController
             $events = $this->sponsors->eventsForSponsor($sponsorId);
 
             $currentPage = 'sponsor';
-
+            $title = tr_content($sponsor->getName(), false) . ' — ' . tr('HB FITNESS');
+            ob_start();
             require __DIR__ . '/../../Views/Frontoffice/events/sponsorShow.php';
+            $content = (string) ob_get_clean();
+            require __DIR__ . '/../../Views/layout.php';
             return;
         }
 

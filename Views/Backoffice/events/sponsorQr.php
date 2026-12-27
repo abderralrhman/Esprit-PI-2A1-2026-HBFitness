@@ -55,13 +55,13 @@ ob_start();
     padding: 35px 28px;
     overflow: hidden;
     text-align: center;
-    color: #641638;
-    border: 2px solid #E8B5CB;
+    color: var(--hb-silver, #B4B4B4);
+    border: 2px solid var(--hb-coral, #E8405E);
     border-radius: 25px;
     background:
-        radial-gradient(circle at 15% 10%, #FFFFFF, transparent 35%),
-        linear-gradient(145deg, #FFF4F8, #F9E4ED, #FFF4F8);
-    box-shadow: 0 15px 40px rgba(100, 22, 56, .12);
+        radial-gradient(circle at 15% 10%, rgba(232, 64, 94, .12), transparent 35%),
+        linear-gradient(145deg, var(--hb-black, #030303), var(--hb-charcoal, #1A1A1D), var(--hb-surface, #0E0E11));
+    box-shadow: 0 15px 40px rgba(145, 3, 41, .3);
 }
 
 #hb-sponsor-poster::before {
@@ -72,7 +72,7 @@ ob_start();
     top: -170px;
     right: -100px;
     border-radius: 50%;
-    background: rgba(143, 36, 87, .06);
+    background: rgba(232, 64, 94, .1);
 }
 
 #hb-sponsor-poster::after {
@@ -83,7 +83,7 @@ ob_start();
     bottom: -160px;
     left: -100px;
     border-radius: 50%;
-    background: rgba(143, 36, 87, .06);
+    background: rgba(232, 64, 94, .1);
 }
 
 .hb-poster-content {
@@ -109,22 +109,22 @@ ob_start();
     font-size: 35px;
     font-weight: 900;
     letter-spacing: 3px;
-    color: #641638;
+    color: #FFFFFF;
 }
 
 .hb-brand-tagline {
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 4px;
-    color: #9B5875;
+    color: var(--hb-silver, #B4B4B4);
 }
 
 .hb-poster-badge {
     display: inline-block;
     padding: 10px 25px;
     border-radius: 30px;
-    background: #641638;
-    color: #FFF4F8;
+    background: var(--hb-gradient, linear-gradient(135deg, #910329, #E8405E));
+    color: #FFFFFF;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 2px;
@@ -134,11 +134,11 @@ ob_start();
     margin: 22px 0 8px;
     font-size: 30px;
     font-weight: 900;
-    color: #641638;
+    color: #FFFFFF;
 }
 
 .hb-poster-description {
-    color: #89546D;
+    color: var(--hb-silver, #B4B4B4);
     font-size: 14px;
     margin-bottom: 20px;
 }
@@ -149,8 +149,9 @@ ob_start();
     margin: 15px auto 25px;
     padding: 10px;
     background: #FFFFFF;
+    border: 1px solid var(--hb-coral, #E8405E);
     border-radius: 15px;
-    box-shadow: 0 8px 25px rgba(100, 22, 56, .10);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, .35);
 }
 
 .hb-poster-qr img {
@@ -165,7 +166,7 @@ ob_start();
     margin: 12px 0 15px;
     padding: 8px 35px;
     border-radius: 30px;
-    background: #641638;
+    background: var(--hb-gradient, linear-gradient(135deg, #910329, #E8405E));
     color: #FFFFFF;
     font-weight: 900;
     font-size: 11px;
@@ -177,8 +178,8 @@ ob_start();
     margin: auto;
     padding: 20px;
     border-radius: 20px;
-    background: rgba(255, 255, 255, .75);
-    border: 1px solid #E8B5CB;
+    background: var(--hb-charcoal, #1A1A1D);
+    border: 1px solid var(--hb-border-accent, rgba(232, 64, 94, .45));
 }
 
 .hb-sponsor-logo {
@@ -198,21 +199,21 @@ ob_start();
     height: 90px;
     margin: 0 auto 12px;
     border-radius: 50%;
-    background: #8F2457;
-    color: white;
+    background: var(--hb-gradient, linear-gradient(135deg, #910329, #E8405E));
+    color: #FFFFFF;
     font-size: 35px;
     font-weight: 900;
 }
 
 .hb-sponsor-name {
-    color: #641638;
+    color: #FFFFFF;
     font-size: 32px;
     font-weight: 900;
     overflow-wrap: anywhere;
 }
 
 .hb-sponsor-caption {
-    color: #9B5875;
+    color: var(--hb-coral, #E8405E);
     font-weight: 800;
     font-size: 10px;
     letter-spacing: 3px;
@@ -221,7 +222,7 @@ ob_start();
 
 .hb-official-line {
     margin-top: 28px;
-    color: #8F2457;
+    color: var(--hb-silver, #B4B4B4);
     font-size: 13px;
     font-weight: 800;
     letter-spacing: 2px;
@@ -230,7 +231,7 @@ ob_start();
 .hb-official-line strong {
     display: block;
     margin-top: 7px;
-    color: #641638;
+    color: var(--hb-coral, #E8405E);
     font-size: 30px;
     letter-spacing: 4px;
 }
@@ -240,8 +241,8 @@ ob_start();
     margin-top: 25px;
     padding: 13px 35px;
     border-radius: 35px;
-    background: #641638;
-    color: #FFF4F8;
+    background: var(--hb-gradient, linear-gradient(135deg, #910329, #E8405E));
+    color: #FFFFFF;
     font-weight: 900;
     font-size: 12px;
     letter-spacing: 2px;
@@ -250,7 +251,7 @@ ob_start();
 .hb-poster-url {
     margin-top: 22px;
     font-size: 11px;
-    color: #89546D;
+    color: var(--hb-silver, #B4B4B4);
     overflow-wrap: anywhere;
 }
 
@@ -345,13 +346,13 @@ ob_start();
         box-sizing: border-box !important;
         overflow: hidden !important;
         display: block !important;
-        border: 1.5px solid #E8B5CB !important;
+        border: 1.5px solid var(--hb-coral, #E8405E) !important;
         border-radius: 7mm !important;
         box-shadow: none !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
         page-break-after: avoid !important;
-        background: linear-gradient(145deg, #FFF4F8, #F9E4ED, #FFF4F8) !important;
+        background: linear-gradient(145deg, var(--hb-black, #030303), var(--hb-charcoal, #1A1A1D), var(--hb-surface, #0E0E11)) !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
@@ -474,7 +475,7 @@ ob_start();
         margin-top: 0 !important;
         margin-bottom: 0 !important;
         border-radius: 4mm !important;
-        background: rgba(255, 255, 255, .85) !important;
+        background: var(--hb-charcoal, #1A1A1D) !important;
     }
 
     .hb-sponsor-logo {

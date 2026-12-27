@@ -13,8 +13,8 @@ use BaconQrCode\Encoder\Encoder;
 final class HbCircularSvgRenderer
 {
     private const QUIET_ZONE = 4;
-    private const DARK_COLOR = '#7E1D49';
-    private const LIGHT_COLOR = '#FFF4F8';
+    private const DARK_COLOR = '#910329';
+    private const LIGHT_COLOR = '#FFFFFF';
 
     /**
      * Generate a styled circular QR Code as SVG.
@@ -128,8 +128,8 @@ final class HbCircularSvgRenderer
         <defs>
             <linearGradient id="hbDots"
                 x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#8F2457"/>
-                <stop offset="100%" stop-color="#641638"/>
+                <stop offset="0%" stop-color="#910329"/>
+                <stop offset="100%" stop-color="#5A0219"/>
             </linearGradient>
         </defs>';
 
@@ -145,7 +145,7 @@ final class HbCircularSvgRenderer
         $svg .= sprintf(
             '<rect x="6" y="6" width="%d" height="%d"
                 rx="28" fill="none"
-                stroke="#E8B5CB" stroke-width="3"/>',
+                stroke="#E8405E" stroke-width="3"/>',
             $size - 12,
             $size - 12
         );

@@ -385,3 +385,175 @@ html[dir="rtl"] .bo-nav-group > .bo-nav-label .bo-nav-chevron {
         transform: translateX(0);
     }
 }
+
+.event-qr-checkin .bo-page-header {
+    position: relative;
+    padding: 1.25rem 1.4rem;
+    overflow: hidden;
+    border: 1px solid rgba(232, 64, 94, 0.24);
+    border-radius: 18px;
+    background:
+        radial-gradient(ellipse at 92% 10%, rgba(232, 64, 94, 0.14), transparent 34%),
+        linear-gradient(125deg, #17171A, #0C0C0F 76%);
+}
+
+.event-qr-checkin .bo-page-header h1 {
+    color: #FFFFFF;
+    font-weight: 800;
+}
+
+.event-qr-checkin .qr-checkin-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 1.2rem;
+    margin: 0;
+}
+
+.event-qr-checkin .qr-checkin-layout > .col-lg-5,
+.event-qr-checkin .qr-checkin-layout > .col-lg-7 {
+    display: contents;
+}
+
+.event-qr-checkin .qr-checkin-layout .qr-event-selector-card {
+    grid-column: 1 / -1;
+    margin: 0 !important;
+}
+
+.event-qr-checkin .qr-checkin-layout .qr-token-scanner {
+    grid-column: 1;
+}
+
+.event-qr-checkin .qr-checkin-layout .qr-attendance-roster {
+    grid-column: 2;
+    min-width: 0;
+}
+
+.event-qr-checkin .qr-checkin-layout .hb-card {
+    padding: 1.3rem;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 18px;
+    background:
+        linear-gradient(145deg, rgba(27, 27, 30, 0.98), rgba(15, 15, 17, 0.98));
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.2);
+}
+
+.event-qr-checkin .qr-checkin-layout .hb-card h2 {
+    color: #FFFFFF;
+    font-weight: 750;
+}
+
+.event-qr-checkin .qr-event-selector-card form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+    align-items: end;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0 !important;
+}
+
+.event-qr-checkin .qr-event-selector-card form > .mb-3 {
+    margin-bottom: 0 !important;
+}
+
+.event-qr-checkin .qr-event-selector-card form > button {
+    min-height: 42px;
+}
+
+.event-qr-checkin .form-control,
+.event-qr-checkin .form-select {
+    min-height: 42px;
+    border-color: rgba(255, 255, 255, 0.13);
+    background-color: #111114;
+    color: #F1F1F3;
+}
+
+.event-qr-checkin input[type="file"] {
+    min-height: 38px;
+    color-scheme: dark;
+}
+
+.event-qr-checkin input[type="file"]::file-selector-button {
+    border: 0;
+    border-inline-end: 1px solid rgba(255, 255, 255, 0.12);
+    background: #242428;
+    color: #FFFFFF;
+}
+
+.event-qr-checkin .form-control:focus,
+.event-qr-checkin .form-select:focus {
+    border-color: rgba(232, 64, 94, 0.72);
+    box-shadow: 0 0 0 0.2rem rgba(232, 64, 94, 0.14);
+}
+
+.event-qr-checkin .qr-camera-panel {
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    background: rgba(7, 7, 9, 0.56);
+}
+
+.event-qr-checkin .qr-camera-panel #qr-camera-status {
+    min-height: 1.25rem;
+    line-height: 1.5;
+}
+
+.event-qr-checkin .qr-attendance-roster .table-responsive {
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 13px;
+}
+
+.event-qr-checkin .qr-attendance-roster .hb-table {
+    margin-bottom: 0;
+}
+
+.event-qr-checkin .qr-roster-empty-state {
+    display: grid;
+    min-height: 180px;
+    justify-items: center;
+    align-content: center;
+    gap: 0.8rem;
+    padding: 1.5rem;
+}
+
+.event-qr-checkin .qr-roster-empty-state > span {
+    display: grid;
+    width: 3.2rem;
+    height: 3.2rem;
+    place-items: center;
+    border: 1px solid rgba(232, 64, 94, 0.24);
+    border-radius: 16px;
+    background: rgba(232, 64, 94, 0.1);
+    color: var(--hb-coral);
+    font-size: 1.1rem;
+}
+
+.event-qr-checkin .qr-roster-empty-state p {
+    max-width: 360px;
+    margin: 0;
+    color: var(--hb-silver);
+    line-height: 1.5;
+}
+
+@media (max-width: 991.98px) {
+    .event-qr-checkin .qr-checkin-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .event-qr-checkin .qr-checkin-layout .qr-event-selector-card,
+    .event-qr-checkin .qr-checkin-layout .qr-token-scanner,
+    .event-qr-checkin .qr-checkin-layout .qr-attendance-roster {
+        grid-column: 1;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .event-qr-checkin .bo-page-header {
+        padding: 1rem;
+    }
+
+    .event-qr-checkin .qr-checkin-layout .hb-card {
+        padding: 1rem;
+    }
+
+    .event-qr-checkin .qr-event-selector-card form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

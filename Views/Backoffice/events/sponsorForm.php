@@ -390,7 +390,7 @@ ob_start();
 <script src="Views/assets/js/events-sponsors-admin.js" defer></script>
 
 
-<script src="Views/assets/js/events-sponsors.js" defer></script>
+<script src="Views/assets/js/events-sponsors.js?v=4" defer></script>
 
 
 <?php

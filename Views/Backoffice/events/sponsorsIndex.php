@@ -115,7 +115,7 @@ ob_start();
 
 ?>
 
-<link rel="stylesheet" href="Views/assets/css/events-sponsors-admin.css">
+<link rel="stylesheet" href="Views/assets/css/events-sponsors-admin.css?v=2">
 
 
 <!-- =======================================================
