@@ -47,105 +47,10 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
 
     <nav class="bo-sidebar-nav">
         <?php if ($isAdmin): ?>
-            <div class="bo-nav-label bo-nav-overview"><span aria-hidden="true"></span><?= tr('Overview') ?></div>
-            <a href="index.php?action=admin_dashboard" class="bo-nav-link <?= $boActive('admin_dashboard') ?>" data-tour-target="admin-dashboard">
-                <i class="fa-solid fa-chart-line"></i> <?= tr('Dashboard') ?>
-            </a>
-
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_users', 'admin_create_user', 'admin_roles'], true) ?>>
-                <summary class="bo-nav-label" data-tour-target="admin-users">
-                    <i class="fa-solid fa-users bo-nav-section-icon" aria-hidden="true"></i>
-                    <span><?= tr('User Management') ?></span>
-                    <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
-                </summary>
-                <a href="index.php?action=admin_users" class="bo-nav-link <?= $boActive('admin_users') ?>">
-                    <i class="fa-solid fa-users"></i> <?= tr('All Users') ?>
-                </a>
-                <a href="index.php?action=admin_create_user" class="bo-nav-link <?= $boActive('admin_create_user') ?>">
-                    <i class="fa-solid fa-user-plus"></i> <?= tr('Create User') ?>
-                </a>
-                <a href="index.php?action=admin_roles" class="bo-nav-link <?= $boActive('admin_roles') ?>">
-                    <i class="fa-solid fa-user-shield"></i> <?= tr('Roles & Statuses') ?>
-                </a>
-            </details>
-
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_workouts', 'workouts']) ?>>
-                <summary class="bo-nav-label" data-tour-target="admin-workouts">
-                    <i class="fa-solid fa-dumbbell bo-nav-section-icon" aria-hidden="true"></i>
-                    <span><?= tr('Workout Programs') ?></span>
-                    <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
-                </summary>
-                <a href="index.php?action=admin_workouts" class="bo-nav-link <?= $boActive('admin_workouts') ?>">
-                    <i class="fa-solid fa-dumbbell"></i> <?= tr('Manage Workouts') ?>
-                </a>
-                <a href="index.php?action=workouts" class="bo-nav-link">
-                    <i class="fa-solid fa-list"></i> <?= tr('Browse Plans') ?>
-                </a>
-            </details>
-
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_recipes', 'recipes']) ?>>
-                <summary class="bo-nav-label" data-tour-target="admin-recipes">
-                    <i class="fa-solid fa-utensils bo-nav-section-icon" aria-hidden="true"></i>
-                    <span><?= tr('Nutrition & Recipes') ?></span>
-                    <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
-                </summary>
-                <a href="index.php?action=admin_recipes" class="bo-nav-link <?= $boActive('admin_recipes') ?>">
-                    <i class="fa-solid fa-utensils"></i> <?= tr('Manage Recipes') ?>
-                </a>
-                <a href="index.php?action=recipes" class="bo-nav-link">
-                    <i class="fa-solid fa-book-open"></i> <?= tr('Browse Recipes') ?>
-                </a>
-            </details>
-
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['market_admin', 'store']) ?>>
-                <summary class="bo-nav-label" data-tour-target="admin-marketplace">
-                    <i class="fa-solid fa-cart-shopping bo-nav-section-icon" aria-hidden="true"></i>
-                    <span><?= tr('Marketplace') ?></span>
-                    <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
-                </summary>
-                <a href="index.php?action=market_admin" class="bo-nav-link <?= $boActive('market_admin') ?>">
-                    <i class="fa-solid fa-shop"></i> <?= tr('Market Admin') ?>
-                </a>
-                <a href="index.php?action=store" class="bo-nav-link">
-                    <i class="fa-solid fa-bag-shopping"></i> <?= tr('View Storefront') ?>
-                </a>
-            </details>
-
-            <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen(['admin_blog_dashboard', 'admin_articles', 'admin_create_article', 'admin_comments', 'admin_blog_taxonomy', 'admin_blog_analytics', 'admin_blog_trash', 'blog']) ?>>
-                <summary class="bo-nav-label" data-tour-target="admin-blog">
-                    <i class="fa-solid fa-file-lines bo-nav-section-icon" aria-hidden="true"></i>
-                    <span><?= tr('Blog Management') ?></span>
-                    <i class="fa-solid fa-chevron-down bo-nav-chevron" aria-hidden="true"></i>
-                </summary>
-                <a href="index.php?action=admin_blog_dashboard" class="bo-nav-link <?= $boActive('admin_blog_dashboard') ?>">
-                    <i class="fa-solid fa-gauge-high"></i> <?= tr('Blog Overview') ?>
-                </a>
-                <a href="index.php?action=admin_articles" class="bo-nav-link <?= $boActive('admin_articles') ?>">
-                    <i class="fa-solid fa-newspaper"></i> <?= tr('All Articles') ?>
-                </a>
-                <a href="index.php?action=create_article" class="bo-nav-link <?= $boActive('admin_create_article') ?>">
-                    <i class="fa-solid fa-pen-nib"></i> <?= tr('New Article') ?>
-                </a>
-                <a href="index.php?action=admin_blog_taxonomy" class="bo-nav-link <?= $boActive('admin_blog_taxonomy') ?>">
-                    <i class="fa-solid fa-tags"></i> <?= tr('Categories & Tags') ?>
-                </a>
-                <a href="index.php?action=admin_comments" class="bo-nav-link <?= $boActive('admin_comments') ?>">
-                    <i class="fa-solid fa-comments"></i> <?= tr('Moderate Comments') ?>
-                </a>
-                <a href="index.php?action=admin_blog_analytics" class="bo-nav-link <?= $boActive('admin_blog_analytics') ?>">
-                    <i class="fa-solid fa-chart-column"></i> <?= tr('Blog Analytics') ?>
-                </a>
-                <a href="index.php?action=admin_blog_trash" class="bo-nav-link <?= $boActive('admin_blog_trash') ?>">
-                    <i class="fa-solid fa-trash-can-arrow-up"></i> <?= tr('Recycle Bin') ?>
-                </a>
-                <a href="index.php?action=blog" class="bo-nav-link">
-                    <i class="fa-solid fa-globe"></i> <?= tr('View Public Blog') ?>
-                </a>
-            </details>
-
             <details class="bo-nav-group" name="bo-sidebar-modules"<?= $boGroupOpen([
                 'admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations',
-                'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
+                'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor', 'admin_sponsor_qr',
+                'admin_sponsor_qr_image',
             ]) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-events">
                     <i class="fa-solid fa-calendar-days bo-nav-section-icon" aria-hidden="true"></i>
@@ -158,7 +63,10 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                     <i class="fa-solid fa-calendar-days"></i> <?= tr('Events') ?>
                 </a>
                 <a href="index.php?action=admin_sponsors" class="bo-nav-link <?= in_array(
-                    $currentPage, ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor'], true
+                    $currentPage, [
+                        'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
+                        'admin_sponsor_qr', 'admin_sponsor_qr_image',
+                    ], true
                 ) ? 'active' : '' ?>">
                     <i class="fa-solid fa-handshake"></i> <?= tr('Sponsors') ?>
                 </a>

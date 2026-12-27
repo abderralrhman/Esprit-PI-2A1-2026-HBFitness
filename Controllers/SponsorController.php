@@ -226,10 +226,34 @@ case 'admin_update_sponsor':
 /**
  * Build the absolute public URL of a sponsor.
  */
+/**
+ * Build the absolute URL of a sponsor using the current host.
+ */
 private function buildSponsorUrl(int $id): string
 {
-    // LAN address of the computer running XAMPP.
-    $baseUrl = 'http://192.168.1.17/Esprit-PI-2A1-2026-HBFitness';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+
+    // Validate the host to prevent malformed URLs.
+    if (!preg_match('/^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::\d{1,5})?$/', $host)) {
+        $host = 'localhost';
+    }
+
+    // Detect HTTP or HTTPS automatically.
+    $scheme = (
+        !empty($_SERVER['HTTPS']) &&
+        $_SERVER['HTTPS'] !== 'off'
+    ) ? 'https' : 'http';
+
+    // Detect the project folder automatically.
+    $scriptName = str_replace(
+        '\\',
+        '/',
+        $_SERVER['SCRIPT_NAME'] ?? '/index.php'
+    );
+
+    $basePath = rtrim(dirname($scriptName), '/');
+
+    $baseUrl = $scheme . '://' . $host . $basePath;
 
     return $baseUrl . '/index.php?' .
         http_build_query(
