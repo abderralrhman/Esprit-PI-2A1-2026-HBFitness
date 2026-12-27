@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+$workoutQuery = http_build_query(array_filter(
+    ['q' => $search, 'level' => $level, 'goal' => $goal],
+    static fn($value): bool => is_string($value) && $value !== ''
+));
 ?>
 <section class="py-4 py-lg-5">
     <div class="container">
@@ -66,6 +70,10 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
             <form method="get" action="index.php" class="row g-3 align-items-end">
                 <input type="hidden" name="action" value="workouts">
                 <div class="col-md-4">
+                    <label class="form-label text-silver" for="workout-search"><?= tr('Search plans or exercises') ?></label>
+                    <input class="form-control" type="search" id="workout-search" name="q" value="<?= $escape($search) ?>" maxlength="100" placeholder="<?= $escape(tr('Search plans or exercises')) ?>">
+                </div>
+                <div class="col-md-3">
                     <label class="form-label text-silver" for="workout-level"><?= tr('Experience level') ?></label>
                     <select class="form-select" id="workout-level" name="level">
                         <option value=""><?= tr('All levels') ?></option>
@@ -74,7 +82,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <label class="form-label text-silver" for="workout-goal"><?= tr('Fitness goal') ?></label>
                     <select class="form-select" id="workout-goal" name="goal">
                         <option value=""><?= tr('All goals') ?></option>
@@ -83,9 +91,9 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-md-4 d-flex gap-2">
-                    <button class="btn btn-hb-primary" type="submit"><i class="fa-solid fa-filter me-1"></i> <?= tr('Filter') ?></button>
-                    <?php if ($level !== null || $goal !== null): ?>
+                <div class="col-md-2 d-flex gap-2">
+                    <button class="btn btn-hb-primary" type="submit"><i class="fa-solid fa-magnifying-glass me-1"></i> <?= tr('Search') ?></button>
+                    <?php if ($search !== '' || $level !== null || $goal !== null): ?>
                         <a class="btn btn-hb-outline" href="index.php?action=workouts"><?= tr('Clear') ?></a>
                     <?php endif; ?>
                 </div>
@@ -103,7 +111,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
             <section class="hb-card mb-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                     <div>
-                        <a class="text-coral text-decoration-none" href="index.php?action=workouts<?= $level !== null || $goal !== null ? '&' . $escape(http_build_query(array_filter(['level' => $level, 'goal' => $goal]))) : '' ?>">
+                        <a class="text-coral text-decoration-none" href="index.php?action=workouts<?= $workoutQuery !== '' ? '&amp;' . $escape($workoutQuery) : '' ?>">
                             <i class="fa-solid fa-arrow-left me-1"></i> <?= tr('Back to plans') ?>
                         </a>
                         <h2 class="h3 text-uppercase mt-2 mb-1"><?= $escape(tr_content($selectedPlan['title'])) ?></h2>
@@ -280,7 +288,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                         <h2 class="h4 text-uppercase"><?= $escape(tr_content($plan['title'])) ?></h2>
                         <p class="text-silver mb-2"><i class="fa-regular fa-calendar me-1 text-coral"></i><?= (int)$plan['duration_weeks'] ?> <?= tr('weeks') ?></p>
                         <p class="text-silver"><i class="fa-solid fa-list-check me-1 text-coral"></i><?= (int)$plan['exercise_count'] ?> <?= tr('exercises') ?></p>
-                        <a class="btn btn-hb-primary mt-auto align-self-start" href="index.php?action=workouts&amp;plan_id=<?= (int)$plan['id'] ?><?= $level !== null ? '&amp;level=' . rawurlencode($level) : '' ?><?= $goal !== null ? '&amp;goal=' . rawurlencode($goal) : '' ?>">
+                        <a class="btn btn-hb-primary mt-auto align-self-start" href="index.php?action=workouts&amp;plan_id=<?= (int)$plan['id'] ?><?= $workoutQuery !== '' ? '&amp;' . $escape($workoutQuery) : '' ?>">
                             <?= tr('View plan') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
                         </a>
                     </article>
@@ -291,8 +299,8 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
         <?php if ($plans === []): ?>
             <div class="hb-card text-center text-silver py-5">
                 <i class="fa-solid fa-magnifying-glass text-coral fs-3 mb-3"></i>
-                <h2 class="h5 text-white"><?= tr('No workout plans match these filters') ?></h2>
-                <p class="mb-0"><?= tr('Try another level or goal, or check back later.') ?></p>
+                <h2 class="h5 text-white"><?= tr($search !== '' ? 'No workout plans match your search' : 'No workout plans match these filters') ?></h2>
+                <p class="mb-0"><?= tr('Try another search or filter, or check back later.') ?></p>
             </div>
         <?php endif; ?>
     </div>
