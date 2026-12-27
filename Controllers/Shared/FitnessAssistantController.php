@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
-require_once __DIR__ . '/../../Services/LocalAiFitnessService.php';
+require_once __DIR__ . '/../Services/LocalAiFitnessService.php';
 
 final class FitnessAssistantController
 {
@@ -675,7 +675,16 @@ final class FitnessAssistantController
     {
         try {
             $repo = new AdvancedFeaturesRepository(Database::getConnexion());
-            return $repo->findVerifiedCatalogSuggestions($message);
+            $items = $repo->findVerifiedCatalogSuggestions($message);
+            if (function_exists('current_language') && current_language() === 'ar' && function_exists('tr_content')) {
+                foreach ($items as &$item) {
+                    if (is_array($item) && isset($item['title']) && is_string($item['title'])) {
+                        $item['title'] = tr_content($item['title'], false);
+                    }
+                }
+                unset($item);
+            }
+            return $items;
         } catch (Throwable $e) {
             error_log('[FitnessAssistant suggestions] ' . $e->getMessage());
             return [];

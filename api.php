@@ -23,7 +23,7 @@ if (isset($_SESSION['last_activity']) && (time() - (int) $_SESSION['last_activit
 }
 $_SESSION['last_activity'] = time();
 
-require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/Database.php';
 
 $hbActiveDb = Database::getDatabaseName();
 if (!empty($_SESSION['user_id']) && ($_SESSION['_hb_db_scope'] ?? '') !== $hbActiveDb) {

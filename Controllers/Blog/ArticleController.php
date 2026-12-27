@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../Models/Blog/ArticleRepository.php';
 require_once __DIR__ . '/BlogAuthAdapter.php';
-require_once __DIR__ . '/../../Services/BlogContentService.php';
+require_once __DIR__ . '/../../Models/Blog/BlogContentService.php';
 
 /**
  * Controllers/Blog/ArticleController.php

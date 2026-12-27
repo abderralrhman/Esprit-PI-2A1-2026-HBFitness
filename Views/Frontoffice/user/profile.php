@@ -13,7 +13,7 @@ ob_start();
                 <div class="hb-avatar hb-avatar-lg"><?= htmlspecialchars($currentUser->getInitials(), ENT_QUOTES, 'UTF-8') ?></div>
                 <div>
                     <div class="eyebrow mb-1"><?= tr('Personal Profile') ?></div>
-                    <h1 class="h2 text-uppercase mb-1"><?= htmlspecialchars($currentUser->getFullName(), ENT_QUOTES, 'UTF-8') ?></h1>
+                    <h1 class="h2 text-uppercase mb-1"><?= htmlspecialchars(tr_name($currentUser->getFullName()), ENT_QUOTES, 'UTF-8') ?></h1>
                     <div class="d-flex gap-2 flex-wrap">
                         <?php if ($currentUser->getRoleName() === 'admin'): ?>
                             <span class="hb-badge hb-badge-admin">
@@ -45,7 +45,7 @@ ob_start();
             <div class="col-md-6">
                 <div class="p-3 rounded-3 hb-surface-dark">
                     <div class="eyebrow mb-1"><?= tr('Phone Number') ?></div>
-                    <div class="fw-bold"><?= htmlspecialchars($currentUser->getPhone() ?? 'Not provided', ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="fw-bold"><?= htmlspecialchars($currentUser->getPhone() ?? tr('Not provided'), ENT_QUOTES, 'UTF-8') ?></div>
                 </div>
             </div>
             <div class="col-md-6">
@@ -71,8 +71,7 @@ ob_start();
                 </button>
             </form>
         </div>
-        <?php require __DIR__ . '/../../includes/passkey-management.php'; ?>
-    </div>
+            </div>
     <?php
     $profileAction = 'profile';
     require __DIR__ . '/../blog/profileActivity.php';
@@ -94,7 +93,7 @@ ob_start();
                         <ul class="list-unstyled small mb-0">
                             <?php foreach (array_slice($myBookings, 0, 3) as $bk): ?>
                                 <?php $bkTitle = is_object($bk) && method_exists($bk, 'getSessionTitle') ? $bk->getSessionTitle() : (string)($bk['title'] ?? ''); ?>
-                                <li class="mb-1 text-white">• <?= htmlspecialchars($bkTitle, ENT_QUOTES, 'UTF-8') ?></li>
+                                <li class="mb-1 text-white">• <?= htmlspecialchars(tr_content($bkTitle), ENT_QUOTES, 'UTF-8') ?></li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
@@ -111,7 +110,7 @@ ob_start();
                     <?php else: ?>
                         <ul class="list-unstyled small mb-0">
                             <?php foreach (array_slice($myEventRegs, 0, 3) as $ev): ?>
-                                <li class="mb-1"><a class="text-white text-decoration-none" href="index.php?action=event&amp;id=<?= (int)$ev['event_id'] ?>">• <?= htmlspecialchars((string)$ev['title'], ENT_QUOTES, 'UTF-8') ?></a></li>
+                                <li class="mb-1"><a class="text-white text-decoration-none" href="index.php?action=event&amp;id=<?= (int)$ev['event_id'] ?>">• <?= htmlspecialchars(tr_content((string)$ev['title']), ENT_QUOTES, 'UTF-8') ?></a></li>
                             <?php endforeach; ?>
                         </ul>
                     <?php endif; ?>
@@ -129,7 +128,7 @@ ob_start();
                         <ul class="list-unstyled small mb-0">
                             <?php foreach (array_slice($myMarketOrders, 0, 5) as $ord): ?>
                                 <li class="mb-2 d-flex justify-content-between align-items-center gap-2 text-white">
-                                    <span>• <?= htmlspecialchars((string)$ord['item'], ENT_QUOTES, 'UTF-8') ?> <span class="text-silver">(×<?= (int)($ord['quantity'] ?? 1) ?> · €<?= number_format((float)($ord['amount'] ?? 0), 2) ?> · <?= htmlspecialchars(tr((string)$ord['status']), ENT_QUOTES, 'UTF-8') ?>)</span></span>
+                                    <span>• <?= htmlspecialchars(tr_content((string)$ord['item']), ENT_QUOTES, 'UTF-8') ?> <span class="text-silver">(×<?= (int)($ord['quantity'] ?? 1) ?> · €<?= number_format((float)($ord['amount'] ?? 0), 2) ?> · <?= htmlspecialchars(tr((string)$ord['status']), ENT_QUOTES, 'UTF-8') ?>)</span></span>
                                     <?php if (($ord['status'] ?? '') === 'To process' && !empty($csrfToken)): ?>
                                         <form method="post" action="index.php?action=fo_cancel_order" class="d-inline flex-shrink-0" data-confirm="Cancel this pending order?">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">

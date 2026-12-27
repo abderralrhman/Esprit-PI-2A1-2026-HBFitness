@@ -102,7 +102,7 @@ ob_start();
             <a href="index.php?action=recipes" class="btn btn-hb-outline btn-sm"><?= tr('Reset filters') ?></a>
         </div>
     <?php else: ?>
-        <p class="text-silver small mb-3"><?= $totalRecipes ?> <?= tr('recipe') ?><?= $totalRecipes === 1 ? '' : 's' ?></p>
+        <p class="text-silver small mb-3"><?= $totalRecipes ?> <?= $e(tr($totalRecipes === 1 ? 'recipe' : 'recipes')) ?></p>
         <div class="row g-4">
             <?php foreach ($recipes as $recipe): ?>
                 <div class="col-md-6 col-lg-4">
@@ -110,10 +110,10 @@ ob_start();
                         <span class="text-coral small fw-bold"><?= $e(tr($recipe['category'])) ?></span>
                         <h2 class="h5 mt-1 mb-2">
                             <a class="text-decoration-none text-white"
-                               href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= $e($recipe['title']) ?></a>
+                               href="index.php?action=recipe_details&amp;id=<?= (int)$recipe['id'] ?>"><?= $e(tr_content($recipe['title'])) ?></a>
                         </h2>
                         <p class="text-silver small flex-grow-1">
-                            <?= $e(mb_strimwidth($recipe['description'], 0, 120, '…')) ?>
+                            <?= $e(mb_strimwidth(tr_content($recipe['description']), 0, 120, '…')) ?>
                         </p>
                         <div class="d-flex flex-wrap gap-3 small mb-3">
                             <span><i class="fa-solid fa-fire text-coral me-1"></i><?= (int)$recipe['calories'] ?> <?= tr('kcal') ?></span>
@@ -124,7 +124,7 @@ ob_start();
                         </div>
                         <div class="d-flex justify-content-between align-items-center">
                             <small class="text-silver">
-                                <?= tr('By') ?> <?= $e($recipe['author']) ?>
+                                <?= tr('By') ?> <?= $e(tr_name($recipe['author'])) ?>
                                 <?php if (!empty($verifiedCoachIds[(int)($recipe['author_id'] ?? 0)])): ?>
                                     <span class="hb-badge hb-badge-active ms-1 hb-fs-62"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
                                 <?php endif; ?>

@@ -362,10 +362,7 @@ class AuthController
         $this->clearRateLimit($user->getEmail());
         unset(
             $_SESSION['login_attempts'],
-            $_SESSION['login_lock_until'],
-            $_SESSION['show_passkey_setup_prompt'],
-            $_SESSION['passkey_onboarding_user_id'],
-            $_SESSION['passkey_onboarding_expires_at']
+            $_SESSION['login_lock_until']
         );
     }
 
@@ -439,7 +436,7 @@ class AuthController
      */
     private function isLocalSmtpReachable(string $host, int $port, int $timeoutMs): bool
     {
-        require_once __DIR__ . '/../../Services/MailService.php';
+        require_once __DIR__ . '/../Services/MailService.php';
         return (new MailService($host, $port))->isReachable($timeoutMs);
     }
 
@@ -457,7 +454,7 @@ class AuthController
 
     private function sendLocalPasswordResetEmail(User $user, string $token): bool
     {
-        require_once __DIR__ . '/../../Services/MailService.php';
+        require_once __DIR__ . '/../Services/MailService.php';
         $smtpCfg = $this->getLocalSmtpConfig();
         $mailer = new MailService(
             $smtpCfg['host'],

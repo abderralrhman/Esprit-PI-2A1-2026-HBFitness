@@ -139,30 +139,11 @@ $clientTranslationKeys = [
     'This listing no longer exists.',
     'This listing is no longer available.',
     'Orders exported.',
-    'This browser does not support passkeys.',
-    'Passkey sign-in was cancelled.',
-    'Passkey setup was cancelled.',
-    'Enter your current password to remove this passkey.',
-    'Passkey request could not be completed.',
     'Invalid security token. Please refresh the page and try again.',
     'Your current password is incorrect.',
-    'Enter a device name of 1 to 80 characters.',
-    'No passkeys are registered yet. Sign in with your password first.',
-    'Please log out before using passkey sign-in.',
-    'This passkey request expired. Please start again.',
-    'Passkey sign-in failed. Try again or use your password.',
     'This account is currently unavailable. Please contact an administrator.',
-    'Passkey verification failed. Please try again.',
-    'Passkey services are not configured. Please use password sign-in.',
-    'The authenticator returned an invalid response.',
-    'The authenticator returned an incomplete response.',
-    'The authenticator response origin is invalid.',
     'Too many failed login attempts.',
     'Too many failed login attempts. Login locked for 60 seconds.',
-    'Please sign in again to manage passkeys.',
-    'Select a valid passkey.',
-    'That passkey could not be found.',
-    'This passkey setup prompt has expired. Please sign in again.',
     'Action could not be completed.',
     'Saved',
     'Save',
@@ -279,20 +260,20 @@ $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $cli
 <script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">window.HBFitnessI18n = <?= json_encode($clientTranslations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=DM+Sans:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-<link href="Views/assets/css/style.css?v=4" rel="stylesheet">
+<link href="Views/assets/css/style.css?v=5" rel="stylesheet">
 <link href="Views/assets/css/csp_utilities.css?v=1" rel="stylesheet">
 <?php if ($isAdminLayout): ?>
 <link href="Views/assets/css/backoffice.css?v=6" rel="stylesheet">
 <?php else: ?>
-<link href="Views/assets/css/frontoffice.css?v=3" rel="stylesheet">
+<link href="Views/assets/css/frontoffice.css?v=6" rel="stylesheet">
 <?php endif; ?>
 <link href="Views/assets/css/blog.css?v=4" rel="stylesheet">
 <link href="Views/assets/css/site-tour.css?v=1" rel="stylesheet">
 <link href="Views/assets/css/accessibility.css?v=1" rel="stylesheet">
 <link href="Views/assets/css/fitness-assistant.css?v=2" rel="stylesheet">
 <?php if (($currentPage ?? '') === 'store'): ?>
-<link href="Views/assets/css/store.css?v=1" rel="stylesheet">
+<link href="Views/assets/css/store.css?v=4" rel="stylesheet">
 <?php endif; ?>

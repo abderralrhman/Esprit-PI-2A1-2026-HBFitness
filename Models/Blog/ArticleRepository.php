@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/Database.php';
 require_once __DIR__ . '/Article.php';
-require_once __DIR__ . '/../../Services/BlogContentService.php';
+require_once __DIR__ . '/BlogContentService.php';
 require_once __DIR__ . '/CategoryTagRepository.php';
 
 /**

@@ -206,7 +206,8 @@ ob_start();
             <?php endif; ?>
 
             <div class="hb-article-body text-silver">
-                <?= BlogContentService::renderContent($article->getContent(), $article->getContentFormat()) ?>
+                <?php require_once __DIR__ . '/../../Components/BlogMarkdownRenderer.php'; ?>
+                <?= BlogMarkdownRenderer::renderContent($article->getContent(), $article->getContentFormat()) ?>
             </div>
 
             <?php if (!empty($blocks)): ?>

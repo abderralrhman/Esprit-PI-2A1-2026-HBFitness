@@ -1,0 +1,39 @@
+Product photos are hosted locally for reliable storefront loading. Images are displayed with object-fit: contain and are otherwise unmodified. Visible image credits link to their source pages when available.
+
+creatine-photo.avif
+  Optimum Nutrition Micronized Creatine Powder image provided by the user
+  No public source or external attribution link provided
+
+protein-powder-photo-user.jpg
+  Warrior Whey Protein image provided by the user
+  No public source or external attribution link provided
+
+lifting-chalk-photo.jpg
+  Fitness Photography - Male Fitness Model Chalk by Vanity Studios
+  CC BY 2.0
+  https://www.flickr.com/photos/149481436@N03/35263804916/
+
+dumbbells-photo.jpg
+  A pair of dumbbells.jpeg by Dajo767
+  Public domain
+  https://commons.wikimedia.org/wiki/File:A_pair_of_dumbbells.jpeg
+
+yoga-mat-photo.png
+  Cotton Yoga Mats.png by Sha89sha
+  CC0 1.0 Universal Public Domain Dedication
+  https://commons.wikimedia.org/wiki/File:Cotton_Yoga_Mats.png
+
+resistance-bands-photo.png
+  Strength band.png by Tiia Monto
+  CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Strength_band.png
+
+heavy-bag-photo.jpg
+  Punching Bag.jpg by Aditya Oberai
+  CC BY-SA 4.0
+  https://commons.wikimedia.org/wiki/File:Punching_Bag.jpg
+
+massage-gun-photo.jpg
+  Physion Massage Gun.jpg by Tracey98
+  CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Physion_Massage_Gun.jpg

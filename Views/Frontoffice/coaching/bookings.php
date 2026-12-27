@@ -16,10 +16,10 @@ ob_start();
                 <tbody>
                 <?php foreach ($bookings as $booking): ?>
                     <tr>
-                        <td><strong><?= htmlspecialchars($booking->getSessionTitle(), ENT_QUOTES, 'UTF-8') ?></strong></td>
+                        <td><strong><?= htmlspecialchars(tr_content($booking->getSessionTitle()), ENT_QUOTES, 'UTF-8') ?></strong></td>
                         <td><?= htmlspecialchars(date('M j, Y H:i', strtotime($booking->getStartAt())), ENT_QUOTES, 'UTF-8') ?></td>
-                        <td><?= htmlspecialchars($booking->getLocation(), ENT_QUOTES, 'UTF-8') ?></td>
-                        <td><?= htmlspecialchars($booking->getCoachName(), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars(tr_content($booking->getLocation(), false), ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars(tr_name($booking->getCoachName()), ENT_QUOTES, 'UTF-8') ?></td>
                         <td>
                             <span class="hb-badge <?= $booking->getStatus() === 'confirmed' ? 'hb-badge-active' : 'hb-badge-suspended' ?>">
                                 <?= htmlspecialchars(tr(ucfirst($booking->getStatus())), ENT_QUOTES, 'UTF-8') ?>
@@ -51,7 +51,7 @@ ob_start();
                                                 <option value=""><?= tr('Move to session...') ?></option>
                                                 <?php foreach ($rescheduleTargets as $targetSession): ?>
                                                     <option value="<?= $targetSession->getId() ?>">
-                                                        <?= htmlspecialchars($targetSession->getTitle() . ' (' . date('M j H:i', strtotime($targetSession->getStartAt())) . ')', ENT_QUOTES, 'UTF-8') ?>
+                                                        <?= htmlspecialchars(tr_content($targetSession->getTitle()) . ' (' . date('M j H:i', strtotime($targetSession->getStartAt())) . ')', ENT_QUOTES, 'UTF-8') ?>
                                                     </option>
                                                 <?php endforeach; ?>
                                             </select>

@@ -240,7 +240,7 @@ final class QrCheckinRepository
      */
     public static function renderVisualMatrixSvg(string $token): string
     {
-        require_once __DIR__ . '/../../includes/QrCodeEncoder.php';
+        require_once __DIR__ . '/QrCodeEncoder.php';
         return QrCodeEncoder::renderSvg($token, 6, 4);
     }
 }

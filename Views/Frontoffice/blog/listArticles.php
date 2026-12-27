@@ -36,7 +36,7 @@ ob_start();
                 <?php if (!empty($onlyMine)): ?>
                     <?= tr('My Articles & Drafts') ?>
                 <?php elseif (!empty($authorInfo)): ?>
-                    <?= tr('Articles by') ?> <?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= tr('Articles by') ?> <?= htmlspecialchars(tr_name($authorInfo['full_name']), ENT_QUOTES, 'UTF-8') ?>
                 <?php else: ?>
                     <?= tr('All Fitness Articles') ?>
                 <?php endif; ?>
@@ -80,7 +80,7 @@ ob_start();
                         <select class="form-select form-select-sm" name="category_id">
                             <option value=""><?= tr('Category') ?></option>
                             <?php foreach ($categories ?? [] as $c): ?>
-                                <option value="<?= $c instanceof Category ? $c->getId() : (int)($c['id'] ?? 0) ?>"><?= htmlspecialchars((string)($c instanceof Category ? $c->getName() : ($c['name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></option>
+                                <option value="<?= $c instanceof Category ? $c->getId() : (int)($c['id'] ?? 0) ?>"><?= htmlspecialchars(tr_content((string)($c instanceof Category ? $c->getName() : ($c['name'] ?? '')), false), ENT_QUOTES, 'UTF-8') ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -121,12 +121,13 @@ ob_start();
 
     <!-- Author Profile Header Card when filtered by author_id (Feature 15) -->
     <?php if (!empty($authorInfo)): ?>
+        <?php $authorInfoName = tr_name($authorInfo['full_name']); ?>
         <div class="hb-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3 reveal">
             <div class="d-flex align-items-center gap-3">
-                <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorInfo['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorInfoName, 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                 <div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <strong class="fs-5 text-white"><?= htmlspecialchars($authorInfo['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                        <strong class="fs-5 text-white"><?= htmlspecialchars($authorInfoName, ENT_QUOTES, 'UTF-8') ?></strong>
                         <span class="hb-badge hb-badge-<?= htmlspecialchars($authorInfo['role'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(tr(ucfirst($authorInfo['role'])), ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
                     <div class="small text-silver">
@@ -155,7 +156,7 @@ ob_start();
                     <option value=""><?= tr('All Categories') ?></option>
                     <?php foreach ($categories as $c): ?>
                         <option value="<?= $c->getId() ?>" <?= $catId === $c->getId() ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($c->getName(), ENT_QUOTES, 'UTF-8') ?> (<?= $c->getArticlesCount() ?>)
+                            <?= htmlspecialchars(tr_content($c->getName(), false), ENT_QUOTES, 'UTF-8') ?> (<?= $c->getArticlesCount() ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -165,7 +166,7 @@ ob_start();
                     <option value=""><?= tr('All Tags') ?></option>
                     <?php foreach ($tags as $t): ?>
                         <option value="<?= $t->getId() ?>" <?= $tagId === $t->getId() ? 'selected' : '' ?>>
-                            #<?= htmlspecialchars($t->getName(), ENT_QUOTES, 'UTF-8') ?>
+                            #<?= htmlspecialchars(tr_content($t->getName(), false), ENT_QUOTES, 'UTF-8') ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -194,10 +195,10 @@ ob_start();
 
         <?php if (!empty($onlyMine)): ?>
             <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top hb-border-base-imp">
-                <span class="small text-silver align-self-center">Status:</span>
+                <span class="small text-silver align-self-center"><?= tr('Status:') ?></span>
                 <?php foreach (['' => 'All', 'published' => 'Published', 'draft' => 'Drafts', 'scheduled' => 'Scheduled'] as $sv => $sl): ?>
                     <a href="<?= htmlspecialchars($buildUrl(['status' => $sv, 'p' => 1]), ENT_QUOTES, 'UTF-8') ?>"
-                       class="hb-tag-chip <?= $statusFilter === $sv ? 'active' : '' ?>"><?= $sl ?></a>
+                       class="hb-tag-chip <?= $statusFilter === $sv ? 'active' : '' ?>"><?= tr($sl) ?></a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
@@ -227,7 +228,7 @@ ob_start();
                         <div class="hb-cover-wrap">
                             <a href="<?= $readHref ?>">
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($art->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                     alt="<?= htmlspecialchars(tr_content($art->getCoverAlt(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             </a>
                             <div class="hb-cover-badges">
                                 <div class="d-flex flex-wrap gap-1">
@@ -240,31 +241,31 @@ ob_start();
                                 </div>
                                 <?php if ($art->getCategoryName()): ?>
                                     <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
                         <div class="hb-article-meta">
-                            <span class="hb-badge <?= $bClass ?>"><?= htmlspecialchars($aRole, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="hb-badge <?= $bClass ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
                             <a href="index.php?action=articles&author_id=<?= $art->getAuthorId() ?>" class="text-silver text-decoration-none">
-                                <i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+                                <i class="fa-regular fa-user me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?>
                             </a>
-                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min</span>
+                            <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                         </div>
 
                         <h2 class="hb-article-title">
-                            <a href="<?= $readHref ?>"><?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?></a>
+                            <a href="<?= $readHref ?>"><?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?></a>
                         </h2>
 
-                        <p class="hb-article-excerpt"><?= htmlspecialchars($art->getExcerpt(140), ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="hb-article-excerpt"><?= htmlspecialchars(tr_excerpt($art->getContent(), 140), ENT_QUOTES, 'UTF-8') ?></p>
 
                         <?php if (!empty($art->getTags())): ?>
                             <div class="d-flex flex-wrap gap-1 mb-3">
                                 <?php foreach (array_slice($art->getTags(), 0, 4) as $tg): ?>
                                     <a href="<?= htmlspecialchars($buildUrl(['tag_id' => $tg['id'], 'p' => 1]), ENT_QUOTES, 'UTF-8') ?>" class="hb-tag-chip">
-                                        #<?= htmlspecialchars($tg['name'], ENT_QUOTES, 'UTF-8') ?>
+                                        #<?= htmlspecialchars(tr_content($tg['name'], false), ENT_QUOTES, 'UTF-8') ?>
                                     </a>
                                 <?php endforeach; ?>
                             </div>

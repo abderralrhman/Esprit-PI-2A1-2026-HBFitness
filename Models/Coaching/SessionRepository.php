@@ -201,7 +201,6 @@ final class SessionRepository
 
             // Transactional outbox: enqueue coaching confirmation email inside the same transaction
             require_once __DIR__ . '/../Shared/EmailQueueRepository.php';
-            require_once __DIR__ . '/../../Services/EmailQueueService.php';
             $eqRepo = new EmailQueueRepository($this->pdo);
             if ($eqRepo->isReady()) {
                 $uStmt = $this->pdo->prepare('SELECT email, full_name FROM users WHERE id = ? LIMIT 1');
@@ -212,7 +211,7 @@ final class SessionRepository
                 $bookedAt = (string)($bStmt->fetchColumn() ?: date('Y-m-d H:i:s'));
                 if ($uRow && !empty($uRow['email'])) {
                     $locale = function_exists('current_language') ? current_language() : 'en';
-                    (new EmailQueueService($eqRepo))->enqueueCoachingBookingConfirmation(
+                    $eqRepo->enqueueCoachingBookingConfirmation(
                         $bookingId,
                         $bookedAt,
                         (string)$uRow['email'],

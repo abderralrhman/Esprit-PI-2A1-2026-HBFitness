@@ -409,4 +409,167 @@ final class EmailQueueRepository
             'total_pages' => $totalPages,
         ];
     }
+
+    /**
+     * Transactional outbox helper: enqueues a localized Marketplace order confirmation
+     * on the caller's existing PDO connection/transaction (zero Controller dependencies).
+     */
+    public function enqueueMarketplaceOrderConfirmation(
+        int $orderId,
+        string $buyerEmail,
+        string $buyerName,
+        string $itemTitle,
+        int $quantity,
+        string $totalPrice,
+        string $priceSource = 'checkout',
+        string $locale = 'en'
+    ): bool {
+        if (!$this->isReady()) {
+            return false;
+        }
+        $ref = sprintf('AM-%s-%03d', date('Y'), $orderId);
+        $loc = $locale === 'ar' ? 'ar' : 'en';
+        if ($loc === 'ar') {
+            $subject = "تأكيد حجز طلب السوق #{$ref} — HB FITNESS";
+            $body = "مرحبًا {$buyerName}،\n\n"
+                . "تم تسجيل طلب الحجز الخاص بك في سوق HB FITNESS بنجاح.\n"
+                . "مرجع الطلب: #{$ref}\n"
+                . "المنتج: {$itemTitle}\n"
+                . "الكمية: {$quantity}\n"
+                . "الإجمالي: €{$totalPrice}\n"
+                . "الحالة: قيد المعالجة\n\n"
+                . "شكرًا لاختيارك HB FITNESS.";
+        } else {
+            $subject = "Marketplace Reservation Confirmed #{$ref} — HB FITNESS";
+            $priceNote = $priceSource === 'legacy_migration' ? ' (legacy listing price)' : '';
+            $body = "Hello {$buyerName},\n\n"
+                . "Your HB FITNESS Marketplace reservation has been confirmed.\n"
+                . "Order Reference: #{$ref}\n"
+                . "Equipment: {$itemTitle}\n"
+                . "Quantity: {$quantity}\n"
+                . "Total: €{$totalPrice}{$priceNote}\n"
+                . "Status: To process\n\n"
+                . "Thank you for supporting circular-economy fitness with HB FITNESS.";
+        }
+
+        return $this->enqueue(
+            'marketplace_order_confirmed',
+            $buyerEmail,
+            $buyerName,
+            $loc,
+            $subject,
+            $body,
+            'mkt_ord_' . $orderId,
+            self::DEFAULT_MAX_ATTEMPTS,
+            date('Y-m-d H:i:s', time() + 86400 * 3)
+        );
+    }
+
+    /**
+     * Transactional outbox helper: enqueues a localized Coaching booking confirmation
+     * on the caller's existing PDO connection/transaction (zero Controller dependencies).
+     */
+    public function enqueueCoachingBookingConfirmation(
+        int $bookingId,
+        string $bookedAt,
+        string $memberEmail,
+        string $memberName,
+        string $sessionTitle,
+        string $startAt,
+        string $location,
+        string $locale = 'en'
+    ): bool {
+        if (!$this->isReady()) {
+            return false;
+        }
+        $ref = sprintf('BK-%d', $bookingId);
+        $loc = $locale === 'ar' ? 'ar' : 'en';
+        if ($loc === 'ar') {
+            $subject = "تأكيد حجز جلسة التدريب #{$ref} — HB FITNESS";
+            $body = "مرحبًا {$memberName}،\n\n"
+                . "تم تأكيد حجزك في جلسة التدريب بنجاح.\n"
+                . "مرجع الحجز: #{$ref}\n"
+                . "الجلسة: {$sessionTitle}\n"
+                . "الموعد: {$startAt}\n"
+                . "الموقع: {$location}\n\n"
+                . "نتمنى لك جلسة موفقة مع HB FITNESS.";
+        } else {
+            $subject = "Coaching Session Booking Confirmed #{$ref} — HB FITNESS";
+            $body = "Hello {$memberName},\n\n"
+                . "Your HB FITNESS coaching session booking is confirmed.\n"
+                . "Booking Reference: #{$ref}\n"
+                . "Session: {$sessionTitle}\n"
+                . "Schedule: {$startAt}\n"
+                . "Location: {$location}\n\n"
+                . "See you there — HB FITNESS.";
+        }
+
+        // Lifecycle-safe key: monotonic per-booking sequence inside the locked booking transaction
+        // prevents same-second timestamp collisions on cancel + legitimate rebooking.
+        $seq = $this->nextCoachingKeySequence($bookingId);
+        $idemKey = 'coach_bk_' . $bookingId . '_seq' . $seq;
+        return $this->enqueue(
+            'coaching_booking_confirmed',
+            $memberEmail,
+            $memberName,
+            $loc,
+            $subject,
+            $body,
+            $idemKey,
+            self::DEFAULT_MAX_ATTEMPTS,
+            date('Y-m-d H:i:s', time() + 86400 * 3)
+        );
+    }
+
+    /**
+     * Transactional outbox helper: enqueues a localized Event registration confirmation
+     * on the caller's existing PDO connection/transaction (zero Controller dependencies).
+     */
+    public function enqueueEventRegistrationConfirmation(
+        int $registrationId,
+        string $memberEmail,
+        string $memberName,
+        string $eventTitle,
+        string $eventDate,
+        string $location,
+        string $locale = 'en'
+    ): bool {
+        if (!$this->isReady()) {
+            return false;
+        }
+        $ref = sprintf('EV-%d', $registrationId);
+        $loc = $locale === 'ar' ? 'ar' : 'en';
+        if ($loc === 'ar') {
+            $subject = "تأكيد التسجيل في الفعالية #{$ref} — HB FITNESS";
+            $body = "مرحبًا {$memberName}،\n\n"
+                . "تم تأكيد تسجيلك في فعالية HB FITNESS بنجاح.\n"
+                . "مرجع التسجيل: #{$ref}\n"
+                . "الفعالية: {$eventTitle}\n"
+                . "التاريخ: {$eventDate}\n"
+                . "الموقع: {$location}\n\n"
+                . "نرحب بك في مجتمع HB FITNESS.";
+        } else {
+            $subject = "Event Registration Confirmed #{$ref} — HB FITNESS";
+            $body = "Hello {$memberName},\n\n"
+                . "Your registration for the HB FITNESS community event is confirmed.\n"
+                . "Registration Reference: #{$ref}\n"
+                . "Event: {$eventTitle}\n"
+                . "Date: {$eventDate}\n"
+                . "Location: {$location}\n\n"
+                . "Thank you for joining — HB FITNESS.";
+        }
+
+        // Event cancellation deletes the row and re-registration creates a new AUTO_INCREMENT id
+        return $this->enqueue(
+            'event_registration_confirmed',
+            $memberEmail,
+            $memberName,
+            $loc,
+            $subject,
+            $body,
+            'evt_reg_' . $registrationId,
+            self::DEFAULT_MAX_ATTEMPTS,
+            date('Y-m-d H:i:s', time() + 86400 * 3)
+        );
+    }
 }

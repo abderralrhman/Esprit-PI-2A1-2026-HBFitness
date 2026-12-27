@@ -88,10 +88,85 @@ ob_start();
       </div>
     <?php endif; ?>
 
-    <?php if (isset($selectedListing) && $selectedListing !== null): ?>
+    <?php if (!empty($showBasket)): ?>
+      <section class="basket-page">
+        <a class="back-link" href="index.php?page=store">← <?= tr('Back to store') ?></a>
+        <div class="basket-heading">
+          <div>
+            <span class="section-kicker"><?= tr('MARKETPLACE BASKET') ?></span>
+            <h1><?= tr('Your basket') ?></h1>
+          </div>
+          <span class="basket-count-label"><?= (int)($basketCount ?? 0) ?> <?= ((int)($basketCount ?? 0)) === 1 ? tr('item') : tr('items') ?></span>
+        </div>
+
+        <?php if (empty($basketItems)): ?>
+          <div class="basket-empty">
+            <div class="basket-empty-icon"><i class="fa-solid fa-basket-shopping text-coral"></i></div>
+            <h2><?= tr('Your basket is empty') ?></h2>
+            <p><?= tr('Browse the marketplace catalogue and add equipment you want to reserve.') ?></p>
+            <a class="store-button" href="index.php?page=store"><?= tr('Browse marketplace') ?> <span>→</span></a>
+          </div>
+        <?php else: ?>
+          <div class="basket-layout">
+            <div class="basket-items">
+              <?php foreach ($basketItems as $bItem): ?>
+                <?php $bPhoto = $bItem['displayImage'] ?? ($bItem['primaryImage'] ?? ($bItem['image'] ?? null)); ?>
+                <article class="basket-item">
+                  <?php if (!empty($bPhoto)): ?>
+                    <img src="<?= $escape($bPhoto) ?>" alt="<?= $escape(tr_content($bItem['title'])) ?>">
+                  <?php else: ?>
+                    <span class="product-art-icon"><?= $escape($bItem['icon'] ?? '🏋️') ?></span>
+                  <?php endif; ?>
+                  <div class="basket-item-copy">
+                    <span class="product-category"><?= $escape(tr($bItem['categoryLabel'])) ?></span>
+                    <h2><a href="index.php?page=store&amp;listing=<?= (int)$bItem['id'] ?>"><?= $escape(tr_content($bItem['title'])) ?></a></h2>
+                    <p><?= $escape(tr($bItem['condition'])) ?> · <?= tr('Listed by') ?> <?= $escape(tr_name($bItem['seller'])) ?></p>
+                  </div>
+                  <strong class="basket-item-price">€<?= number_format((float)$bItem['price'], 2, '.', ',') ?></strong>
+                  <form method="post" action="index.php?page=store&amp;basket=1">
+                    <input type="hidden" name="action" value="remove_basket">
+                    <input type="hidden" name="listing_id" value="<?= (int)$bItem['id'] ?>">
+                    <input type="hidden" name="return_url" value="index.php?page=store&amp;basket=1">
+                    <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                    <button class="basket-remove" type="submit" aria-label="<?= $escape(tr('Remove from basket')) ?>">×</button>
+                  </form>
+                </article>
+              <?php endforeach; ?>
+              <div class="py-3 text-end">
+                <form method="post" action="index.php?page=store&amp;basket=1">
+                  <input type="hidden" name="action" value="clear_basket">
+                  <input type="hidden" name="return_url" value="index.php?page=store&amp;basket=1">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <button class="basket-clear" type="submit"><?= tr('Clear basket') ?></button>
+                </form>
+              </div>
+            </div>
+
+            <aside class="basket-summary">
+              <h2><?= tr('Order summary') ?></h2>
+              <div><span><?= tr('Items') ?></span><strong><?= (int)$basketCount ?></strong></div>
+              <div><span><?= tr('Estimated total') ?></span><strong>€<?= number_format((float)$basketTotal, 2, '.', ',') ?></strong></div>
+              <?php if ($currentUser instanceof User): ?>
+                <form method="post" action="index.php?page=store&amp;basket=1">
+                  <input type="hidden" name="action" value="checkout_basket">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <button class="store-button basket-checkout" type="submit"><?= tr('Checkout basket') ?> <span>→</span></button>
+                </form>
+              <?php else: ?>
+                <a class="store-button basket-checkout" href="index.php?action=login&amp;return=<?= rawurlencode('index.php?page=store&basket=1') ?>"><?= tr('Log in to checkout') ?> <span>→</span></a>
+              <?php endif; ?>
+              <small><?= tr('Checking out creates a “To process” reservation for each item.') ?></small>
+            </aside>
+          </div>
+        <?php endif; ?>
+      </section>
+    <?php elseif (isset($selectedListing) && $selectedListing !== null): ?>
       <?php
         $detailImages = is_array($selectedListing['images'] ?? null) ? $selectedListing['images'] : [];
-        $primaryPhoto = $selectedListing['primaryImage'] ?? null;
+        $primaryPhoto = $selectedListing['displayImage'] ?? ($selectedListing['primaryImage'] ?? ($selectedListing['image'] ?? null));
+        $detailCredit = (string)($selectedListing['displayImageCredit'] ?? '');
+        $detailSource = (string)($selectedListing['displayImageSource'] ?? '');
+        $isAliCurated = !empty($selectedListing['displayIsAliCurated']);
         $detailStock  = (int)($selectedListing['stockQuantity'] ?? 0);
         $maxOrderQty  = max(1, min($detailStock, MarketplaceRepository::MAX_ORDER_QUANTITY));
         $isPurchasable = !empty($selectedListing['isPurchasable']);
@@ -102,12 +177,15 @@ ob_start();
           <div class="detail-visual-col">
             <div class="detail-visual<?= $primaryPhoto ? ' has-photo' : '' ?>">
               <?php if ($primaryPhoto): ?>
-                <img class="detail-gallery-main" data-gallery-main src="<?= $escape($primaryPhoto) ?>" alt="<?= $escape($selectedListing['title']) ?>">
+                <img class="detail-gallery-main" data-gallery-main src="<?= $escape($primaryPhoto) ?>" alt="<?= $escape(tr_content($selectedListing['title'])) ?>">
+                <?php if ($detailSource !== ''): ?>
+                  <a class="product-photo-credit" href="<?= $escape($detailSource) ?>" target="_blank" rel="noopener noreferrer"><?= $escape($detailCredit) ?></a>
+                <?php endif; ?>
               <?php else: ?>
                 <span><?= $escape($selectedListing['icon']) ?></span>
               <?php endif; ?>
             </div>
-            <?php if ($primaryPhoto && (str_starts_with((string)$primaryPhoto, 'Views/assets/images/demo/marketplace/') || str_contains((string)$primaryPhoto, 'mkt_demo_'))): ?>
+            <?php if (!$isAliCurated && $primaryPhoto && (str_starts_with((string)$primaryPhoto, 'Views/assets/images/demo/marketplace/') || str_contains((string)$primaryPhoto, 'demo_listing_') || str_contains((string)$primaryPhoto, 'mkt_demo_'))): ?>
               <p class="small text-silver mb-0"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i><?= tr('Illustrative demonstration image (generated for catalog preview).') ?></p>
             <?php endif; ?>
             <?php if (count($detailImages) > 1): ?>
@@ -127,10 +205,10 @@ ob_start();
           </div>
           <div class="detail-copy">
             <span class="product-category"><?= $escape(tr($selectedListing['categoryLabel'])) ?></span>
-            <h1><?= $escape($selectedListing['title']) ?></h1>
-            <p class="detail-condition"><?= $escape(tr($selectedListing['condition'])) ?> · <?= tr('listed by') ?> <?= $escape($selectedListing['seller']) ?></p>
+            <h1><?= $escape(tr_content($selectedListing['title'])) ?></h1>
+            <p class="detail-condition"><?= $escape(tr($selectedListing['condition'])) ?> · <?= tr('listed by') ?> <?= $escape(tr_name($selectedListing['seller'])) ?></p>
             <?php if ($selectedListing['description'] !== ''): ?>
-              <p class="detail-description"><?= nl2br($escape($selectedListing['description'])) ?></p>
+              <p class="detail-description"><?= nl2br($escape(tr_content($selectedListing['description']))) ?></p>
             <?php else: ?>
               <p class="detail-description"><?= tr('A sports item selected by our community. Contact the seller by reserving this item.') ?></p>
             <?php endif; ?>
@@ -147,26 +225,38 @@ ob_start();
               <?php endif; ?>
             </div>
             <?php if ($isPurchasable): ?>
-              <form class="reservation-form checkout-form" method="post" action="index.php?page=store" data-validate-form="market_checkout" novalidate>
-                <input type="hidden" name="action" value="buy">
+              <form class="basket-add-form" method="post" action="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="action" value="add_basket">
                 <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="return_url" value="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>">
                 <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-                <input type="hidden" name="checkout_token" value="<?= $escape($checkoutToken ?? '') ?>">
-                <label><?= tr('Your name') ?><input name="buyer_name" autocomplete="name" placeholder="<?= $escape(tr('Full name')) ?>"></label>
-                <label><?= tr('Your email') ?><input name="buyer_email" type="text" inputmode="email" autocomplete="email" placeholder="<?= $escape(tr('you@example.com')) ?>"></label>
-                <?php if (!empty($enhancedSchemaReady)): ?>
-                  <label><?= tr('Quantity') ?> (1–<?= $maxOrderQty ?>)
-                    <input type="number" name="quantity" value="1" min="1" max="<?= $maxOrderQty ?>" step="1"
-                           data-qty-input data-unit-price="<?= $escape(number_format((float)$selectedListing['price'], 2, '.', '')) ?>" required>
-                  </label>
-                  <div class="checkout-total-bar">
-                    <span><?= tr('Estimated total') ?>:</span>
-                    <strong data-checkout-total>€<?= number_format($selectedListing['price'], 2, '.', ',') ?></strong>
-                  </div>
-                <?php endif; ?>
-                <button class="store-button" type="submit"><?= tr('Reserve item') ?> <span>→</span></button>
-                <small><?= tr('Your reservation creates an order with “To process” status.') ?></small>
+                <button class="basket-add-button" type="submit"><i class="fa-solid fa-basket-shopping me-1"></i> <?= tr('Add to basket') ?></button>
               </form>
+              <?php if ($currentUser instanceof User): ?>
+                <form class="reservation-form checkout-form" method="post" action="index.php?page=store" novalidate>
+                  <input type="hidden" name="action" value="buy">
+                  <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <input type="hidden" name="checkout_token" value="<?= $escape($checkoutToken ?? '') ?>">
+                  <?php if (!empty($enhancedSchemaReady)): ?>
+                    <label><?= tr('Quantity') ?> (1–<?= $maxOrderQty ?>)
+                      <input type="number" name="quantity" value="1" min="1" max="<?= $maxOrderQty ?>" step="1"
+                             data-qty-input data-unit-price="<?= $escape(number_format((float)$selectedListing['price'], 2, '.', '')) ?>" required>
+                    </label>
+                    <div class="checkout-total-bar">
+                      <span><?= tr('Estimated total') ?>:</span>
+                      <strong data-checkout-total>€<?= number_format($selectedListing['price'], 2, '.', ',') ?></strong>
+                    </div>
+                  <?php endif; ?>
+                  <button class="store-button" type="submit"><?= tr('Reserve item') ?> <span>→</span></button>
+                  <small><?= tr('Your reservation creates an order with “To process” status.') ?></small>
+                </form>
+              <?php else: ?>
+                <div class="reservation-sign-in">
+                  <a class="store-button" href="index.php?action=login&amp;return=<?= rawurlencode('index.php?page=store&listing=' . (int) $selectedListing['id']) ?>"><?= tr('Log in to reserve item') ?> <span>→</span></a>
+                  <small><?= tr('Sign in before placing a reservation.') ?></small>
+                </div>
+              <?php endif; ?>
             <?php elseif ($selectedListing['status'] === 'Unavailable'): ?>
               <div class="unavailable-note"><?= tr('This item is currently unavailable.') ?></div>
             <?php else: ?>
@@ -334,12 +424,12 @@ ob_start();
                 <li class="review-item">
                   <div class="review-item-heading">
                     <div>
-                      <strong><?= $escape($review['reviewer']) ?></strong>
+                      <strong><?= $escape(tr_name($review['reviewer'])) ?></strong>
                       <time datetime="<?= $escape($review['createdAt']) ?>"><?= $escape(date('M j, Y', strtotime($review['createdAt']))) ?></time>
                     </div>
                     <span class="review-stars" aria-label="<?= (int) $review['rating'] ?> <?= $escape(tr('out of 5 stars')) ?>"><?= str_repeat('★', $review['rating']) . str_repeat('☆', 5 - $review['rating']) ?></span>
                   </div>
-                  <p><?= nl2br($escape($review['comment'])) ?></p>
+                  <p><?= nl2br($escape(tr_content($review['comment']))) ?></p>
                   <?php if ($currentUser instanceof User && (int) $review['userId'] === $currentUser->getId()): ?>
                     <form method="post" action="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>#reviews" class="mt-2" data-confirm="Delete your review?">
                       <input type="hidden" name="action" value="delete_review">
@@ -370,6 +460,12 @@ ob_start();
         <div class="section-heading">
           <div><span class="section-kicker"><?= tr('OUR SELECTION') ?></span><h2><?= tr('Ready for your next challenge?') ?></h2><p><?= tr('Quality equipment, ready for a new life.') ?></p></div>
           <div class="section-heading-meta">
+            <a class="basket-nav-link" href="index.php?page=store&amp;basket=1" aria-label="<?= $escape(tr('Your basket')) ?>" title="<?= $escape(tr('Your basket')) ?>">
+              <i class="fa-solid fa-basket-shopping" aria-hidden="true"></i>
+              <?php if (!empty($basketCount)): ?>
+                <span class="basket-nav-count"><?= (int)$basketCount ?></span>
+              <?php endif; ?>
+            </a>
             <span class="product-count"><?= count($listings) ?> <?= count($listings) === 1 ? tr('item') : tr('items') ?></span>
             <a class="store-management-link" href="index.php?page=admin"><?= tr('Marketplace management') ?> <span>↗</span></a>
           </div>
@@ -396,20 +492,39 @@ ob_start();
         <?php else: ?>
           <div class="product-grid">
             <?php foreach ($listings as $index => $listing): ?>
+              <?php
+                $cardPhoto  = $listing['displayImage'] ?? ($listing['primaryImage'] ?? ($listing['image'] ?? null));
+                $cardCredit = (string)($listing['displayImageCredit'] ?? '');
+                $cardSource = (string)($listing['displayImageSource'] ?? '');
+              ?>
               <article class="product-card">
-                <a class="product-art product-art-<?= $index % 5 ?><?= !empty($listing['primaryImage']) ? ' has-photo' : '' ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?> <?= $escape($listing['title']) ?>">
-                  <?php if (!empty($listing['primaryImage'])): ?>
-                    <img class="product-card-photo" src="<?= $escape($listing['primaryImage']) ?>" alt="<?= $escape($listing['title']) ?>" loading="lazy">
-                  <?php else: ?>
-                    <span class="product-art-icon"><?= $escape($listing['icon']) ?></span>
-                  <?php endif; ?>
+                <div class="product-art product-art-<?= $index % 5 ?><?= !empty($cardPhoto) ? ' has-photo' : '' ?>">
+                  <a class="product-art-link" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="<?= htmlspecialchars(tr('View'), ENT_QUOTES, 'UTF-8') ?> <?= $escape(tr_content($listing['title'])) ?>">
+                    <?php if (!empty($cardPhoto)): ?>
+                      <img src="<?= $escape($cardPhoto) ?>" alt="<?= $escape(tr_content($listing['title'])) ?>" loading="lazy">
+                    <?php else: ?>
+                      <span class="product-art-icon"><?= $escape($listing['icon']) ?></span>
+                    <?php endif; ?>
+                  </a>
                   <span class="product-art-tag"><?= $escape(tr($listing['condition'])) ?></span>
-                </a>
+                  <?php if ($cardSource !== ''): ?>
+                    <a class="product-photo-credit" href="<?= $escape($cardSource) ?>" target="_blank" rel="noopener noreferrer"><?= $escape($cardCredit) ?></a>
+                  <?php endif; ?>
+                </div>
                 <div class="product-card-body">
                   <span class="product-category"><?= $escape(tr($listing['categoryLabel'])) ?><?php if (!empty($enhancedSchemaReady)): ?> · <?= (int)($listing['stockQuantity'] ?? 0) ?> <?= tr('in stock') ?><?php endif; ?></span>
-                  <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>
+                  <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape(tr_content($listing['title'])) ?></a></h3>
                   <div class="product-card-bottom"><strong>€<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= tr('View item') ?> <span>↗</span></a></div>
-                  <div class="product-seller"><?= tr('Listed by') ?> <?= $escape($listing['seller']) ?></div>
+                  <?php if ($listing['status'] === 'Available' && (!$enhancedSchemaReady || (int)($listing['stockQuantity'] ?? 0) > 0)): ?>
+                    <form class="card-basket-form" method="post" action="index.php?page=store">
+                      <input type="hidden" name="action" value="add_basket">
+                      <input type="hidden" name="listing_id" value="<?= (int) $listing['id'] ?>">
+                      <input type="hidden" name="return_url" value="index.php?page=store<?= $activeCategory !== '' ? '&amp;category=' . rawurlencode($activeCategory) : '' ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
+                      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                      <button type="submit"><i class="fa-solid fa-basket-shopping me-1"></i> <?= tr('Add to basket') ?></button>
+                    </form>
+                  <?php endif; ?>
+                  <div class="product-seller"><?= tr('Listed by') ?> <?= $escape(tr_name($listing['seller'])) ?></div>
                 </div>
               </article>
             <?php endforeach; ?>
@@ -422,7 +537,7 @@ ob_start();
 <?php
 $content = (string) ob_get_clean();
 $title = isset($selectedListing) && $selectedListing
-    ? $selectedListing['title'] . ' — ' . tr('Marketplace')
+    ? tr_content($selectedListing['title']) . ' — ' . tr('Marketplace')
     : tr('Marketplace') . ' — ' . tr('HB FITNESS');
 $currentPage = 'store';
 require __DIR__ . '/../../layout.php';

@@ -106,8 +106,8 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                         <a class="text-coral text-decoration-none" href="index.php?action=workouts<?= $level !== null || $goal !== null ? '&' . $escape(http_build_query(array_filter(['level' => $level, 'goal' => $goal]))) : '' ?>">
                             <i class="fa-solid fa-arrow-left me-1"></i> <?= tr('Back to plans') ?>
                         </a>
-                        <h2 class="h3 text-uppercase mt-2 mb-1"><?= $escape($selectedPlan['title']) ?></h2>
-                        <p class="text-silver mb-0"><?= tr('Created by') ?> <?= $escape($selectedPlan['creator_name']) ?></p>
+                        <h2 class="h3 text-uppercase mt-2 mb-1"><?= $escape(tr_content($selectedPlan['title'])) ?></h2>
+                        <p class="text-silver mb-0"><?= tr('Created by') ?> <?= $escape(tr_name($selectedPlan['creator_name'])) ?></p>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <span class="hb-badge hb-badge-admin"><?= $escape(tr($selectedPlan['level'])) ?></span>
@@ -152,7 +152,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                     <?php if ($summary['muscle_groups'] !== []): ?>
                         <div class="d-flex flex-wrap gap-1 mb-3">
                             <?php foreach ($summary['muscle_groups'] as $mgName): ?>
-                                <span class="hb-badge"><?= $escape($mgName) ?></span>
+                                <span class="hb-badge"><?= $escape(tr_content($mgName, false)) ?></span>
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
@@ -170,9 +170,9 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                             <tbody>
                                 <?php foreach ($exercises as $exercise): ?>
                                     <tr>
-                                        <td><?= $escape($exercise['name']) ?></td>
-                                        <td><?= $escape($exercise['muscle_group']) ?></td>
-                                        <td><?= (int)$exercise['sets'] ?> × <?= $escape($exercise['reps']) ?></td>
+                                        <td><?= $escape(tr_content($exercise['name'])) ?></td>
+                                        <td><?= $escape(tr_content($exercise['muscle_group'], false)) ?></td>
+                                        <td><?= (int)$exercise['sets'] ?> × <?= $escape(tr_content($exercise['reps'], false)) ?></td>
                                         <td><?= (int)$exercise['rest_seconds'] ?> <?= tr('sec') ?></td>
                                         <td>
                                             <?php if (!empty($exercise['video_url'])): ?>
@@ -277,7 +277,7 @@ $escape = static fn($value): string => htmlspecialchars((string)$value, ENT_QUOT
                             <span class="hb-badge hb-badge-admin"><?= $escape(tr($plan['level'])) ?></span>
                             <span class="hb-badge hb-badge-user"><?= $escape(tr($plan['goal'])) ?></span>
                         </div>
-                        <h2 class="h4 text-uppercase"><?= $escape($plan['title']) ?></h2>
+                        <h2 class="h4 text-uppercase"><?= $escape(tr_content($plan['title'])) ?></h2>
                         <p class="text-silver mb-2"><i class="fa-regular fa-calendar me-1 text-coral"></i><?= (int)$plan['duration_weeks'] ?> <?= tr('weeks') ?></p>
                         <p class="text-silver"><i class="fa-solid fa-list-check me-1 text-coral"></i><?= (int)$plan['exercise_count'] ?> <?= tr('exercises') ?></p>
                         <a class="btn btn-hb-primary mt-auto align-self-start" href="index.php?action=workouts&amp;plan_id=<?= (int)$plan['id'] ?><?= $level !== null ? '&amp;level=' . rawurlencode($level) : '' ?><?= $goal !== null ? '&amp;goal=' . rawurlencode($goal) : '' ?>">

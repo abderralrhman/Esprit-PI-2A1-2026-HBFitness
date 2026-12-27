@@ -73,7 +73,7 @@ ob_start();
                             <label class="form-label" for="entry-goal"><?= tr('Goal') ?></label>
                             <select class="form-select" id="entry-goal" name="goal_id">
                                 <?php foreach ($goals as $g): ?>
-                                    <option value="<?= (int)$g['id'] ?>"><?= $e($g['title']) ?></option>
+                                    <option value="<?= (int)$g['id'] ?>"><?= $e(tr_content($g['title'])) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -114,9 +114,9 @@ ob_start();
                                     <div>
                                         <span class="hb-badge hb-badge-user me-1"><?= $e(tr((string)$g['category'])) ?></span>
                                         <span class="hb-badge <?= $g['status'] === 'completed' ? 'hb-badge-active' : 'hb-badge-admin' ?>"><?= $e(tr((string)$g['status'])) ?></span>
-                                        <h3 class="h6 text-white mt-2 mb-0"><?= $e($g['title']) ?></h3>
+                                        <h3 class="h6 text-white mt-2 mb-0"><?= $e(tr_content($g['title'])) ?></h3>
                                         <?php if ($g['target_value'] !== null): ?>
-                                            <small class="text-silver"><?= tr('Progress') ?>: <?= $e($g['latest_value'] ?? 0) ?> / <?= $e($g['target_value']) ?> <?= $e($g['unit'] ?? '') ?> (<?= $pct ?>%)</small>
+                                            <small class="text-silver"><?= tr('Progress') ?>: <?= $e($g['latest_value'] ?? 0) ?> / <?= $e($g['target_value']) ?> <?= $e(tr_content((string)($g['unit'] ?? ''), false)) ?> (<?= $pct ?>%)</small>
                                         <?php endif; ?>
                                     </div>
                                     <div class="d-flex gap-1">
@@ -190,10 +190,10 @@ ob_start();
                             <div class="py-2 border-bottom border-secondary">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div>
-                                        <div class="small text-coral fw-semibold"><?= $e($en['entry_date']) ?> &middot; <?= $e($en['goal_title']) ?></div>
-                                        <div class="small text-white"><?= $e($en['note']) ?></div>
+                                        <div class="small text-coral fw-semibold"><?= $e($en['entry_date']) ?> &middot; <?= $e(tr_content($en['goal_title'])) ?></div>
+                                        <div class="small text-white"><?= $e(tr_content($en['note'])) ?></div>
                                         <?php if ($en['progress_value'] !== null): ?>
-                                            <div class="small text-silver"><?= $e($en['progress_value']) ?> <?= $e($en['goal_unit'] ?? '') ?></div>
+                                            <div class="small text-silver"><?= $e($en['progress_value']) ?> <?= $e(tr_content((string)($en['goal_unit'] ?? ''), false)) ?></div>
                                         <?php endif; ?>
                                     </div>
                                     <form method="post" action="index.php?action=transformation_journey" class="d-inline">

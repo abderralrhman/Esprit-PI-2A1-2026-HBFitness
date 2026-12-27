@@ -46,7 +46,7 @@ ob_start();
                             <label class="form-label text-silver"><?= tr('Coach') ?></label>
                             <select class="form-select" name="coach_id" required>
                                 <?php foreach ($coaches ?? [] as $c): ?>
-                                    <option value="<?= (int)$c['id'] ?>"><?= htmlspecialchars($c['full_name'], ENT_QUOTES, 'UTF-8') ?></option>
+                                    <option value="<?= (int)$c['id'] ?>"><?= htmlspecialchars(tr_name($c['full_name']), ENT_QUOTES, 'UTF-8') ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -72,19 +72,19 @@ ob_start();
                         </span>
                         <span class="small text-silver"><?= $confirmed ?>/<?= $session->getMaxParticipants() ?> <?= tr('places') ?></span>
                     </div>
-                    <h2 class="h4 text-uppercase"><?= htmlspecialchars($session->getTitle(), ENT_QUOTES, 'UTF-8') ?></h2>
+                    <h2 class="h4 text-uppercase"><?= htmlspecialchars(tr_content($session->getTitle()), ENT_QUOTES, 'UTF-8') ?></h2>
                     <p class="text-silver mb-2">
                         <i class="fa-solid fa-calendar me-2 text-coral"></i>
                         <?= htmlspecialchars(date('M j, Y \a\t H:i', strtotime($session->getStartAt())), ENT_QUOTES, 'UTF-8') ?>
                     </p>
                     <p class="text-silver mb-2"><i class="fa-solid fa-clock me-2 text-coral"></i><?= $session->getDurationMin() ?> <?= tr('minutes') ?></p>
                     <p class="text-silver mb-2">
-                        <i class="fa-solid fa-user-tie me-2 text-coral"></i><?= htmlspecialchars($session->getCoachName(), ENT_QUOTES, 'UTF-8') ?>
+                        <i class="fa-solid fa-user-tie me-2 text-coral"></i><?= htmlspecialchars(tr_name($session->getCoachName()), ENT_QUOTES, 'UTF-8') ?>
                         <?php if (!empty($verifiedCoachIds[$session->getCoachId()])): ?>
                             <span class="hb-badge hb-badge-active ms-1 hb-fs-65"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
                         <?php endif; ?>
                     </p>
-                    <p class="text-silver mb-4"><i class="fa-solid fa-map-pin me-2 text-coral"></i><?= htmlspecialchars($session->getLocation(), ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="text-silver mb-4"><i class="fa-solid fa-map-pin me-2 text-coral"></i><?= htmlspecialchars(tr_content($session->getLocation(), false), ENT_QUOTES, 'UTF-8') ?></p>
                     <div class="mt-auto">
                         <!-- Booking is offered only to signed-in members while places remain. -->
                         <?php if (!$currentUser): ?>
