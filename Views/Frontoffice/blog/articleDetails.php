@@ -6,7 +6,7 @@
  * Pinning, Edited badge, Report Comment).
  */
 $isPreviewMode    = !empty($isPreviewMode);
-$title            = ($isPreviewMode ? '[Preview] ' : '') . $article->getTitle() . ' — HB FITNESS Blog';
+$title            = ($isPreviewMode ? '[' . tr('Preview') . '] ' : '') . tr_content($article->getTitle()) . ' — ' . tr('HB FITNESS Blog');
 $aRole            = $article->getAuthorRole();
 $aBadgeClass      = $aRole === 'admin' ? 'hb-badge-admin' : ($aRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user');
 $canManageArticle = ArticleController::canManageArticle($article, $currentUser);
@@ -49,7 +49,7 @@ ob_start();
     <!-- Article Body -->
     <article class="hb-article-reader mb-4 reveal">
         <img src="<?= htmlspecialchars($article->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-             alt="<?= htmlspecialchars($article->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>"
+             alt="<?= htmlspecialchars(tr_content($article->getCoverAlt(), false), ENT_QUOTES, 'UTF-8') ?>"
              class="hb-detail-cover">
 
         <div class="hb-article-meta mb-3">
@@ -59,7 +59,7 @@ ob_start();
             <?php if ($article->getCategoryName()): ?>
                 <a href="index.php?action=articles&category_id=<?= $article->getCategoryId() ?>"
                    class="hb-badge text-decoration-none hb-cat-pill-glass" data-hb-border-color="<?= htmlspecialchars($article->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
-                    <?= htmlspecialchars($article->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                    <?= htmlspecialchars(tr_content($article->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                 </a>
             <?php endif; ?>
             <span class="hb-badge <?= $aBadgeClass ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
@@ -67,14 +67,14 @@ ob_start();
                 <span class="hb-badge hb-badge-active"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
             <?php endif; ?>
             <a href="index.php?action=articles&author_id=<?= $article->getAuthorId() ?>" class="text-silver text-decoration-none">
-                <i class="fa-regular fa-user me-1 text-coral"></i><?= htmlspecialchars($article->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+                <i class="fa-regular fa-user me-1 text-coral"></i><?= htmlspecialchars(tr_name($article->getAuthorName()), ENT_QUOTES, 'UTF-8') ?>
             </a>
             <span><i class="fa-regular fa-calendar me-1 text-coral"></i><?= htmlspecialchars(date('F d, Y · H:i', strtotime($article->getPublishedAt() ?: 'now')), ENT_QUOTES, 'UTF-8') ?></span>
             <span><i class="fa-regular fa-clock me-1 text-coral"></i><?= $article->getReadingTimeMin() ?> <?= tr('min read') ?></span>
             <span><i class="fa-regular fa-eye me-1 text-coral"></i><?= $article->getViewsCount() ?> <?= tr('views') ?></span>
             <?php if (!empty($linkedRecipe)): ?>
                 <a href="index.php?action=recipe_details&amp;id=<?= (int)$linkedRecipe['id'] ?>" class="hb-badge hb-badge-recipe text-decoration-none">
-                    <i class="fa-solid fa-utensils me-1"></i><?= tr('Related Recipe') ?>: <?= htmlspecialchars((string)$linkedRecipe['title'], ENT_QUOTES, 'UTF-8') ?> (<?= (int)$linkedRecipe['calories'] ?> <?= tr('kcal') ?>)
+                    <i class="fa-solid fa-utensils me-1"></i><?= tr('Related Recipe') ?>: <?= htmlspecialchars(tr_content((string)$linkedRecipe['title']), ENT_QUOTES, 'UTF-8') ?> (<?= (int)$linkedRecipe['calories'] ?> <?= tr('kcal') ?>)
                 </a>
             <?php elseif ($article->getRecipeId() !== null): ?>
                 <a href="index.php?action=recipe_details&amp;id=<?= $article->getRecipeId() ?>" class="hb-badge hb-badge-recipe text-decoration-none">
@@ -83,13 +83,13 @@ ob_start();
             <?php endif; ?>
         </div>
 
-        <h1 class="mb-3"><?= htmlspecialchars($article->getTitle(), ENT_QUOTES, 'UTF-8') ?></h1>
+        <h1 class="mb-3"><?= htmlspecialchars(tr_content($article->getTitle()), ENT_QUOTES, 'UTF-8') ?></h1>
 
         <?php if (!empty($article->getTags())): ?>
             <div class="d-flex flex-wrap gap-2 mb-4">
                 <?php foreach ($article->getTags() as $tg): ?>
                     <a href="index.php?action=articles&tag_id=<?= $tg['id'] ?>" class="hb-tag-chip">
-                        #<?= htmlspecialchars($tg['name'], ENT_QUOTES, 'UTF-8') ?>
+                        #<?= htmlspecialchars(tr_content($tg['name'], false), ENT_QUOTES, 'UTF-8') ?>
                     </a>
                 <?php endforeach; ?>
             </div>
@@ -163,22 +163,23 @@ ob_start();
 
         <!-- Safely Rendered Article Body (Plain or Markdown) -->
         <div class="hb-article-body">
-            <?= BlogContentService::renderContent($article->getContent(), $article->getContentFormat()) ?>
+<?php require_once __DIR__ . '/../../Components/BlogMarkdownRenderer.php'; ?>
+            <?= BlogMarkdownRenderer::renderContent(tr_content($article->getContent()), $article->getContentFormat()) ?>
         </div>
 
         <!-- Structured Interactive Content Blocks (Feature 16) -->
         <?php foreach ($article->getInteractiveBlocks() as $bIdx => $blk): ?>
-            <?php $bType = $blk['block_type']; $p = $blk['payload']; ?>
+            <?php $bType = $blk['block_type']; $p = tr_block_payload($bType, $blk['payload']); $blkTitle = tr_content($blk['title'], false); ?>
             <?php if ($bType === 'tip' && !empty($p['body'])): ?>
                 <details class="hb-interactive-block" open>
                     <summary class="fw-bold text-white hb-cursor-pointer">
-                        <i class="fa-solid fa-lightbulb text-warning me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?>
+                        <i class="fa-solid fa-lightbulb text-warning me-2"></i><?= htmlspecialchars($blkTitle, ENT_QUOTES, 'UTF-8') ?>
                     </summary>
                     <p class="text-silver mb-0 mt-2"><?= nl2br(htmlspecialchars((string)$p['body'], ENT_QUOTES, 'UTF-8')) ?></p>
                 </details>
             <?php elseif ($bType === 'takeaways' && !empty($p['items'])): ?>
                 <div class="hb-interactive-block">
-                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-bullseye text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-bullseye text-coral me-2"></i><?= htmlspecialchars($blkTitle, ENT_QUOTES, 'UTF-8') ?></h3>
                     <ul class="hb-md-list mb-0 text-silver">
                         <?php foreach ($p['items'] as $it): ?>
                             <li><?= htmlspecialchars((string)$it, ENT_QUOTES, 'UTF-8') ?></li>
@@ -188,7 +189,7 @@ ob_start();
             <?php elseif ($bType === 'checklist' && !empty($p['items'])): ?>
                 <div class="hb-interactive-block hb-checklist-block">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h3 class="h5 text-white mb-0"><i class="fa-solid fa-list-check text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <h3 class="h5 text-white mb-0"><i class="fa-solid fa-list-check text-coral me-2"></i><?= htmlspecialchars($blkTitle, ENT_QUOTES, 'UTF-8') ?></h3>
                         <span class="badge bg-dark border border-secondary hb-checklist-progress">0 / <?= count($p['items']) ?> <?= tr('completed') ?></span>
                     </div>
                     <div class="d-flex flex-column gap-2">
@@ -202,7 +203,7 @@ ob_start();
                 </div>
             <?php elseif ($bType === 'quiz' && !empty($p['question']) && !empty($p['options'])): ?>
                 <div class="hb-interactive-block hb-quiz-block" data-answer="<?= (int)($p['answer'] ?? 0) ?>">
-                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-circle-question text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <h3 class="h5 text-white mb-2"><i class="fa-solid fa-circle-question text-coral me-2"></i><?= htmlspecialchars($blkTitle, ENT_QUOTES, 'UTF-8') ?></h3>
                     <p class="text-silver mb-3"><?= htmlspecialchars((string)$p['question'], ENT_QUOTES, 'UTF-8') ?></p>
                     <?php foreach ($p['options'] as $oi => $opt): ?>
                         <button type="button" class="hb-quiz-option"><?= htmlspecialchars((string)$opt, ENT_QUOTES, 'UTF-8') ?></button>
@@ -211,7 +212,7 @@ ob_start();
                 </div>
             <?php elseif ($bType === 'cta' && !empty($p['url'])): ?>
                 <div class="hb-interactive-block d-flex flex-wrap justify-content-between align-items-center gap-3">
-                    <div class="fw-semibold text-white"><i class="fa-solid fa-bolt text-coral me-2"></i><?= htmlspecialchars($blk['title'], ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="fw-semibold text-white"><i class="fa-solid fa-bolt text-coral me-2"></i><?= htmlspecialchars($blkTitle, ENT_QUOTES, 'UTF-8') ?></div>
                     <a href="<?= htmlspecialchars((string)$p['url'], ENT_QUOTES, 'UTF-8') ?>" class="btn btn-hb-primary btn-sm"><?= tr('Continue') ?> <i class="fa-solid fa-arrow-right ms-1"></i></a>
                 </div>
             <?php endif; ?>
@@ -220,13 +221,14 @@ ob_start();
 
     <!-- Author Card (Feature 15) -->
     <?php if (!empty($authorSummary)): ?>
+        <?php $authorDisplayName = tr_name($authorSummary['full_name']); ?>
         <div class="hb-card mb-5 reveal">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorSummary['full_name'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="hb-avatar hb-avatar-52"><?= htmlspecialchars(strtoupper(mb_substr($authorDisplayName, 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
                     <div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <strong class="text-white fs-5"><?= htmlspecialchars($authorSummary['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <strong class="text-white fs-5"><?= htmlspecialchars($authorDisplayName, ENT_QUOTES, 'UTF-8') ?></strong>
                             <span class="hb-badge hb-badge-<?= htmlspecialchars($authorSummary['role'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(tr(ucfirst($authorSummary['role'])), ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
                         <div class="small text-silver">
@@ -235,7 +237,7 @@ ob_start();
                     </div>
                 </div>
                 <a href="index.php?action=articles&author_id=<?= $authorSummary['id'] ?>" class="btn btn-hb-outline btn-sm">
-                    <?= tr('More by') ?> <?= htmlspecialchars($authorSummary['full_name'], ENT_QUOTES, 'UTF-8') ?>
+                    <?= tr('More by') ?> <?= htmlspecialchars($authorDisplayName, ENT_QUOTES, 'UTF-8') ?>
                 </a>
             </div>
         </div>
@@ -249,10 +251,10 @@ ob_start();
                 <?php foreach ($relatedArticles as $rel): ?>
                     <div class="col-md-4">
                         <div class="hb-card h-100 d-flex flex-column">
-                            <div class="small text-coral fw-semibold mb-1"><?= htmlspecialchars($rel->getCategoryName() ?? 'HB Fitness', ENT_QUOTES, 'UTF-8') ?></div>
-                            <h3 class="h6 mb-2"><a href="index.php?action=article_details&id=<?= $rel->getId() ?>" class="text-white text-decoration-none"><?= htmlspecialchars($rel->getTitle(), ENT_QUOTES, 'UTF-8') ?></a></h3>
-                            <p class="small text-silver flex-grow-1 mb-2"><?= htmlspecialchars($rel->getExcerpt(95), ENT_QUOTES, 'UTF-8') ?></p>
-                            <div class="small text-muted-hb"><?= $rel->getReadingTimeMin() ?> min read &middot; <?= $rel->getViewsCount() ?> views</div>
+                            <div class="small text-coral fw-semibold mb-1"><?= htmlspecialchars(tr_content($rel->getCategoryName() ?? 'HB Fitness', false), ENT_QUOTES, 'UTF-8') ?></div>
+                            <h3 class="h6 mb-2"><a href="index.php?action=article_details&id=<?= $rel->getId() ?>" class="text-white text-decoration-none"><?= htmlspecialchars(tr_content($rel->getTitle()), ENT_QUOTES, 'UTF-8') ?></a></h3>
+                            <p class="small text-silver flex-grow-1 mb-2"><?= htmlspecialchars(tr_excerpt($rel->getContent(), 95), ENT_QUOTES, 'UTF-8') ?></p>
+                            <div class="small text-muted-hb"><?= $rel->getReadingTimeMin() ?> <?= tr('min read') ?> &middot; <?= $rel->getViewsCount() ?> <?= tr('views') ?></div>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -320,7 +322,8 @@ ob_start();
                     $cBadge     = $cRole === 'admin' ? 'hb-badge-admin' : ($cRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user');
                     $itemClass  = ($cRole === 'admin' ? 'is-admin' : ($cRole === 'coach' ? 'is-coach' : '')) . ($comment->isPinned() ? ' is-pinned' : '');
                     $canManageC = !$comment->isDeleted() && CommentController::canManageComment($comment, $currentUser);
-                    $initials   = strtoupper(mb_substr($comment->getAuthorName(), 0, 1));
+                    $cAuthor    = tr_name($comment->getAuthorName());
+                    $initials   = strtoupper(mb_substr($cAuthor, 0, 1));
                     ?>
                     <div class="hb-comment-item <?= $itemClass ?>">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
@@ -328,7 +331,7 @@ ob_start();
                                 <span class="hb-avatar"><?= htmlspecialchars($initials, ENT_QUOTES, 'UTF-8') ?></span>
                                 <div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <strong class="text-white"><?= htmlspecialchars($comment->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <strong class="text-white"><?= htmlspecialchars($cAuthor, ENT_QUOTES, 'UTF-8') ?></strong>
                                         <span class="hb-badge <?= $cBadge ?>"><?= htmlspecialchars(tr(ucfirst($cRole)), ENT_QUOTES, 'UTF-8') ?></span>
                                         <?php if ($comment->isPinned()): ?>
                                             <span class="hb-badge hb-badge-featured"><i class="fa-solid fa-thumbtack"></i> <?= tr('Pinned') ?></span>
@@ -354,7 +357,7 @@ ob_start();
                         <?php if ($comment->isDeleted()): ?>
                             <p class="mb-2 text-muted-hb fst-italic"><?= tr('[Comment removed by author or moderator]') ?></p>
                         <?php else: ?>
-                            <p class="mb-2 text-silver hb-pre-line"><?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?></p>
+                            <p class="mb-2 text-silver hb-pre-line"><?= htmlspecialchars(tr_content($comment->getContent()), ENT_QUOTES, 'UTF-8') ?></p>
 
                             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
                                 <?php if ($currentUser): ?>

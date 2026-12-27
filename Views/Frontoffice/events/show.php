@@ -7,14 +7,14 @@ ob_start();
 <div class="container py-5">
     <a class="btn btn-hb-dark mb-3" href="index.php?action=events"><?= tr('Back to events') ?></a>
     <article class="hb-card">
-        <h1><?= $escape($event->getTitle()) ?></h1>
+        <h1><?= $escape(tr_content($event->getTitle())) ?></h1>
         <p class="mb-1">
             <time datetime="<?= $escape(str_replace(' ', 'T', $event->getEventDate())) ?>">
                 <?= $escape($event->getEventDate()) ?> <?= tr('(Tunis)') ?>
             </time>
         </p>
-        <p><?= $escape($event->getLocation()) ?></p>
-        <p class="hb-pre-wrap"><?= $escape($event->getDescription()) ?></p>
+        <p><?= $escape(tr_content($event->getLocation(), false)) ?></p>
+        <p class="hb-pre-wrap"><?= $escape(tr_content($event->getDescription())) ?></p>
 
         <?php if ($details['sponsorName'] !== null): ?>
             <div class="border-top border-secondary pt-3 mb-4">
@@ -24,9 +24,9 @@ ob_start();
                 <?php endif; ?>
                 <div>
                     <?php if ($sponsorWebsite !== null): ?>
-                        <a href="<?= $escape($sponsorWebsite) ?>"><?= $escape($details['sponsorName']) ?></a>
+                        <a href="<?= $escape($sponsorWebsite) ?>"><?= $escape(tr_content($details['sponsorName'], false)) ?></a>
                     <?php else: ?>
-                        <?= $escape($details['sponsorName']) ?>
+                        <?= $escape(tr_content($details['sponsorName'], false)) ?>
                     <?php endif; ?>
                 </div>
             </div>
@@ -55,7 +55,7 @@ ob_start();
             <?php elseif ($currentUser === null): ?>
                 <a class="btn btn-hb-primary" href="index.php?action=login"><?= tr('Log in to register') ?></a>
             <?php else: ?>
-                <p><?= $remaining ?> <?= $remaining === 1 ? 'place' : 'places' ?> <?= tr('available') ?></p>
+                <p><?= $remaining ?> <?= tr($remaining === 1 ? 'place' : 'places') ?> <?= tr('available') ?></p>
                 <form method="post" action="index.php?action=event_register&amp;id=<?= $event->getId() ?>">
                     <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
                     <button class="btn btn-hb-primary" type="submit"><?= tr('Register') ?></button>
@@ -98,5 +98,5 @@ ob_start();
 </div>
 <?php
 $content = (string) ob_get_clean();
-$title = $event->getTitle() . ' — HB FITNESS';
+$title = tr_content($event->getTitle()) . ' — ' . tr('HB FITNESS');
 require __DIR__ . '/../../layout.php';

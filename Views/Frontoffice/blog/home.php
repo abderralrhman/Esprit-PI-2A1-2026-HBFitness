@@ -94,7 +94,7 @@ ob_start();
         <?php foreach ($categories as $cat): ?>
             <a href="index.php?action=articles&category_id=<?= $cat->getId() ?>" class="hb-tag-chip">
                 <span class="hb-cat-dot" data-hb-bg="<?= htmlspecialchars($cat->getColor(), ENT_QUOTES, 'UTF-8') ?>"></span>
-                <?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>
+                <?= htmlspecialchars(tr_content($cat->getName(), false), ENT_QUOTES, 'UTF-8') ?>
                 <span class="text-muted-hb">(<?= $cat->getArticlesCount() ?>)</span>
             </a>
         <?php endforeach; ?>
@@ -128,7 +128,7 @@ ob_start();
                     <div class="hb-cover-wrap">
                         <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($art->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                 alt="<?= htmlspecialchars(tr_content($art->getCoverAlt(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                         </a>
                         <div class="hb-cover-badges">
                             <?php if ($art->isFeatured()): ?>
@@ -136,7 +136,7 @@ ob_start();
                             <?php endif; ?>
                             <?php if ($art->getCategoryName()): ?>
                                 <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
-                                    <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -145,17 +145,17 @@ ob_start();
                     <div class="hb-article-meta">
                         <span class="hb-badge <?= $bCls ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
                         <a href="index.php?action=articles&author_id=<?= $art->getAuthorId() ?>" class="text-silver text-decoration-none">
-                            <i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?>
+                            <i class="fa-regular fa-user me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?>
                         </a>
                         <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                     </div>
 
                     <h3 class="hb-article-title">
                         <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
-                            <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                         </a>
                     </h3>
-                    <p class="hb-article-excerpt"><?= htmlspecialchars($art->getExcerpt(135), ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="hb-article-excerpt"><?= htmlspecialchars(tr_excerpt($art->getContent(), 135), ENT_QUOTES, 'UTF-8') ?></p>
 
                     <div class="hb-article-footer">
                         <div class="d-flex gap-3 small text-silver">
@@ -195,10 +195,10 @@ ob_start();
                                 <span class="font-heading fs-4 text-coral fw-bold hb-minw-28">0<?= $idx + 1 ?></span>
                                 <div class="flex-grow-1">
                                     <a href="index.php?action=article_details&id=<?= $tArt->getId() ?>" class="text-white fw-semibold text-decoration-none d-block mb-1">
-                                        <?= htmlspecialchars($tArt->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($tArt->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                     </a>
                                     <div class="small text-muted-hb d-flex flex-wrap gap-3">
-                                        <span><?= htmlspecialchars($tArt->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                                        <span><?= htmlspecialchars(tr_name($tArt->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                                         <span><i class="fa-regular fa-eye me-1"></i><?= $tArt->getViewsCount() ?></span>
                                         <span><i class="fa-regular fa-heart me-1"></i><?= $tArt->getLikesCount() ?></span>
                                         <span><i class="fa-regular fa-comments me-1"></i><?= $tArt->getCommentsCount() ?></span>
@@ -230,13 +230,13 @@ ob_start();
                             <div class="p-3 rounded-3 hb-surface-subtle">
                                 <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                                     <a href="index.php?action=article_details&id=<?= $rArt->getId() ?>" class="text-white fw-semibold text-decoration-none">
-                                        <?= htmlspecialchars($rArt->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($rArt->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                     </a>
-                                    <span class="small text-muted-hb text-nowrap"><?= $rArt->getReadingTimeMin() ?> min</span>
+                                    <span class="small text-muted-hb text-nowrap"><?= $rArt->getReadingTimeMin() ?> <?= tr('min') ?></span>
                                 </div>
                                 <?php if ($rArt->getRecommendationReason()): ?>
                                     <div class="small text-coral">
-                                        <i class="fa-solid fa-sparkles me-1"></i><?= htmlspecialchars($rArt->getRecommendationReason(), ENT_QUOTES, 'UTF-8') ?>
+                                        <i class="fa-solid fa-sparkles me-1"></i><?= htmlspecialchars(tr_content($rArt->getRecommendationReason(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </div>
                                 <?php endif; ?>
                             </div>
@@ -278,12 +278,12 @@ ob_start();
                         <div class="hb-cover-wrap">
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($art->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                     alt="<?= htmlspecialchars(tr_content($art->getCoverAlt(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             </a>
                             <div class="hb-cover-badges">
                                 <?php if ($art->getCategoryName()): ?>
                                     <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
                             </div>
@@ -291,16 +291,16 @@ ob_start();
 
                         <div class="hb-article-meta">
                             <span class="hb-badge <?= $bClass ?>"><?= htmlspecialchars(tr(ucfirst($aRole)), ENT_QUOTES, 'UTF-8') ?></span>
-                            <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                            <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                             <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                         </div>
 
                         <h3 class="hb-article-title">
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
-                                <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         </h3>
-                        <p class="hb-article-excerpt"><?= htmlspecialchars($art->getExcerpt(140), ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="hb-article-excerpt"><?= htmlspecialchars(tr_excerpt($art->getContent(), 140), ENT_QUOTES, 'UTF-8') ?></p>
 
                         <div class="hb-article-footer">
                             <span class="small text-silver">
@@ -309,7 +309,7 @@ ob_start();
                                 <i class="fa-regular fa-comments ms-2 me-1 text-coral"></i><?= $art->getCommentsCount() ?>
                             </span>
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm">
-                                Read <i class="fa-solid fa-arrow-right ms-1"></i>
+                                <?= tr('Read') ?> <i class="fa-solid fa-arrow-right ms-1"></i>
                             </a>
                         </div>
                     </article>

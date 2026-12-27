@@ -524,7 +524,7 @@ ob_start();
                 );
 
                 $localLogo = (bool) preg_match(
-                    '~\A(?:Views/assets/images/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif|svg)|uploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp))\z~i',
+                    '~\A(?:Views/assets/images/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif|svg)|(?:Views/assets/)?uploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp))\z~i',
                     $logo
                 );
 

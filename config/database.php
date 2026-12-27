@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * config/database.php
+ * config/Database.php
  * Centralized Singleton PDO Database Connection (Unified 7-Module Schema)
  */
 

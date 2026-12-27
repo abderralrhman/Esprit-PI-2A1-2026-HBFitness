@@ -16,7 +16,7 @@ ob_start();
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <div class="eyebrow mb-1"><?= tr('HB Smart Dashboard') ?></div>
-            <h1 class="h2 text-uppercase mb-1"><?= tr('Welcome back') ?>, <span class="text-coral"><?= $e($currentUser->getFullName()) ?></span></h1>
+            <h1 class="h2 text-uppercase mb-1"><?= tr('Welcome back') ?>, <span class="text-coral"><?= $e(tr_name($currentUser->getFullName())) ?></span></h1>
             <p class="text-silver mb-0 small"><?= tr('Your real-time personal overview across bookings, events, reading, and reuse.') ?></p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -101,8 +101,8 @@ ob_start();
                     <ul class="list-group list-group-flush">
                         <?php foreach ($data['upcoming_sessions'] as $s): ?>
                             <li class="list-group-item bg-transparent text-white border-secondary px-0">
-                                <div class="fw-semibold"><?= $e($s['title']) ?></div>
-                                <small class="text-silver"><?= $e(date('M j, Y H:i', strtotime($s['start_at']))) ?> &middot; <?= $e($s['coach_name']) ?> &middot; <?= $e($s['location']) ?></small>
+                                <div class="fw-semibold"><?= $e(tr_content($s['title'])) ?></div>
+                                <small class="text-silver"><?= $e(date('M j, Y H:i', strtotime($s['start_at']))) ?> &middot; <?= $e(tr_name($s['coach_name'])) ?> &middot; <?= $e(tr_content($s['location'], false)) ?></small>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -124,8 +124,8 @@ ob_start();
                         <?php foreach ($data['upcoming_events'] as $ev): ?>
                             <li class="list-group-item bg-transparent text-white border-secondary px-0 d-flex justify-content-between align-items-center">
                                 <div>
-                                    <a href="index.php?action=event&amp;id=<?= (int)$ev['id'] ?>" class="text-white fw-semibold text-decoration-none"><?= $e($ev['title']) ?></a>
-                                    <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($ev['event_date']))) ?> &middot; <?= $e($ev['location']) ?></div>
+                                    <a href="index.php?action=event&amp;id=<?= (int)$ev['id'] ?>" class="text-white fw-semibold text-decoration-none"><?= $e(tr_content($ev['title'])) ?></a>
+                                    <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($ev['event_date']))) ?> &middot; <?= $e(tr_content($ev['location'], false)) ?></div>
                                 </div>
                             </li>
                         <?php endforeach; ?>
@@ -147,7 +147,7 @@ ob_start();
                     <ul class="list-group list-group-flush">
                         <?php foreach ($data['saved_articles'] as $a): ?>
                             <li class="list-group-item bg-transparent text-white border-secondary px-0">
-                                <a href="index.php?action=article_details&amp;id=<?= (int)$a['id'] ?>" class="text-white text-decoration-none fw-semibold"><?= $e($a['title']) ?></a>
+                                <a href="index.php?action=article_details&amp;id=<?= (int)$a['id'] ?>" class="text-white text-decoration-none fw-semibold"><?= $e(tr_content($a['title'])) ?></a>
                                 <div class="small text-silver"><?= (int)$a['reading_time_min'] ?> <?= tr('min read') ?></div>
                             </li>
                         <?php endforeach; ?>
@@ -169,7 +169,7 @@ ob_start();
                     <ul class="list-group list-group-flush">
                         <?php foreach ($data['orders'] as $o): ?>
                             <li class="list-group-item bg-transparent text-white border-secondary px-0 d-flex justify-content-between">
-                                <span><?= $e($o['title']) ?></span>
+                                <span><?= $e(tr_content($o['title'])) ?></span>
                                 <span class="small text-silver">€<?= number_format((float)$o['price'], 2) ?> &middot; <?= $e(tr($o['status'])) ?></span>
                             </li>
                         <?php endforeach; ?>

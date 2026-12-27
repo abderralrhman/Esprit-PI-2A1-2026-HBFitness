@@ -41,10 +41,10 @@ ob_start();
                             <?php if (!(int)$n['is_read']): ?>
                                 <span class="badge bg-danger"><?= tr('New') ?></span>
                             <?php endif; ?>
-                            <strong class="text-white"><?= $e(tr((string)$n['title'])) ?></strong>
+                            <strong class="text-white"><?= $e(tr_content((string)$n['title'])) ?></strong>
                             <small class="text-silver"><?= $e(substr((string)$n['created_at'], 0, 16)) ?></small>
                         </div>
-                        <p class="small text-silver mb-1"><?= $e(tr((string)$n['message'])) ?></p>
+                        <p class="small text-silver mb-1"><?= $e(tr_content((string)$n['message'])) ?></p>
                         <?php if (!empty($n['action_url']) && str_starts_with((string)$n['action_url'], 'index.php?')): ?>
                             <a href="<?= $e($n['action_url']) ?>" class="small text-coral text-decoration-none"><?= tr('Open') ?> →</a>
                         <?php endif; ?>

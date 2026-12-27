@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/Database.php';
 require_once __DIR__ . '/../../Models/Marketplace/MarketplaceRepository.php';
-require_once __DIR__ . '/../../Services/MarketplaceImageService.php';
+require_once __DIR__ . '/../Services/MarketplaceImageService.php';
 require_once __DIR__ . '/../User/AuthController.php';
 
 final class PageController
@@ -79,6 +79,88 @@ final class PageController
 
         $flashMessage = $_SESSION['marketplace_flash'] ?? null;
         unset($_SESSION['marketplace_flash']);
+
+        if (!isset($_SESSION['marketplace_basket']) || !is_array($_SESSION['marketplace_basket'])) {
+            $_SESSION['marketplace_basket'] = [];
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['add_basket', 'remove_basket', 'clear_basket', 'checkout_basket'], true)) {
+            $basketAction = (string) $_POST['action'];
+            $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
+            $token = is_string($_POST['csrf_token'] ?? null) ? (string) $_POST['csrf_token'] : '';
+            $storedToken = (string) ($_SESSION['csrf_token'] ?? '');
+            $requestedReturn = (string) ($_POST['return_url'] ?? '');
+            $returnUrl = preg_match(
+                '/^index\.php\?page=store(?:&(?:listing=\d+|category=[^&]+|q=[^&]+|basket=1))*$/',
+                $requestedReturn
+            ) ? $requestedReturn : 'index.php?page=store';
+
+            if ($storedToken === '' || !hash_equals($storedToken, $token)) {
+                $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
+            } elseif ($basketAction === 'add_basket') {
+                if ($listingId === false || $listingId < 1) {
+                    $flashMessage = ['type' => 'error', 'text' => 'This item could not be added to your basket.'];
+                } else {
+                    $listing = $this->marketplace->listing($listingId);
+                    $availStock = $enhancedSchemaReady ? (int) ($listing['stockQuantity'] ?? 0) : 1;
+                    if ($listing === null || $listing['status'] !== 'Available' || $availStock < 1) {
+                        $flashMessage = ['type' => 'error', 'text' => 'This item is no longer available.'];
+                    } elseif (!in_array($listingId, $_SESSION['marketplace_basket'], true)) {
+                        $_SESSION['marketplace_basket'][] = $listingId;
+                        $flashMessage = ['type' => 'success', 'text' => 'Item added to your basket.'];
+                    } else {
+                        $flashMessage = ['type' => 'success', 'text' => 'This item is already in your basket.'];
+                    }
+                }
+            } elseif ($basketAction === 'remove_basket') {
+                $_SESSION['marketplace_basket'] = array_values(array_filter(
+                    $_SESSION['marketplace_basket'],
+                    static fn (mixed $id): bool => $listingId === false || (int) $id !== $listingId
+                ));
+                $flashMessage = ['type' => 'success', 'text' => 'Item removed from your basket.'];
+            } elseif ($basketAction === 'clear_basket') {
+                $_SESSION['marketplace_basket'] = [];
+                $flashMessage = ['type' => 'success', 'text' => 'Your basket has been cleared.'];
+            } else {
+                if (!($currentUser instanceof User)) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Please sign in before checking out.'];
+                } elseif ($_SESSION['marketplace_basket'] === []) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Your basket is empty.'];
+                } else {
+                    $buyerName = $currentUser->getFullName();
+                    $buyerEmail = $currentUser->getEmail();
+                    $orderedCount = 0;
+                    $remaining = [];
+                    foreach ($_SESSION['marketplace_basket'] as $basketListingId) {
+                        try {
+                            $this->marketplace->createOrder((int) $basketListingId, $buyerName, $buyerEmail, $currentUserId, 1);
+                            $orderedCount++;
+                        } catch (Throwable $error) {
+                            if (!($error instanceof DomainException)) {
+                                error_log(sprintf('[Atelier Market basket] %s: %s', get_class($error), $error->getMessage()));
+                            }
+                            $remaining[] = (int) $basketListingId;
+                        }
+                    }
+                    $_SESSION['marketplace_basket'] = $remaining;
+                    if ($orderedCount > 0) {
+                        $flashMessage = [
+                            'type' => $remaining === [] ? 'success' : 'error',
+                            'text' => $remaining === []
+                                ? 'Your basket reservations have been placed.'
+                                : 'Some items were reserved, while others are no longer available.',
+                        ];
+                    } else {
+                        $flashMessage = ['type' => 'error', 'text' => 'None of the items in your basket could be reserved.'];
+                    }
+                }
+                $returnUrl = 'index.php?page=store&basket=1';
+            }
+
+            $_SESSION['marketplace_flash'] = $flashMessage;
+            header('Location: ' . $returnUrl, true, 303);
+            return;
+        }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'review') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
@@ -157,8 +239,6 @@ final class PageController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'buy') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
-            $buyerName = trim((string) ($_POST['buyer_name'] ?? ''));
-            $buyerEmail = trim((string) ($_POST['buyer_email'] ?? ''));
             $rawQty = $_POST['quantity'] ?? '1';
             $qtyStr = is_scalar($rawQty) ? trim((string)$rawQty) : '';
             $qtyValid = preg_match('/^\d+$/', $qtyStr) === 1;
@@ -167,24 +247,32 @@ final class PageController
             $tokenValue = $_POST['csrf_token'] ?? null;
             $token = is_string($tokenValue) ? $tokenValue : '';
             $storedToken = (string) ($_SESSION['csrf_token'] ?? '');
+            $buyerName = '';
+            $buyerEmail = '';
 
             if ($storedToken === '' || !hash_equals($storedToken, $token)) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
             } elseif ($sessionRejected) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your account is suspended or your session has expired. Please sign in again.'];
-            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 120 || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
-                $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
-            } elseif (!$qtyValid || $quantity < 1 || $quantity > MarketplaceRepository::MAX_ORDER_QUANTITY) {
-                $flashMessage = ['type' => 'error', 'text' => 'Order quantity must be a whole number between 1 and 10.'];
+            } elseif (!($currentUser instanceof User)) {
+                $flashMessage = ['type' => 'error', 'text' => 'Please sign in before reserving an item.'];
             } else {
-                try {
-                    $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
-                    $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
-                } catch (DomainException $error) {
-                    $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
-                } catch (Throwable $error) {
-                    error_log(sprintf('[Atelier Market storefront] %s: %s', get_class($error), $error->getMessage()));
-                    $flashMessage = ['type' => 'error', 'text' => 'Reservations are temporarily unavailable.'];
+                $buyerName = $currentUser->getFullName();
+                $buyerEmail = $currentUser->getEmail();
+                if ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 120 || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
+                } elseif (!$qtyValid || $quantity < 1 || $quantity > MarketplaceRepository::MAX_ORDER_QUANTITY) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Order quantity must be a whole number between 1 and 10.'];
+                } else {
+                    try {
+                        $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
+                        $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
+                    } catch (DomainException $error) {
+                        $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
+                    } catch (Throwable $error) {
+                        error_log(sprintf('[Atelier Market storefront] %s: %s', get_class($error), $error->getMessage()));
+                        $flashMessage = ['type' => 'error', 'text' => 'Reservations are temporarily unavailable.'];
+                    }
                 }
             }
 
@@ -430,6 +518,25 @@ final class PageController
             }
         }
         $listings = $this->marketplace->listings(true, $activeCategory, $search);
+        $showBasket = (($_GET['basket'] ?? '') === '1');
+        $basketItems = [];
+        $basketTotal = 0.0;
+        $cleanBasketIds = [];
+        foreach ($_SESSION['marketplace_basket'] as $rawBasketId) {
+            $bId = (int) $rawBasketId;
+            if ($bId < 1 || in_array($bId, $cleanBasketIds, true)) {
+                continue;
+            }
+            $bItem = $this->marketplace->listing($bId);
+            $bStock = $enhancedSchemaReady ? (int) ($bItem['stockQuantity'] ?? 0) : 1;
+            if ($bItem !== null && $bItem['status'] === 'Available' && $bStock > 0) {
+                $cleanBasketIds[] = $bId;
+                $basketItems[] = $bItem;
+                $basketTotal += (float) $bItem['price'];
+            }
+        }
+        $_SESSION['marketplace_basket'] = $cleanBasketIds;
+        $basketCount = count($basketItems);
         $csrfToken = $_SESSION['csrf_token'];
         $checkoutToken = bin2hex(random_bytes(16));
 

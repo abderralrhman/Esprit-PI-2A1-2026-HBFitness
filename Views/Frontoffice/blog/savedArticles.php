@@ -34,28 +34,28 @@ ob_start();
                         <div class="hb-cover-wrap">
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($art->getCoverAlt(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                     alt="<?= htmlspecialchars(tr_content($art->getCoverAlt(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             </a>
                             <div class="hb-cover-badges">
                                 <?php if ($art->getCategoryName()): ?>
                                     <span class="hb-badge hb-cat-pill-dark" data-hb-border-color="<?= htmlspecialchars($art->getCategoryColor(), ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
                             </div>
                         </div>
 
                         <div class="hb-article-meta">
-                            <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                            <span><i class="fa-regular fa-user me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                             <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min read') ?></span>
                         </div>
 
                         <h2 class="hb-article-title">
                             <a href="index.php?action=article_details&id=<?= $art->getId() ?>">
-                                <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         </h2>
-                        <p class="hb-article-excerpt"><?= htmlspecialchars($art->getExcerpt(140), ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="hb-article-excerpt"><?= htmlspecialchars(tr_excerpt($art->getContent(), 140), ENT_QUOTES, 'UTF-8') ?></p>
 
                         <div class="hb-article-footer">
                             <button type="button"

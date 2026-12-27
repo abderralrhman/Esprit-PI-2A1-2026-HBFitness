@@ -8,7 +8,7 @@ declare(strict_types=1);
 $e = static fn (mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $fmt = static fn (float $value): string => rtrim(rtrim(number_format($value, 1, '.', ''), '0'), '.');
 $currentPage = 'recipes';
-$title       = $recipe['title'] . ' — HB FITNESS';
+$title       = tr_content($recipe['title']) . ' — ' . tr('HB FITNESS');
 $prefix      = ($currentUser && $currentUser->getRoleName() === 'admin') ? 'admin' : 'coach';
 
 ob_start();
@@ -25,11 +25,11 @@ ob_start();
                 <span class="hb-badge hb-badge-user"><?= $e(tr((string)$recipe['nutrition_profile'])) ?></span>
             <?php endif; ?>
         </div>
-        <h1 class="h2 mt-1"><?= $e($recipe['title']) ?></h1>
+        <h1 class="h2 mt-1"><?= $e(tr_content($recipe['title'])) ?></h1>
         <p class="text-silver small mb-3">
-            <?= tr('By') ?> <?= $e($recipe['author']) ?> · <?= $e($recipe['date']) ?>
+            <?= tr('By') ?> <?= $e(tr_name($recipe['author'])) ?> · <?= $e($recipe['date']) ?>
         </p>
-        <p><?= nl2br($e($recipe['description'])) ?></p>
+        <p><?= nl2br($e(tr_content($recipe['description']))) ?></p>
 
         <?php
         $baseServings = max(1, (int)$recipe['servings']);
@@ -86,7 +86,7 @@ ob_start();
             <i class="fa-solid fa-clock text-coral me-1"></i><?= (int)$recipe['prep_minutes'] ?> <?= tr('minutes') ?>
             <span class="mx-2">|</span>
             <i class="fa-solid fa-users text-coral me-1"></i><?= $baseServings ?>
-            <?= tr('serving') ?><?= $baseServings === 1 ? '' : 's' ?>
+            <?= tr($baseServings === 1 ? 'serving' : 'servings') ?>
             <span class="mx-2">|</span>
             <?= tr('Batch total') ?>: <?= (int)($recipe['total_batch_calories'] ?? ($recipe['calories'] * $baseServings)) ?> <?= tr('kcal') ?>
         </p>

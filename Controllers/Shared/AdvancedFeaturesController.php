@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../User/AuthController.php';
 require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
-require_once __DIR__ . '/../../includes/HttpHelper.php';
+require_once __DIR__ . '/HttpHelper.php';
 
 /**
  * Controllers/AdvancedFeaturesController.php
