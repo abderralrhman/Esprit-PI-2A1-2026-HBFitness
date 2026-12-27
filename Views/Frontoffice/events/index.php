@@ -8,12 +8,14 @@ $upcomingCount = 0;
 $registrationCount = 0;
 $sponsoredEventCount = 0;
 
-foreach ($sponsors as $sponsorDetails) {
+foreach ($sponsorDetailsList as $sponsorDetails) {
     $sponsor = $sponsorDetails['sponsor'];
     $sponsorStats[(string) $sponsor->getId()] = [
         'id' => $sponsor->getId(),
         'name' => $sponsor->getName(),
         'logo' => $sponsor->getLogo(),
+        'website' => $sponsor->getWebsite(),
+        'contactEmail' => $sponsor->getContactEmail(),
         'eventCount' => (int) $sponsorDetails['eventsCount'],
     ];
     $sponsoredEventCount += (int) $sponsorDetails['eventsCount'];
@@ -79,6 +81,92 @@ ob_start();
                 <span class="events-hero-float events-float-bottom"><i class="fa-solid fa-heart-pulse"></i> <?= tr('Feel stronger') ?></span>
             </div>
         </header>
+
+        <?php if (($currentUser ?? null) && $currentUser->getRoleName() === 'admin'): ?>
+            <section class="events-admin-panel" aria-label="<?= $escape(tr('Events & Sponsors')) ?>">
+                <div class="events-admin-actions">
+                    <button class="btn btn-hb-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#foEventCreatePanel" aria-expanded="false">
+                        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i><?= tr('New event') ?>
+                    </button>
+                    <button class="btn btn-hb-outline btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#foSponsorManagePanel" aria-expanded="false">
+                        <i class="fa-solid fa-handshake me-1" aria-hidden="true"></i><?= tr('Manage Sponsors') ?>
+                    </button>
+                </div>
+
+                <section class="collapse events-admin-form" id="foEventCreatePanel">
+                    <h2><?= tr('Create event') ?></h2>
+                    <form method="post" action="index.php?action=fo_create_event" class="row g-3" data-validate-form="event" novalidate>
+                        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
+                        <div class="col-md-6">
+                            <label class="form-label text-silver" for="fo-event-title"><?= tr('Title') ?></label>
+                            <input class="form-control" id="fo-event-title" name="title" maxlength="180" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-silver" for="fo-event-location"><?= tr('Location') ?></label>
+                            <input class="form-control" id="fo-event-location" name="location" maxlength="180" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label text-silver" for="fo-event-date"><?= tr('Date & Time') ?></label>
+                            <input class="form-control" id="fo-event-date" type="datetime-local" name="event_date" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-silver" for="fo-event-capacity"><?= tr('Capacity') ?></label>
+                            <input class="form-control" id="fo-event-capacity" type="number" name="capacity" min="1" max="10000" value="30" required>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label text-silver" for="fo-event-sponsor"><?= tr('Sponsor') ?></label>
+                            <select class="form-select" id="fo-event-sponsor" name="sponsor_id">
+                                <option value=""><?= tr('No sponsor') ?></option>
+                                <?php foreach ($sponsors as $sponsorOption): ?>
+                                    <option value="<?= (int) $sponsorOption['id'] ?>"><?= $escape($sponsorOption['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label text-silver" for="fo-event-description"><?= tr('Description') ?></label>
+                            <textarea class="form-control" id="fo-event-description" name="description" rows="3" required></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button class="btn btn-hb-primary btn-sm" type="submit"><?= tr('Create event') ?></button>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="collapse events-admin-form" id="foSponsorManagePanel">
+                    <h2><?= tr('Manage Sponsors') ?></h2>
+                    <form method="post" action="index.php?action=fo_create_sponsor" class="row g-2 mb-3" data-validate-form="sponsor" novalidate>
+                        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
+                        <div class="col-md-4"><input class="form-control form-control-sm" name="name" placeholder="<?= $escape(tr('Sponsor name')) ?>" maxlength="120" required></div>
+                        <div class="col-md-3"><input class="form-control form-control-sm" name="contact_email" type="email" placeholder="<?= $escape(tr('Contact email')) ?>" maxlength="150"></div>
+                        <div class="col-md-3"><input class="form-control form-control-sm" name="website" type="url" placeholder="https://..." maxlength="500"></div>
+                        <div class="col-md-2"><button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Add Sponsor') ?></button></div>
+                    </form>
+                    <?php if ($sponsors !== []): ?>
+                        <div class="events-admin-sponsor-list">
+                            <?php foreach ($sponsors as $sponsorOption): ?>
+                                <?php $sponsorDetails = $sponsorStats[(string) $sponsorOption['id']] ?? []; ?>
+                                <div class="events-admin-sponsor-row">
+                                    <form method="post" action="index.php?action=fo_update_sponsor&amp;id=<?= (int) $sponsorOption['id'] ?>" class="events-admin-sponsor-edit" data-validate-form="sponsor" novalidate>
+                                        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="logo" value="<?= $escape((string) ($sponsorDetails['logo'] ?? '')) ?>">
+                                        <input type="hidden" name="website" value="<?= $escape((string) ($sponsorDetails['website'] ?? '')) ?>">
+                                        <input type="hidden" name="contact_email" value="<?= $escape((string) ($sponsorDetails['contactEmail'] ?? '')) ?>">
+                                        <input class="form-control form-control-sm" name="name" value="<?= $escape($sponsorOption['name']) ?>" maxlength="120" required aria-label="<?= $escape(tr('Sponsor name')) ?>">
+                                        <button class="btn btn-hb-outline btn-sm" type="submit"><?= tr('Update') ?></button>
+                                    </form>
+                                    <form method="post" action="index.php?action=fo_delete_sponsor&amp;id=<?= (int) $sponsorOption['id'] ?>" data-confirm="<?= $escape(tr('Delete this sponsor?')) ?>">
+                                        <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken ?? '') ?>">
+                                        <button class="btn btn-hb-danger btn-sm" type="submit" aria-label="<?= $escape(tr('Delete')) ?> <?= $escape($sponsorOption['name']) ?>">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </section>
+            </section>
+        <?php endif; ?>
 
         <section class="events-metrics" aria-label="<?= $escape(tr('Event overview')) ?>">
             <article class="events-metric">
@@ -233,16 +321,16 @@ ob_start();
                             </div>
 
                             <div class="events-card-content">
-                                <h3><?= $escape($event->getTitle()) ?></h3>
+                                <h3><?= $escape(tr_content($event->getTitle())) ?></h3>
                                 <?php if ($description !== ''): ?>
-                                    <p class="events-card-description"><?= $escape($description) ?></p>
+                                    <p class="events-card-description"><?= $escape(tr_content($description)) ?></p>
                                 <?php endif; ?>
 
                                 <div class="events-card-details">
                                     <span>
                                         <i class="fa-regular fa-clock" aria-hidden="true"></i>
                                         <time datetime="<?= $escape(str_replace(' ', 'T', $event->getEventDate())) ?>">
-                                            <?= $escape(tr($item['date']->format('D'))) ?>،
+                                            <?= $escape(tr($item['date']->format('D'))) ?>,
                                             <?= $escape($item['date']->format('j')) ?>
                                             <?= $escape(tr($item['date']->format('M'))) ?>
                                             · <?= $escape($item['date']->format('H:i')) ?> <?= tr('(Tunis)') ?>
@@ -250,7 +338,7 @@ ob_start();
                                     </span>
                                     <span>
                                         <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                                        <?= $escape($event->getLocation()) ?>
+                                        <?= $escape(tr_content($event->getLocation(), false)) ?>
                                     </span>
                                 </div>
 
@@ -264,7 +352,7 @@ ob_start();
                                                 <?= $escape($sponsorInitial) ?>
                                             <?php endif; ?>
                                         </span>
-                                        <span><small><?= tr('Presented with') ?></small><strong><?= $escape($item['sponsorName']) ?></strong></span>
+                                        <span><small><?= tr('Presented with') ?></small><strong><?= $escape(tr_content($item['sponsorName'], false)) ?></strong></span>
                                     </a>
                                 <?php endif; ?>
                             </div>

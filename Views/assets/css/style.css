@@ -388,3 +388,144 @@ a:hover {
     width: 0;
     transition: width 0.3s ease, background-color 0.3s ease;
 }
+
+/* Frontoffice Navbar: prevent horizontal overflow at 1200px-1399px (especially Arabic RTL) */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+    .fo-navbar .container-fluid {
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }
+    .fo-navbar .navbar-brand {
+        font-size: 0.95rem;
+        margin-right: 0.35rem !important;
+        margin-left: 0.35rem !important;
+    }
+    .fo-navbar .navbar-nav {
+        font-size: 0.76rem !important;
+    }
+    .fo-navbar .navbar-nav .nav-link {
+        padding-left: 0.38rem !important;
+        padding-right: 0.38rem !important;
+        white-space: nowrap;
+    }
+    .fo-navbar .navbar-nav .nav-link i {
+        display: none;
+    }
+    .fo-navbar .btn-sm {
+        padding: 0.25rem 0.55rem;
+        font-size: 0.76rem;
+        white-space: nowrap;
+    }
+    .fo-navbar .language-switch a {
+        padding: 0.2rem 0.42rem;
+        font-size: 0.72rem;
+    }
+}
+
+/* Prevent narrow mobile (320px) overflow on navbar brand/actions */
+@media (max-width: 399.98px) {
+    .fo-navbar .navbar-brand {
+        font-size: 0.9rem;
+    }
+    .fo-navbar .fo-brand-img {
+        width: 30px;
+        height: 30px;
+    }
+}
+
+/* ============================================================
+   Full Arabic RTL Typography & Layout Support
+   ============================================================ */
+html[dir="rtl"] body {
+    font-family: 'Cairo', 'DM Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: 0;
+    line-height: 1.7;
+}
+
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4,
+html[dir="rtl"] h5,
+html[dir="rtl"] h6,
+html[dir="rtl"] .hb-heading,
+html[dir="rtl"] .hb-table thead th,
+html[dir="rtl"] .navbar-brand,
+html[dir="rtl"] .btn,
+html[dir="rtl"] .badge,
+html[dir="rtl"] .fo-hero-title,
+html[dir="rtl"] .fo-section-title,
+html[dir="rtl"] .fo-kicker,
+html[dir="rtl"] .store-kicker,
+html[dir="rtl"] .store-title {
+    font-family: 'Cairo', 'Oswald', system-ui, sans-serif;
+    letter-spacing: 0 !important;
+    text-transform: none;
+}
+
+/* Flip directional icons cleanly in RTL */
+html[dir="rtl"] .fa-arrow-right,
+html[dir="rtl"] .fa-arrow-left,
+html[dir="rtl"] .fa-chevron-right,
+html[dir="rtl"] .fa-chevron-left,
+html[dir="rtl"] .fa-angle-right,
+html[dir="rtl"] .fa-angle-left,
+html[dir="rtl"] .fa-angles-right,
+html[dir="rtl"] .fa-angles-left {
+    transform: scaleX(-1);
+}
+
+/* Bootstrap RTL alignment polish */
+html[dir="rtl"] .dropdown-menu {
+    text-align: right;
+}
+
+html[dir="rtl"] .modal-header .btn-close {
+    margin-left: 0;
+    margin-right: auto;
+}
+
+html[dir="rtl"] .alert-dismissible {
+    padding-right: 1rem;
+    padding-left: 3rem;
+}
+
+html[dir="rtl"] .alert-dismissible .btn-close {
+    right: auto;
+    left: 0;
+}
+
+html[dir="rtl"] .form-select {
+    background-position: left 0.75rem center;
+    padding-right: 0.75rem;
+    padding-left: 2.25rem;
+}
+
+html[dir="rtl"] .hb-table th,
+html[dir="rtl"] .hb-table td {
+    text-align: right;
+}
+
+html[dir="rtl"] .hb-table th.text-end,
+html[dir="rtl"] .hb-table td.text-end {
+    text-align: left !important;
+}
+
+html[dir="rtl"] code,
+html[dir="rtl"] .hb-ltr-value {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+/* Arabic fallback notice badge */
+.hb-ar-fallback-notice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: 8px;
+    background: rgba(232, 64, 94, 0.12);
+    border: 1px solid rgba(232, 64, 94, 0.35);
+    color: #F4C7D0;
+    font-size: 0.9rem;
+}

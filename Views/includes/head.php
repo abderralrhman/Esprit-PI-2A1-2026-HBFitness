@@ -10,6 +10,11 @@ $isAdminLayout = $isAdminLayout ?? false;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+<link rel="icon" type="image/svg+xml" href="Views/assets/images/favicon.svg?v=20261217">
+<link rel="icon" type="image/png" sizes="32x32" href="Views/assets/images/favicon-32x32.png?v=20261217">
+<link rel="icon" type="image/png" sizes="16x16" href="Views/assets/images/favicon-16x16.png?v=20261217">
+<link rel="shortcut icon" href="Views/assets/images/favicon.ico?v=20261217">
+<link rel="apple-touch-icon" sizes="180x180" href="Views/assets/images/apple-touch-icon.png?v=20261217">
 <?php
 $clientTranslationKeys = [
     'characters',
@@ -134,48 +139,141 @@ $clientTranslationKeys = [
     'This listing no longer exists.',
     'This listing is no longer available.',
     'Orders exported.',
-    'This browser does not support passkeys.',
-    'Passkey sign-in was cancelled.',
-    'Passkey setup was cancelled.',
-    'Enter your current password to remove this passkey.',
-    'Passkey request could not be completed.',
     'Invalid security token. Please refresh the page and try again.',
     'Your current password is incorrect.',
-    'Enter a device name of 1 to 80 characters.',
-    'No passkeys are registered yet. Sign in with your password first.',
-    'Please log out before using passkey sign-in.',
-    'This passkey request expired. Please start again.',
-    'Passkey sign-in failed. Try again or use your password.',
     'This account is currently unavailable. Please contact an administrator.',
-    'Passkey verification failed. Please try again.',
-    'Passkey services are not configured. Please use password sign-in.',
-    'The authenticator returned an invalid response.',
-    'The authenticator returned an incomplete response.',
-    'The authenticator response origin is invalid.',
     'Too many failed login attempts.',
     'Too many failed login attempts. Login locked for 60 seconds.',
-    'Please sign in again to manage passkeys.',
-    'Select a valid passkey.',
-    'That passkey could not be found.',
-    'This passkey setup prompt has expired. Please sign in again.',
+    'Action could not be completed.',
+    'Saved',
+    'Save',
+    'Added to Saved Articles.',
+    'Removed from Saved Articles.',
+    'Removed from Liked Articles.',
+    'Network error. Please try again.',
+    'Article link copied to clipboard!',
+    'Copy article link:',
+    'Correct! Great fitness knowledge.',
+    'Not quite — the correct answer is highlighted in green.',
+    'min read',
+    'words',
+    'Live preview will appear here as you type...',
+    'Please select a JPEG, PNG, or WebP image.',
+    'Image must be smaller than 3 MB.',
+    'Draft title is required (3 to 200 characters).',
+    'Article title is required and must be between 5 and 200 characters.',
+    'Article title must contain meaningful text.',
+    'Article content cannot exceed 15,000 characters.',
+    'Article content is required and must be between 20 and 15,000 characters.',
+    'Article content must contain meaningful text.',
+    'Selected category is invalid.',
+    'Invalid tag selection.',
+    'Optional Recipe ID must be a positive integer.',
+    'Please provide a valid future publication date and time.',
+    'Scheduled publication date and time must be in the future.',
+    'Only JPEG, PNG, and WebP cover images are allowed.',
+    'Cover image must be smaller than 3 MB.',
+    'Comment content is required and must be between 3 and 2,000 characters.',
+    'Comment must contain meaningful text.',
+    'Please select a valid report reason.',
+    'Report details cannot exceed 500 characters.',
+    'Category name must be between 2 and 80 characters.',
+    'Description cannot exceed 255 characters.',
+    'Please choose a valid hex color.',
+    'Tag name must be between 2 and 60 characters.',
+    'Please enter your current password to confirm email or password changes.',
+    'Recipe title must be between 3 and 150 characters.',
+    'Please choose a valid category.',
+    'Description must be between 5 and 2000 characters.',
+    'Prep time must be between 1 and 1440 minutes.',
+    'Servings must be between 1 and 100.',
+    'Calories must be between 0 and 10000.',
+    'Protein must be between 0 and 1000 g.',
+    'Carbs must be between 0 and 1000 g.',
+    'Fat must be between 0 and 1000 g.',
+    'Calories should be close to the macro estimate of about %d kcal (protein × 4 + carbs × 4 + fat × 9).',
+    'You can upload at most 10 files at a time.',
+    'Unsupported file type. Allowed: mp4, webm, jpg, png, webp, gif, pdf.',
+    'Each file must be 20 MB or smaller.',
+    'Plan title must be between 3 and 150 characters.',
+    'Please select a difficulty level.',
+    'Please select a fitness goal.',
+    'Duration must be between 1 and 52 weeks.',
+    'Exercise name must be between 2 and 150 characters.',
+    'Muscle group must be between 2 and 80 characters.',
+    'Sets must be between 1 and 30.',
+    'Enter reps as a number or range (e.g. 10 or 8-12).',
+    'Rest must be between 0 and 900 seconds.',
+    'Video URL must be a valid HTTPS link (max 500 characters).',
+    'Buyer name must be between 1 and 120 characters.',
+    'Please choose a rating from 1 to 5 stars.',
+    'Review must be between 3 and 1000 characters.',
+    'Enter a session title (1–120 characters).',
+    'Choose a valid session mode.',
+    'Duration must be between 15 and 300 minutes.',
+    'Choose a valid start date and time.',
+    'The session must start in the future.',
+    'Capacity must be between 1 and 100.',
+    'Enter a location or meeting link (1–150 characters).',
+    'Choose an active coach or administrator.',
+    'Fill in this field.',
+    'Input exceeds the maximum allowed length.',
+    'Use at most 65,535 bytes.',
+    'Enter a whole number from 1 to 4294967295.',
+    'The event must start in the future.',
+    'Enter an HTTP or HTTPS URL.',
+    'Enter a path to an image under Views/assets/images/.',
+    'Delete this session?',
+    'Delete this recipe?',
+    'Delete your review?',
+    'Delete review by',
+    'Review deleted.',
+    'No reviews yet.',
+    'Reviews',
+    'Customer reviews',
+    'Moderate customer reviews on marketplace listings.',
+    'admin',
+    'coach',
+    'user',
+    'Historical seller',
+    'Goal title must be between 3 and 150 characters.',
+    'Target value must be between 0 and 100000.',
+    'Enter a valid entry date.',
+    'Progress note must be between 2 and 500 characters.',
+    'Progress value must be between 0 and 100000.',
+    'Delete this goal and its entries?',
+    'Revoke verification for this coach?',
+    'Accessibility preferences saved.',
+    'Accessibility preferences reset to defaults.',
+    'Please select a valid role.',
+    'Please select a valid status.',
+    'Local Catalog Fallback',
+    'Move this article to Trash?',
+    'Delete this step?',
+    'Delete this sponsor?',
+    'Delete this category?',
+    'Delete this listing?',
+    'Delete this cancelled booking?',
 ];
 $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $clientTranslationKeys));
 ?>
-<script>window.HBFitnessI18n = <?= json_encode($clientTranslations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
+<script nonce="<?= htmlspecialchars(function_exists('hb_csp_nonce') ? hb_csp_nonce() : '', ENT_QUOTES, 'UTF-8') ?>">window.HBFitnessI18n = <?= json_encode($clientTranslations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=DM+Sans:wght@400;500;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-<link href="Views/assets/css/style.css?v=3" rel="stylesheet">
+<link href="Views/assets/css/style.css?v=5" rel="stylesheet">
+<link href="Views/assets/css/csp_utilities.css?v=1" rel="stylesheet">
 <?php if ($isAdminLayout): ?>
 <link href="Views/assets/css/backoffice.css?v=6" rel="stylesheet">
 <?php else: ?>
-<link href="Views/assets/css/frontoffice.css?v=5" rel="stylesheet">
+<link href="Views/assets/css/frontoffice.css?v=7" rel="stylesheet">
 <?php endif; ?>
 <link href="Views/assets/css/blog.css?v=4" rel="stylesheet">
 <link href="Views/assets/css/site-tour.css?v=1" rel="stylesheet">
+<link href="Views/assets/css/accessibility.css?v=1" rel="stylesheet">
 <link href="Views/assets/css/fitness-assistant.css?v=2" rel="stylesheet">
 <?php if (($currentPage ?? '') === 'store'): ?>
-<link href="Views/assets/css/store.css?v=1" rel="stylesheet">
+<link href="Views/assets/css/store.css?v=4" rel="stylesheet">
 <?php endif; ?>

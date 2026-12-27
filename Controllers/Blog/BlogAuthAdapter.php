@@ -23,6 +23,8 @@ declare(strict_types=1);
 class BlogAuthAdapter
 {
     private const ALLOWED_ROLES = ['admin', 'user', 'coach'];
+    private ?array $cachedUser = null;
+    private bool $userResolved = false;
 
     // =========================================================================
     // CSRF PROTECTION (Reuses shared $_SESSION['csrf_token'] when present)
@@ -121,24 +123,56 @@ class BlogAuthAdapter
      */
     public function getCurrentUser(): ?array
     {
+        if ($this->userResolved) {
+            return $this->cachedUser;
+        }
+        $this->userResolved = true;
+
         $id   = $this->getUserId();
         $role = $this->getUserRole();
         if ($id === null || $role === null) {
+            $this->cachedUser = null;
             return null;
         }
 
-        // Respect suspended status if the shared User Management session stores it
-        $status = strtolower((string)($_SESSION['status'] ?? $_SESSION['user']['status'] ?? 'active'));
-        if ($status !== 'active') {
+        // Fail-closed live DB verification: never trust stale session status/role when DB verification fails.
+        if (!class_exists('Database')) {
+            error_log('[BlogAuthAdapter::getCurrentUser] Database class unavailable; denying authenticated session.');
+            $this->cachedUser = null;
             return null;
         }
 
-        return [
-            'id'        => $id,
-            'full_name' => $this->getUserName() ?? ('User #' . $id),
-            'role'      => $role,
-            'status'    => $status,
-        ];
+        try {
+            require_once __DIR__ . '/../../Models/User/UserRepository.php';
+            $userRepo = new UserRepository(Database::getConnexion());
+            $row = $userRepo->findLiveAuthRow($id);
+            $sessionAuthVersion = $_SESSION['auth_version'] ?? null;
+            $authVersionValid = is_int($sessionAuthVersion) && $row && $sessionAuthVersion === (int)($row['auth_version'] ?? 0);
+            if (!$row || strtolower((string)$row['status_name']) !== 'active' || !$authVersionValid) {
+                unset($_SESSION['user_id'], $_SESSION['role'], $_SESSION['user_role'], $_SESSION['full_name'], $_SESSION['user_name'], $_SESSION['status'], $_SESSION['user'], $_SESSION['auth_version']);
+                $this->cachedUser = null;
+                return null;
+            }
+            $liveRole = strtolower(trim((string)$row['role_name']));
+            if (!in_array($liveRole, self::ALLOWED_ROLES, true)) {
+                $this->cachedUser = null;
+                return null;
+            }
+            $_SESSION['role']      = $liveRole;
+            $_SESSION['full_name'] = (string)$row['full_name'];
+            $_SESSION['status']    = 'active';
+            $this->cachedUser = [
+                'id'        => (int)$row['id'],
+                'full_name' => (string)$row['full_name'],
+                'role'      => $liveRole,
+                'status'    => 'active',
+            ];
+            return $this->cachedUser;
+        } catch (Throwable $e) {
+            error_log('[BlogAuthAdapter::getCurrentUser] Live account verification failed: ' . $e->getMessage());
+            $this->cachedUser = null;
+            return null;
+        }
     }
 
     public function isAdmin(): bool
@@ -198,8 +232,8 @@ class BlogAuthAdapter
         ob_start();
         ?>
         <div class="container py-5">
-            <div class="hb-card text-center mx-auto" style="max-width:580px;padding:3rem 2rem;">
-                <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-lock"></i></div>
+            <div class="hb-card text-center mx-auto hb-err-card-580">
+                <div class="mb-3 hb-err-icon"><i class="fa-solid fa-lock"></i></div>
                 <h1 class="mb-2">401 — Authentication Required</h1>
                 <p class="text-silver mb-4"><?= htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') ?></p>
                 <div class="d-flex justify-content-center gap-2 flex-wrap">
@@ -229,8 +263,8 @@ class BlogAuthAdapter
         ob_start();
         ?>
         <div class="container py-5">
-            <div class="hb-card text-center mx-auto" style="max-width:580px;padding:3rem 2rem;">
-                <div class="mb-3" style="font-size:3rem;color:#E8405E;"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="hb-card text-center mx-auto hb-err-card-580">
+                <div class="mb-3 hb-err-icon"><i class="fa-solid fa-shield-halved"></i></div>
                 <h1 class="mb-2">403 — Access Denied</h1>
                 <p class="text-silver mb-4"><?= htmlspecialchars($reason, ENT_QUOTES, 'UTF-8') ?></p>
                 <a href="index.php?action=blog" class="btn btn-hb-primary">

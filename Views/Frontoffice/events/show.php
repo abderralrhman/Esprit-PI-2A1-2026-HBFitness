@@ -6,7 +6,7 @@ $registrationsCount = (int) $details['registrationsCount'];
 $remaining = max(0, $capacity - $registrationsCount);
 $progress = $capacity > 0 ? min(100, (int) round($registrationsCount / $capacity * 100)) : 0;
 $eventDate = new DateTimeImmutable($event->getEventDate(), new DateTimeZone(Event::TIMEZONE));
-$description = trim($event->getDescription());
+$description = trim(tr_content($event->getDescription()));
 $sponsorName = $details['sponsorName'];
 $sponsorId = $event->getSponsorId();
 $sponsorInitial = is_string($sponsorName) && $sponsorName !== ''
@@ -34,7 +34,7 @@ ob_start();
                     <span aria-hidden="true"></span>
                     <?= $escape($registrationStatus) ?>
                 </div>
-                <h1><?= $escape($event->getTitle()) ?></h1>
+                <h1><?= $escape(tr_content($event->getTitle())) ?></h1>
                 <div class="event-detail-highlights">
                     <div class="event-detail-highlight">
                         <span class="event-detail-highlight-icon"><i class="fa-regular fa-clock" aria-hidden="true"></i></span>
@@ -52,7 +52,7 @@ ob_start();
                         <span class="event-detail-highlight-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></span>
                         <span>
                             <small><?= tr('Location') ?></small>
-                            <strong><?= $escape($event->getLocation()) ?></strong>
+                            <strong><?= $escape(tr_content($event->getLocation(), false)) ?></strong>
                         </span>
                     </div>
                 </div>
@@ -100,13 +100,13 @@ ob_start();
                         <div class="event-detail-sponsor-content">
                             <span class="event-detail-sponsor-logo">
                                 <?php if ($sponsorLogo !== null): ?>
-                                    <img src="<?= $escape($sponsorLogo) ?>" alt="<?= $escape($sponsorName) ?>">
+                                    <img src="<?= $escape($sponsorLogo) ?>" alt="<?= $escape(tr_content($sponsorName, false)) ?>">
                                 <?php else: ?>
                                     <span><?= $escape($sponsorInitial) ?></span>
                                 <?php endif; ?>
                             </span>
                             <div class="event-detail-sponsor-info">
-                                <strong><?= $escape($sponsorName) ?></strong>
+                                <strong><?= $escape(tr_content($sponsorName, false)) ?></strong>
                                 <?php if ($sponsorId !== null): ?>
                                     <a href="index.php?action=sponsor&amp;id=<?= (int) $sponsorId ?>">
                                         <?= tr('Sponsor profile') ?>
@@ -140,6 +140,11 @@ ob_start();
                         <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                         <span><?= tr('You are registered for this event.') ?></span>
                     </div>
+                    <a class="btn btn-hb-outline btn-sm w-100 mb-3"
+                       href="index.php?action=my_qr_ticket&amp;scope=event&amp;id=<?= $event->getId() ?>">
+                        <i class="fa-solid fa-qrcode me-1" aria-hidden="true"></i>
+                        <?= tr('My QR Pass') ?>
+                    </a>
                 <?php endif; ?>
 
                 <div class="event-capacity-summary">
@@ -197,11 +202,63 @@ ob_start();
                         </form>
                     <?php endif; ?>
                 </div>
+
+                <?php if (($currentUser ?? null) && $currentUser->getRoleName() === 'admin'): ?>
+                    <details class="event-admin-tools">
+                        <summary><?= tr('Edit event') ?></summary>
+                        <div class="event-admin-actions">
+                            <form method="post" action="index.php?action=fo_delete_event&amp;id=<?= $event->getId() ?>"
+                                  data-confirm="<?= $escape(tr('Are you sure you want to delete this event?')) ?>">
+                                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                                <button class="btn btn-hb-danger btn-sm" type="submit">
+                                    <i class="fa-solid fa-trash me-1" aria-hidden="true"></i><?= tr('Delete') ?>
+                                </button>
+                            </form>
+                        </div>
+                        <form method="post" action="index.php?action=fo_update_event&amp;id=<?= $event->getId() ?>"
+                              class="event-admin-edit-form" data-validate-form="event" novalidate>
+                            <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                            <label>
+                                <span><?= tr('Title') ?></span>
+                                <input class="form-control form-control-sm" name="title" value="<?= $escape($event->getTitle()) ?>" maxlength="180" required>
+                            </label>
+                            <label>
+                                <span><?= tr('Location') ?></span>
+                                <input class="form-control form-control-sm" name="location" value="<?= $escape($event->getLocation()) ?>" maxlength="180" required>
+                            </label>
+                            <label>
+                                <span><?= tr('Date & Time') ?></span>
+                                <input class="form-control form-control-sm" type="datetime-local" name="event_date"
+                                       value="<?= $escape(substr(str_replace(' ', 'T', $event->getEventDate()), 0, 16)) ?>" required>
+                            </label>
+                            <label>
+                                <span><?= tr('Capacity') ?></span>
+                                <input class="form-control form-control-sm" type="number" name="capacity" min="0" max="10000" value="<?= $capacity ?>" required>
+                            </label>
+                            <label>
+                                <span><?= tr('Sponsor') ?></span>
+                                <select class="form-select form-select-sm" name="sponsor_id">
+                                    <option value=""><?= tr('No sponsor') ?></option>
+                                    <?php foreach ($sponsors as $sponsorOption): ?>
+                                        <option value="<?= (int) $sponsorOption['id'] ?>" <?= $sponsorId === (int) $sponsorOption['id'] ? 'selected' : '' ?>>
+                                            <?= $escape($sponsorOption['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </label>
+                            <label>
+                                <span><?= tr('Description') ?></span>
+                                <textarea class="form-control form-control-sm" name="description" rows="3" required><?= $escape($event->getDescription()) ?></textarea>
+                            </label>
+                            <button class="btn btn-hb-primary btn-sm w-100" type="submit"><?= tr('Save Changes') ?></button>
+                        </form>
+                    </details>
+                <?php endif; ?>
             </aside>
         </div>
     </div>
 </div>
 <?php
 $content = (string) ob_get_clean();
-$title = $event->getTitle() . ' — HB FITNESS';
+$title = tr_content($event->getTitle()) . ' — ' . tr('HB FITNESS');
 require __DIR__ . '/../../layout.php';
