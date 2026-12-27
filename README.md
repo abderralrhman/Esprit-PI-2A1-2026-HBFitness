@@ -140,7 +140,7 @@ This installs four locked packages from `composer.lock`:
 
 ### Step 3: Safe Local Database Provisioning, All Forward Migrations (`0002`–`0005`), Fail-Closed Verification & Privilege Reduction
 Provision a **new local database** and a **dedicated application account** without passing any password on `mysql.exe` command-line arguments:
-- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `config/schema/hbfitess.sql` and migrations `0002`–`0005`, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `Controllers/Commands/create_admin.php` requires only standard connection `USAGE` privilege).
+- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `config/hbfitess.sql` and migrations `0002`–`0005`, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `Controllers/Commands/create_admin.php` requires only standard connection `USAGE` privilege).
 - Works with **both** default passwordless XAMPP `root` (leave the `root` prompt empty) and password-protected `root` (type your `root` password when prompted).
 
 ```powershell
@@ -214,7 +214,7 @@ FLUSH PRIVILEGES;
 
     # Import canonical schema + all four forward migrations (do NOT execute *_rollback.sql):
     $sqlFiles = @(
-      "$targetDir\config\schema\hbfitess.sql",
+      "$targetDir\config\hbfitess.sql",
       "$targetDir\config\migrations\2026_12_13_0002_phase8_advanced_features.sql",
       "$targetDir\config\migrations\2026_12_13_0003_qr_checkin.sql",
       "$targetDir\config\migrations\2026_12_23_0004_marketplace_images_stock.sql",
@@ -516,7 +516,7 @@ try {
 ## 7. Common Installation Errors & Troubleshooting
 
 - **HTTP `503 Service Unavailable` ("Database schema version is missing or incompatible"):**
-  - Verify `HBFITESS_DB_NAME` points to a database initialized with canonical `config/schema/hbfitess.sql` containing `schema_migrations` version `2026_12_13_0001_unified_canonical_schema` and all required tables.
+  - Verify `HBFITESS_DB_NAME` points to a database initialized with canonical `config/hbfitess.sql` containing `schema_migrations` version `2026_12_13_0001_unified_canonical_schema` and all required tables.
 - **HTTP `503` on database connection failure:**
   - Confirm MariaDB/MySQL is running and `HBFITESS_DB_HOST`, `HBFITESS_DB_PORT`, `HBFITESS_DB_USER`, `HBFITESS_DB_PASS`, and `HBFITESS_DB_NAME` are valid.
 - **Uploads rejected with "File verification service is unavailable":**
@@ -558,7 +558,7 @@ try {
   - **Historical Price Provenance:** New checkout orders record `price_source = 'checkout'` and `stock_deducted = 1` (immutable even if `listing.price` changes later). Migrated legacy orders record `price_source = 'legacy_migration'` (migration-time reference from current `listing.price`, not verified original checkout price) and `stock_deducted = 0` (cancelling ambiguous legacy orders does not manufacture stock).
   - **Lifecycle & Concurrency:** Consistent lock ordering (`listing` -> `market_order` `FOR UPDATE`) with bounded deadlock retry; DB-unique `market_order.idempotency_key` prevents duplicate checkout orders/double deductions; buyer/admin pending cancellation restores stock exactly once (`stock_restored = 1`); shipped-order cancellation does not auto-restore inventory because physical return is not tracked; completed orders are immutable.
 - **Existing-Install Upgrade & Rollback Restrictions:**
-  - **Fresh installations:** Follow Section 4, Step 3 (which imports `config/schema/hbfitess.sql` and `0002`–`0005` in order).
+  - **Fresh installations:** Follow Section 4, Step 3 (which imports `config/hbfitess.sql` and `0002`–`0005` in order).
   - **Existing pre-0004 installations:** Create a verified backup first (Section 6), then apply `config/migrations/2026_12_23_0004_marketplace_images_stock.sql` using the `--defaults-extra-file` pattern from Section 4 (note: MariaDB DDL implicitly commits each stage).
   - **Emergency rollback restriction:** `config/migrations/2026_12_23_0004_marketplace_images_stock_rollback.sql` is ONLY safe immediately after migration before any new images, multi-unit orders, checkout price snapshots, or `'unavailable'` statuses exist. After real usage, restore from a verified backup or use forward recovery.
 
@@ -583,7 +583,7 @@ All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views fo
 
 - **Front Controller & Thin Router:** `index.php` (handles security headers, session/inactivity lifecycle, localization, global fail-safe exception handling, and dispatches all routes to their MVC Controllers), `api.php` (Marketplace JSON API entry point delegating to `Controllers/Marketplace/ApiController.php`).
 - **Centralized Database Layer (Single Canonical PDO Singleton):** `config/Database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL, zero duplicated connections).
-- **Supporting Directories:** Four-directory academic MVC layout: `config/` (`Database.php`, `schema/`, `migrations/`, `vendor/` via Composer `vendor-dir`, `.htaccess`), `Controllers/` (`Services/`, `Commands/`, `Shared/{HttpHelper,LanguageHelper}.php`), `Models/` (domain entities, repositories, `Blog/BlogContentService.php`, `Shared/QrCodeEncoder.php`), and `Views/` (`Localization/`, `Components/`, `assets/uploads/`).
+- **Supporting Directories:** Four-directory academic MVC layout: `config/` (`Database.php`, consolidated `hbfitess.sql`, `vendor/` via Composer `vendor-dir`, `.htaccess`), `Controllers/` (`Services/`, `Commands/`, `Shared/{HttpHelper,LanguageHelper}.php`), `Models/` (domain entities, repositories, `Blog/BlogContentService.php`, `Shared/QrCodeEncoder.php`), and `Views/` (`Localization/`, `Components/`, `assets/uploads/`).
 - **Module Responsibilities & Standardized Locations:**
   - **Blog (`Blog`):** `Models/Blog/{Article,Comment,Category,Tag}.php` + `Models/Blog/{Article,Comment,CategoryTag,Engagement}Repository.php`, `Models/Blog/BlogContentService.php` (domain helpers), `Views/Components/BlogMarkdownRenderer.php` (XSS-safe HTML renderer), `Controllers/Blog/{Article,Comment,CategoryTag,Engagement}Controller.php` + `BlogAuthAdapter.php`, `Views/Frontoffice/blog/*` (includes role-aware Frontoffice Article CRUD `fo_create_article`/`fo_update_article`/`fo_delete_article` + Comment CRUD), `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
   - **Nutrition (`Nutrition`):** `Models/Nutrition/{Recipe,RecipeStep,RecipeRepository}.php` (transactional recipe + step persistence, macro-calorie consistency validation `4P + 4C + 9F` within `max(20 kcal, 15%)`, macro energy split & dietary profile calculation, interactive serving scaler, in-place step media editing, safe media cleanup, `LEFT JOIN` step counts, zero runtime DDL), `Controllers/Nutrition/RecipeController.php`, `Views/Frontoffice/nutrition/*` (includes role-aware Frontoffice Recipe & RecipeStep CRUD `fo_create_recipe`/`fo_edit_recipe`/`fo_edit_recipe_step`/`fo_delete_recipe`), `Views/Backoffice/nutrition/*`, `Views/assets/js/nutrition-validation.js`.
@@ -597,7 +597,7 @@ All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views fo
 
 ## 10. Migration Reference (`0002`–`0005`), QR Check-in, and Academic Demo Kit
 
-> **Fresh Install vs. Reference Notes:** For fresh installations, execute **Section 4, Step 3** (which applies `config/schema/hbfitess.sql` and all four migrations `0002`–`0005` safely via `--defaults-extra-file`). The subsections below document what each migration activates, existing-install upgrade notes, and emergency rollback restrictions. The project leader's integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
+> **Fresh Install vs. Reference Notes:** For fresh installations, execute **Section 4, Step 3** (which applies `config/hbfitess.sql` and all four migrations `0002`–`0005` safely via `--defaults-extra-file`). The subsections below document what each migration activates, existing-install upgrade notes, and emergency rollback restrictions. The project leader's integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
 
 ### Migration `0002` — Phase 8 Advanced Features (31 -> 36 tables, 43 -> 52 FKs)
 - **Version ID:** `2026_12_13_0002_phase8_advanced_features`
@@ -621,4 +621,4 @@ Use the same `$targetDir` and `HBFITESS_DB_*` variables established in Section 4
 
 - Verified end-to-end (registration, login, session regeneration, suspension revocation, step-up credential deletion, and password login compatibility) using a Chrome DevTools Protocol CTAP2 virtual platform authenticator.
 
-> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Migrations `0004` (Marketplace multi-image & stock, with `24/24` deployed product-specific demonstration images) and `0005` (Email Queue) are both activated on the project leader's canonical `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations) and included in the fresh-install procedure (Section 4, Step 3). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning, LAN smartphone Sponsor QR scanning, require local physical hardware (owner-verified PASS). All database access uses the single canonical PDO Singleton (`config/Database.php`) with schema installation via `config/schema/hbfitess.sql` and additive migrations (`config/migrations/`).
+> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Migrations `0004` (Marketplace multi-image & stock, with `24/24` deployed product-specific demonstration images) and `0005` (Email Queue) are both activated on the project leader's canonical `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations) and included in the fresh-install procedure (Section 4, Step 3). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning, LAN smartphone Sponsor QR scanning, require local physical hardware (owner-verified PASS). All database access uses the single canonical PDO Singleton (`config/Database.php`) with single-file schema installation via `config/hbfitess.sql` (consolidating `0001`–`0006`: `38` tables, `54` FKs, `6` recorded migrations).
