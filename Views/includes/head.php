@@ -275,5 +275,5 @@ $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $cli
 <link href="Views/assets/css/accessibility.css?v=1" rel="stylesheet">
 <link href="Views/assets/css/fitness-assistant.css?v=2" rel="stylesheet">
 <?php if (($currentPage ?? '') === 'store'): ?>
-<link href="Views/assets/css/store.css?v=3" rel="stylesheet">
+<link href="Views/assets/css/store.css?v=4" rel="stylesheet">
 <?php endif; ?>
