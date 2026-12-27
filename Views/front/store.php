@@ -13,7 +13,66 @@ ob_start();
       <div class="store-flash store-flash-<?= $escape($storeFlashMessage['type']) ?>" role="status"><?= $escape($storeFlashMessage['text']) ?></div>
     <?php endif; ?>
 
-    <?php if (isset($selectedListing) && $selectedListing !== null): ?>
+    <?php if ($basketIsOpen): ?>
+      <section class="basket-page">
+        <a class="back-link" href="index.php?page=store">← Continue shopping</a>
+        <div class="basket-heading">
+          <div><span class="section-kicker">YOUR SELECTION</span><h1>Shopping basket</h1></div>
+          <span class="basket-count-label"><?= count($basketListings) ?> item<?= count($basketListings) === 1 ? '' : 's' ?></span>
+        </div>
+
+        <?php if ($basketListings === []): ?>
+          <div class="basket-empty">
+            <span class="basket-empty-icon">🧺</span>
+            <h2>Your basket is empty</h2>
+            <p>Add some quality gear and come back when you're ready.</p>
+            <a class="store-button" href="index.php?page=store">Browse marketplace <span>→</span></a>
+          </div>
+        <?php else: ?>
+          <div class="basket-layout">
+            <div class="basket-items">
+              <?php foreach ($basketListings as $basketListing): ?>
+                <article class="basket-item">
+                  <img src="<?= $escape($basketListing['image']) ?>" alt="<?= $escape($basketListing['title']) ?>">
+                  <div class="basket-item-copy">
+                    <span class="product-category"><?= $escape($basketListing['categoryLabel']) ?></span>
+                    <h2><a href="index.php?page=store&amp;listing=<?= (int) $basketListing['id'] ?>"><?= $escape($basketListing['title']) ?></a></h2>
+                    <p><?= $escape($basketListing['condition']) ?> · <?= $escape($basketListing['seller']) ?></p>
+                  </div>
+                  <strong class="basket-item-price">€<?= number_format($basketListing['price'], 2, '.', ',') ?></strong>
+                  <form method="post" action="index.php?page=store&amp;basket=1">
+                    <input type="hidden" name="action" value="remove_basket">
+                    <input type="hidden" name="listing_id" value="<?= (int) $basketListing['id'] ?>">
+                    <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                    <button class="basket-remove" type="submit" aria-label="Remove <?= $escape($basketListing['title']) ?>">×</button>
+                  </form>
+                </article>
+              <?php endforeach; ?>
+              <form method="post" action="index.php?page=store&amp;basket=1">
+                <input type="hidden" name="action" value="clear_basket">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <button class="basket-clear" type="submit">Clear basket</button>
+              </form>
+            </div>
+            <aside class="basket-summary">
+              <h2>Order summary</h2>
+              <div><span>Subtotal</span><strong>€<?= number_format($basketTotal, 2, '.', ',') ?></strong></div>
+              <div><span>Reservations</span><strong><?= count($basketListings) ?></strong></div>
+              <?php if ($currentUser instanceof User): ?>
+                <form method="post" action="index.php?page=store&amp;basket=1">
+                  <input type="hidden" name="action" value="checkout_basket">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <button class="store-button basket-checkout" type="submit">Checkout basket <span>→</span></button>
+                </form>
+              <?php else: ?>
+                <a class="store-button basket-checkout" href="index.php?action=login&amp;return=<?= rawurlencode('index.php?page=store&basket=1') ?>">Log in to checkout <span>→</span></a>
+              <?php endif; ?>
+              <small>Checking out creates a “To process” reservation for each item.</small>
+            </aside>
+          </div>
+        <?php endif; ?>
+      </section>
+    <?php elseif (isset($selectedListing) && $selectedListing !== null): ?>
       <section class="product-detail">
         <a class="back-link" href="index.php?page=store">← Back to store</a>
         <div class="detail-grid">
@@ -34,6 +93,13 @@ ob_start();
             <?php endif; ?>
             <div class="detail-price">€<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
             <?php if ($selectedListing['status'] === 'Available'): ?>
+              <form class="basket-add-form" method="post" action="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="action" value="add_basket">
+                <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="return_url" value="index.php?page=store&amp;listing=<?= (int) $selectedListing['id'] ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                <button class="basket-add-button" type="submit"><i class="fa-solid fa-basket-shopping"></i> Add to basket</button>
+              </form>
               <?php if ($currentUser instanceof User): ?>
                 <form class="reservation-form" method="post" action="index.php?page=store">
                   <input type="hidden" name="action" value="buy">
@@ -165,6 +231,15 @@ ob_start();
                   <span class="product-category"><?= $escape($listing['categoryLabel']) ?></span>
                   <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>
                   <div class="product-card-bottom"><strong>€<?= number_format($listing['price'], 2, '.', ',') ?></strong><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>">View item <span>↗</span></a></div>
+                  <?php if ($listing['status'] === 'Available'): ?>
+                    <form class="card-basket-form" method="post" action="index.php?page=store">
+                      <input type="hidden" name="action" value="add_basket">
+                      <input type="hidden" name="listing_id" value="<?= (int) $listing['id'] ?>">
+                      <input type="hidden" name="return_url" value="index.php?page=store<?= $activeCategory !== '' ? '&amp;category=' . rawurlencode($activeCategory) : '' ?><?= $search !== '' ? '&amp;q=' . rawurlencode($search) : '' ?>">
+                      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                      <button type="submit"><i class="fa-solid fa-basket-shopping"></i> Add to basket</button>
+                    </form>
+                  <?php endif; ?>
                   <div class="product-seller">Listed by <?= $escape($listing['seller']) ?></div>
                 </div>
               </article>

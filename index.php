@@ -137,7 +137,7 @@ switch ($action) {
 
     case 'login':
         $returnUrl = trim((string) ($_POST['return_url'] ?? $_GET['return'] ?? ''));
-        if (!preg_match('/^index\.php\?page=store(?:&listing=\d+)?$/', $returnUrl)) {
+        if (!preg_match('/^index\.php\?page=store(?:&listing=\d+|&basket=1)?$/', $returnUrl)) {
             $returnUrl = '';
         }
         if (AuthController::isAuthenticated()) {
@@ -156,7 +156,7 @@ switch ($action) {
                 $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'dashboard';
                 AuthController::flash('Welcome back, ' . ($_SESSION['full_name'] ?? 'Athlete') . '!');
                 $returnUrl = trim((string) ($_POST['return_url'] ?? ''));
-                if (preg_match('/^index\.php\?page=store(?:&listing=\d+)?$/', $returnUrl)) {
+                if (preg_match('/^index\.php\?page=store(?:&listing=\d+|&basket=1)?$/', $returnUrl)) {
                     header('Location: ' . $returnUrl);
                 } else {
                     header('Location: index.php?action=' . $target);

@@ -6,6 +6,9 @@
  */
 $currentPage = $currentPage ?? 'home';
 $currentUser = $currentUser ?? null;
+$basketCount = $basketCount ?? (isset($_SESSION['marketplace_basket']) && is_array($_SESSION['marketplace_basket'])
+    ? count($_SESSION['marketplace_basket'])
+    : 0);
 
 $isActive = static fn(string $page): string => $currentPage === $page ? 'active' : '';
 ?>
@@ -62,6 +65,12 @@ $isActive = static fn(string $page): string => $currentPage === $page ? 'active'
             </ul>
 
             <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+                <a href="index.php?page=store&amp;basket=1" class="basket-nav-link" aria-label="Open basket">
+                    <i class="fa-solid fa-basket-shopping"></i>
+                    <?php if (!empty($basketCount)): ?>
+                        <span class="basket-nav-count"><?= (int) $basketCount ?></span>
+                    <?php endif; ?>
+                </a>
                 <?php if ($currentUser): ?>
                     <span class="hb-badge hb-badge-<?= htmlspecialchars($currentUser->getRoleName(), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-user-check"></i>
