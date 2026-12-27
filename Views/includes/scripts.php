@@ -12,3 +12,6 @@
 <script src="Views/assets/js/site-tour.js?v=2"></script>
 <script src="Views/assets/js/accessibility.js?v=1"></script>
 <script src="Views/assets/js/fitness-assistant.js?v=2"></script>
+<?php if (($currentPage ?? '') === 'events'): ?>
+<script src="Views/assets/js/events-sponsors.js?v=3" defer></script>
+<?php endif; ?>

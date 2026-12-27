@@ -268,7 +268,7 @@ $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $cli
 <?php if ($isAdminLayout): ?>
 <link href="Views/assets/css/backoffice.css?v=6" rel="stylesheet">
 <?php else: ?>
-<link href="Views/assets/css/frontoffice.css?v=6" rel="stylesheet">
+<link href="Views/assets/css/frontoffice.css?v=7" rel="stylesheet">
 <?php endif; ?>
 <link href="Views/assets/css/blog.css?v=4" rel="stylesheet">
 <link href="Views/assets/css/site-tour.css?v=1" rel="stylesheet">

@@ -32,6 +32,7 @@ final class EventController
             switch ($action) {
                 case 'events':
                     $events = $this->events->listWithDetails();
+                    $sponsorDetailsList = $this->sponsors->listWithEventCounts();
                     $sponsors = ($currentUser && $currentUser->getRoleName() === 'admin') ? $this->sponsors->options() : [];
                     $csrfToken = $currentUser !== null ? $this->auth->getCsrfToken() : '';
                     require __DIR__ . '/../../Views/Frontoffice/events/index.php';

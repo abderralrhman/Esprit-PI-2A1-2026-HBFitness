@@ -153,6 +153,7 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                 'admin_events', 'admin_create_event', 'admin_update_event', 'admin_event_registrations',
                 'admin_event_qr_checkin',
                 'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
+                'admin_sponsor_qr', 'admin_sponsor_qr_image',
             ]) ?>>
                 <summary class="bo-nav-label" data-tour-target="admin-events">
                     <i class="fa-solid fa-calendar-days bo-nav-section-icon" aria-hidden="true"></i>
@@ -168,7 +169,10 @@ $profileAction = $isAdmin ? 'admin_profile' : 'profile';
                     <i class="fa-solid fa-qrcode"></i> <?= tr('Event QR Check-in') ?>
                 </a>
                 <a href="index.php?action=admin_sponsors" class="bo-nav-link <?= in_array(
-                    $currentPage, ['admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor'], true
+                    $currentPage, [
+                        'admin_sponsors', 'admin_create_sponsor', 'admin_update_sponsor',
+                        'admin_sponsor_qr', 'admin_sponsor_qr_image',
+                    ], true
                 ) ? 'active' : '' ?>">
                     <i class="fa-solid fa-handshake"></i> <?= tr('Sponsors') ?>
                 </a>
