@@ -39,7 +39,7 @@ final class RecipeController
 
     private const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB per file
     private const MAX_FILES = 10;                      // per save
-    private const UPLOAD_FOLDER = 'uploads/recipes';
+    private const UPLOAD_FOLDER = 'Views/assets/uploads/recipes';
 
     /** Empty form values (create form). */
     public function defaults(): array
@@ -304,7 +304,7 @@ final class RecipeController
 
     /**
      * Safely deletes stored step files from disk.
-     * - Restricts strictly to `uploads/recipes/<filename>` (rejects external URLs, path traversal, symlinks, `.htaccess`).
+     * - Restricts strictly to `Views/assets/uploads/recipes/<filename>` or legacy `uploads/recipes/<filename>` (rejects external URLs, path traversal, symlinks, `.htaccess`).
      * - When $pdo is provided, preserves any file still referenced by another `recipe_steps` row.
      * - Logs filesystem unlink errors without exposing internal server paths to users.
      */
@@ -328,7 +328,7 @@ final class RecipeController
                 preg_match('#^[a-z][a-z0-9+\-.]*://#i', $trimmed)
                 || str_contains($trimmed, '..')
                 || str_contains($trimmed, '\\')
-                || !preg_match('~\Auploads/recipes/([A-Za-z0-9._-]+)\z~', $trimmed, $m)
+                || !preg_match('~\A(?:Views/assets/)?uploads/recipes/([A-Za-z0-9._-]+)\z~', $trimmed, $m)
             ) {
                 error_log('[RecipeController::deleteFiles] Skipped non-managed or unsafe media path.');
                 continue;

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/EventModuleRequest.php';
 require_once __DIR__ . '/../../Models/Events/SponsorRepository.php';
-require_once __DIR__ . '/../../Services/SponsorQrCodeService.php';
+require_once __DIR__ . '/../Services/SponsorQrCodeService.php';
 
 /** Handles the Backoffice sponsor list, editor, and delete action. */
 final class SponsorController
@@ -545,7 +545,7 @@ private function storeSponsorLogo(array &$errors): ?string
         return null;
     }
 
-    $directory = __DIR__ . '/../../uploads/sponsors';
+    $directory = __DIR__ . '/../../Views/assets/uploads/sponsors';
 
     if (
         !is_dir($directory)
@@ -580,7 +580,7 @@ private function storeSponsorLogo(array &$errors): ?string
         return null;
     }
 
-    return 'uploads/sponsors/' . $filename;
+    return 'Views/assets/uploads/sponsors/' . $filename;
 }
 
 
@@ -593,10 +593,15 @@ private function validSponsorLogoPath(string $value): bool
         return true;
     }
 
-    return (bool) preg_match(
-        '~\Auploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp)\z~i',
-        $value
-    ) && is_file(__DIR__ . '/../../' . $value);
+    if (!preg_match(
+        '~\A(?:Views/assets/)?uploads/sponsors/([a-f0-9]{32}\.(?:png|jpg|webp))\z~i',
+        $value,
+        $m
+    )) {
+        return false;
+    }
+
+    return is_file(__DIR__ . '/../../Views/assets/uploads/sponsors/' . $m[1]);
 }
 
 
@@ -608,14 +613,15 @@ private function deleteManagedSponsorLogo(?string $logo): void
     if (
         $logo === null
         || !preg_match(
-            '~\Auploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp)\z~i',
-            $logo
+            '~\A(?:Views/assets/)?uploads/sponsors/([a-f0-9]{32}\.(?:png|jpg|webp))\z~i',
+            $logo,
+            $m
         )
     ) {
         return;
     }
 
-    $path = __DIR__ . '/../../' . $logo;
+    $path = __DIR__ . '/../../Views/assets/uploads/sponsors/' . $m[1];
 
     if (is_file($path) && !is_link($path)) {
         unlink($path);

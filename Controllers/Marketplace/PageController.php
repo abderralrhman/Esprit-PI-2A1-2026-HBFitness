@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/Database.php';
 require_once __DIR__ . '/../../Models/Marketplace/MarketplaceRepository.php';
-require_once __DIR__ . '/../../Services/MarketplaceImageService.php';
+require_once __DIR__ . '/../Services/MarketplaceImageService.php';
 require_once __DIR__ . '/../User/AuthController.php';
 
 final class PageController
@@ -157,8 +157,6 @@ final class PageController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'buy') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
-            $buyerName = trim((string) ($_POST['buyer_name'] ?? ''));
-            $buyerEmail = trim((string) ($_POST['buyer_email'] ?? ''));
             $rawQty = $_POST['quantity'] ?? '1';
             $qtyStr = is_scalar($rawQty) ? trim((string)$rawQty) : '';
             $qtyValid = preg_match('/^\d+$/', $qtyStr) === 1;
@@ -167,24 +165,32 @@ final class PageController
             $tokenValue = $_POST['csrf_token'] ?? null;
             $token = is_string($tokenValue) ? $tokenValue : '';
             $storedToken = (string) ($_SESSION['csrf_token'] ?? '');
+            $buyerName = '';
+            $buyerEmail = '';
 
             if ($storedToken === '' || !hash_equals($storedToken, $token)) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
             } elseif ($sessionRejected) {
                 $flashMessage = ['type' => 'error', 'text' => 'Your account is suspended or your session has expired. Please sign in again.'];
-            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 120 || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
-                $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
-            } elseif (!$qtyValid || $quantity < 1 || $quantity > MarketplaceRepository::MAX_ORDER_QUANTITY) {
-                $flashMessage = ['type' => 'error', 'text' => 'Order quantity must be a whole number between 1 and 10.'];
+            } elseif (!($currentUser instanceof User)) {
+                $flashMessage = ['type' => 'error', 'text' => 'Please sign in before reserving an item.'];
             } else {
-                try {
-                    $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
-                    $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
-                } catch (DomainException $error) {
-                    $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
-                } catch (Throwable $error) {
-                    error_log(sprintf('[Atelier Market storefront] %s: %s', get_class($error), $error->getMessage()));
-                    $flashMessage = ['type' => 'error', 'text' => 'Reservations are temporarily unavailable.'];
+                $buyerName = $currentUser->getFullName();
+                $buyerEmail = $currentUser->getEmail();
+                if ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 120 || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
+                } elseif (!$qtyValid || $quantity < 1 || $quantity > MarketplaceRepository::MAX_ORDER_QUANTITY) {
+                    $flashMessage = ['type' => 'error', 'text' => 'Order quantity must be a whole number between 1 and 10.'];
+                } else {
+                    try {
+                        $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
+                        $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
+                    } catch (DomainException $error) {
+                        $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
+                    } catch (Throwable $error) {
+                        error_log(sprintf('[Atelier Market storefront] %s: %s', get_class($error), $error->getMessage()));
+                        $flashMessage = ['type' => 'error', 'text' => 'Reservations are temporarily unavailable.'];
+                    }
                 }
             }
 

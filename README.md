@@ -13,18 +13,17 @@
 
 ## 1. Project Overview
 
-**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (`hbfitess.sql` base schema: 31 tables, 43 foreign keys; with all four forward migrations `0002`–`0005`: **39 tables, 55 foreign keys, and 5 recorded migrations**), a single shared PDO Singleton (`config/database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
+**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (`config/schema/hbfitess.sql` base schema: 31 tables, 43 foreign keys; with all four forward migrations `0002`–`0005`: **39 tables, 55 foreign keys, and 5 recorded migrations**), a single shared PDO Singleton (`config/Database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
 
 ---
 
 ## 2. Seven Integrated Modules
 
 1. **User Management & Shared Authentication**
-   - Registration, password login (`password_hash`/`password_verify`), session inactivity timeout, CSRF protection, `POST`-only logout, account status enforcement (`active` / `suspended`), multi-device session revocation (`users.auth_version`), role management (`admin`, `coach`, `user`), password reset tokens, and WebAuthn Passkeys.
 2. **Blog Management**
    - Articles, categories, tags, threaded & pinned comments, likes, bookmarks, view tracking, featured articles, personalized recommendations, draft/scheduled publishing, cover image uploads, moderation queue, soft-delete Recycle Bin, analytics, CSV/printable reports, safe Markdown toolbar, interactive quiz/checklist/tip blocks, Profile Blog Activity, and dedicated Backoffice detail views.
 3. **Nutrition & Healthy Recipes**
-   - Recipes with calories and macronutrients, server-side and client-side **macro-calorie consistency validation** (`4 × protein + 4 × carbs + 9 × fat` checked against declared calories within `max(20 kcal, 15%)` tolerance, selectively integrated from teammate commit `89af38eb`), ordered preparation step media (`uploads/recipes/`), category filtering and search, Admin/Coach ownership management, transactional persistence, and safe server-side media cleanup.
+   - Recipes with calories and macronutrients, server-side and client-side **macro-calorie consistency validation** (`4 × protein + 4 × carbs + 9 × fat` checked against declared calories within `max(20 kcal, 15%)` tolerance, selectively integrated from teammate commit `89af38eb`), ordered preparation step media (`Views/assets/uploads/recipes/`), category filtering and search, Admin/Coach ownership management, transactional persistence, and safe server-side media cleanup.
 4. **Workout Programs**
    - Structured workout plans (`workout_plans`) and exercises (`exercises`) with goal/level filtering, Backoffice plan and exercise CRUD, and shared author attribution.
 5. **Marketplace (Atelier Market)**
@@ -51,7 +50,6 @@
   - `pdo`, `pdo_mysql` (database connectivity)
   - `mbstring` (UTF-8 string validation & localization)
   - `fileinfo` (MIME verification for Blog, Nutrition, Marketplace, and Sponsor uploads)
-  - `json`, `openssl`, `session` (CSRF, tokens, WebAuthn, API responses)
   - `gd` (required for Marketplace image re-encoding and branded circular Sponsor QR PNG/SVG poster rendering)
   - Standard PHP built-ins required by Composer packages: `ctype`, `filter`, `hash`, `iconv`
 - **Optional PHP Extension:** `curl` (required for local Ollama AI streaming/inference)
@@ -65,7 +63,7 @@
 
 > **Single Authoritative Fresh-Install Procedure:** Follow Steps 0 through 7 in order. Always clone into a **fresh directory** and create a **new local database**. Never overwrite an existing database, never run `git merge` on outdated team branches, and never use production credentials or SQL dumps.
 >
-> **Session Variable Notice:** All steps below share consistent PowerShell variables (`$targetDir`, `$dbHost`, `$dbPort`, `$db`, `$appUsr`, `$appPwd`, `$appUrl`). If you open a **new** PowerShell window for a later step, re-define those variables in that window before running commands so CLI scripts never fall back to `config/database.php` defaults (`hbfitess_db` / `root`).
+> **Session Variable Notice:** All steps below share consistent PowerShell variables (`$targetDir`, `$dbHost`, `$dbPort`, `$db`, `$appUsr`, `$appPwd`, `$appUrl`). If you open a **new** PowerShell window for a later step, re-define those variables in that window before running commands so CLI scripts never fall back to `config/Database.php` defaults (`hbfitess_db` / `root`).
 
 ### Step 0: Prerequisites & Local Services
 1. Confirm **Git** and **XAMPP** (PHP `8.1+`, MariaDB `10.4+`, Apache `2.4+`) are installed:
@@ -138,12 +136,11 @@ try {
 
 This installs four locked packages from `composer.lock`:
 - `phpmailer/phpmailer` (`^7.4`, locked `v7.4.1`) — local SMTP delivery
-- `lbuchs/webauthn` (`^2.2`, locked `v2.2.0`) — WebAuthn Passkeys
 - `bacon/bacon-qr-code` (`^3.1`, locked `v3.1.1`) — Sponsor QR rendering (with transitive `dasprid/enum 1.0.7`)
 
 ### Step 3: Safe Local Database Provisioning, All Forward Migrations (`0002`–`0005`), Fail-Closed Verification & Privilege Reduction
 Provision a **new local database** and a **dedicated application account** without passing any password on `mysql.exe` command-line arguments:
-- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `hbfitess.sql` and migrations `0002`–`0005`, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `scripts/create_admin.php` requires only standard connection `USAGE` privilege).
+- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `config/schema/hbfitess.sql` and migrations `0002`–`0005`, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `Controllers/Commands/create_admin.php` requires only standard connection `USAGE` privilege).
 - Works with **both** default passwordless XAMPP `root` (leave the `root` prompt empty) and password-protected `root` (type your `root` password when prompted).
 
 ```powershell
@@ -217,11 +214,11 @@ FLUSH PRIVILEGES;
 
     # Import canonical schema + all four forward migrations (do NOT execute *_rollback.sql):
     $sqlFiles = @(
-      "$targetDir\hbfitess.sql",
-      "$targetDir\migrations\2026_12_13_0002_phase8_advanced_features.sql",
-      "$targetDir\migrations\2026_12_13_0003_qr_checkin.sql",
-      "$targetDir\migrations\2026_12_23_0004_marketplace_images_stock.sql",
-      "$targetDir\migrations\2026_12_23_0005_email_queue.sql"
+      "$targetDir\config\schema\hbfitess.sql",
+      "$targetDir\config\migrations\2026_12_13_0002_phase8_advanced_features.sql",
+      "$targetDir\config\migrations\2026_12_13_0003_qr_checkin.sql",
+      "$targetDir\config\migrations\2026_12_23_0004_marketplace_images_stock.sql",
+      "$targetDir\config\migrations\2026_12_23_0005_email_queue.sql"
     )
     foreach ($sqlFile in $sqlFiles) {
         if (-not (Test-Path -LiteralPath $sqlFile)) { throw "Missing required SQL file: $sqlFile" }
@@ -310,7 +307,7 @@ if ($LASTEXITCODE -ne 0) { throw "Apache configuration syntax error (exit $LASTE
 > **Verify Apache DB Identity:** After starting Apache, confirm that `$appUrl/index.php` (`http://localhost/HBFitness-Clean/index.php`) loads without HTTP `503` and that your newly provisioned admin account from Step 5 logs in (proving Apache resolved to your new local database).
 
 ### Step 5: Provision the First Administrator & Optional Academic Demo Seeder (CLI Only)
-Web-based administrator setup (`index.php?action=setup`) is **disabled by default**. Provision the initial administrator from the command line using `scripts/create_admin.php`:
+Web-based administrator setup (`index.php?action=setup`) is **disabled by default**. Provision the initial administrator from the command line using `Controllers/Commands/create_admin.php`:
 
 **Windows (PowerShell):**
 ```powershell
@@ -337,14 +334,14 @@ try {
 
 - **`--name` Format Restriction:** Must be **3 to 120 characters** containing only **letters, spaces, hyphens, apostrophes, and periods** (**no digits**).
 - **Password Policy:** Minimum 8 characters containing both letters and digits; supply interactively or via `HBFITESS_ADMIN_PASSWORD` (never pass passwords as CLI arguments).
-- By default, `scripts/create_admin.php` enforces concurrency-safe first-administrator-only provisioning (using MariaDB `GET_LOCK`) and refuses to overwrite existing accounts. Executing it over HTTP returns `403 Forbidden`.
+- By default, `Controllers/Commands/create_admin.php` enforces concurrency-safe first-administrator-only provisioning (using MariaDB `GET_LOCK`) and refuses to overwrite existing accounts. Executing it over HTTP returns `403 Forbidden`.
 
 ### Step 6: Verify Writable Upload Directories & Script-Execution Protection
 Ensure these four upload directories exist (without overwriting their tracked `.htaccess` files) and are writable by the Apache process:
 - `Views/assets/uploads/blog/` (Blog cover images — contains `.htaccess`)
-- `uploads/recipes/` (Nutrition step files — contains `.htaccess`)
-- `uploads/marketplace/` (Marketplace equipment gallery images — contains `.htaccess`)
-- `uploads/sponsors/` (Sponsor logos & QR posters — contains `.htaccess`)
+- `Views/assets/uploads/recipes/` (Nutrition step files — contains `.htaccess`)
+- `Views/assets/uploads/marketplace/` (Marketplace equipment gallery images — contains `.htaccess`)
+- `Views/assets/uploads/sponsors/` (Sponsor logos & QR posters — contains `.htaccess`)
 
 Ensure Apache has `AllowOverride All` and `<Files ".ht*"> Require all denied </Files>` so all four directories return HTTP `403` for directory listings, `.htaccess` direct access, and uploaded `.php` files while serving legitimate images (`200`).
 
@@ -373,13 +370,13 @@ if ([string]::IsNullOrWhiteSpace($env:HBFITESS_DB_NAME) -or $env:HBFITESS_DB_NAM
 
 Set-Location $targetDir
 # Single-batch execution (default when --watch is omitted; do NOT pass --once):
-& "C:\xampp\php\php.exe" scripts/process_email_queue.php --limit=20
+& "C:\xampp\php\php.exe" Controllers/Commands/process_email_queue.php --limit=20
 if ($LASTEXITCODE -ne 0) { throw "Email queue worker failed (exit $LASTEXITCODE)." }
 
 # Optional continuous watch mode (press Ctrl+C to stop cleanly):
-# & "C:\xampp\php\php.exe" scripts/process_email_queue.php --watch --sleep=2
+# & "C:\xampp\php\php.exe" Controllers/Commands/process_email_queue.php --watch --sleep=2
 # Optional purge of failed payloads older than 7 days:
-# & "C:\xampp\php\php.exe" scripts/process_email_queue.php --cleanup
+# & "C:\xampp\php\php.exe" Controllers/Commands/process_email_queue.php --cleanup
 ```
 
 ---
@@ -390,11 +387,10 @@ All seven core modules work without configuring any external paid service. Optio
 
 | Optional Service | Environment Variables | Default / Dependency | Behavior When Unconfigured |
 | --- | --- | --- | --- |
-| **Local SMTP Catcher (Mailpit)** | `HBFITESS_SMTP_HOST`, `HBFITESS_SMTP_PORT`, `HBFITESS_MAIL_FROM` | `127.0.0.1:1025`, `no-reply@hbfitess.local`, Mailpit Web UI `http://127.0.0.1:8025/` + `phpmailer/phpmailer` | Localhost-only, no external SMTP credentials. **Password reset emails are sent synchronously** via `Services/MailService.php` (never queued; failures are logged internally, token is cleaned up, and a uniform non-enumerating response is returned). **Transactional emails** (Marketplace orders, Coaching bookings, Event registrations) are stored in `email_queue` and retried safely by `scripts/process_email_queue.php`. |
+| **Local SMTP Catcher (Mailpit)** | `HBFITESS_SMTP_HOST`, `HBFITESS_SMTP_PORT`, `HBFITESS_MAIL_FROM` | `127.0.0.1:1025`, `no-reply@hbfitess.local`, Mailpit Web UI `http://127.0.0.1:8025/` + `phpmailer/phpmailer` | Localhost-only, no external SMTP credentials. **Password reset emails are sent synchronously** via `Controllers/Services/MailService.php` (never queued; failures are logged internally, token is cleaned up, and a uniform non-enumerating response is returned). **Transactional emails** (Marketplace orders, Coaching bookings, Event registrations) are stored in `email_queue` and retried safely by `Controllers/Commands/process_email_queue.php`. |
 | **AI Fitness Assistant (Free Local AI)** | `HBFITESS_OLLAMA_URL`, `HBFITESS_OLLAMA_MODEL`, `HBFITESS_AI_TIMEOUT` | Local [Ollama](https://ollama.com/) (`http://127.0.0.1:11434/api/chat`) + `qwen2.5:3b` (Qwen Research License Agreement — non-commercial / academic evaluation, ~1.9 GB, 100% free, no API key/billing) | Falls back gracefully to deterministic local catalog suggestions (`mode: "fallback"`) with verified HB FITNESS links whenever Ollama is stopped or unavailable. |
-| **WebAuthn Passkeys** | *(none — uses host/RP ID)* | `lbuchs/webauthn` (`v2.2.0`), `openssl`, HTTPS or `localhost` | Password login remains fully functional; returns `503` JSON if library is unavailable. |
 | **Interactive Website Tour** | *(none)* | Built-in client-side JS | Works out of the box in Frontoffice/Backoffice (suppressed automatically on `4xx`/`5xx` error pages). |
-| **Arabic / English i18n** | *(none)* | Built-in `includes/i18n.php` | Works out of the box (`?lang=en` / `?lang=ar`, LTR/RTL). |
+| **Arabic / English i18n** | *(none)* | Built-in `Controllers/Shared/LanguageHelper.php` + `Views/Localization/i18n.php` | Works out of the box (`?lang=en` / `?lang=ar`, LTR/RTL). |
 | **Sponsor QR Posters (Public URL)** | `HBFITESS_PUBLIC_BASE_URL` | PHP `gd` extension + `bacon/bacon-qr-code` (`v3.1.1`) | Defaults safely to the local server URL (`http://localhost/...`). Set `HBFITESS_PUBLIC_BASE_URL` and a scoped Apache LAN rule for phone scanning (see below). |
 
 ### Optional Local Mailpit Setup (Windows)
@@ -519,26 +515,23 @@ try {
 ## 7. Common Installation Errors & Troubleshooting
 
 - **HTTP `503 Service Unavailable` ("Database schema version is missing or incompatible"):**
-  - Verify `HBFITESS_DB_NAME` points to a database initialized with canonical `hbfitess.sql` containing `schema_migrations` version `2026_12_13_0001_unified_canonical_schema` and all required tables.
+  - Verify `HBFITESS_DB_NAME` points to a database initialized with canonical `config/schema/hbfitess.sql` containing `schema_migrations` version `2026_12_13_0001_unified_canonical_schema` and all required tables.
 - **HTTP `503` on database connection failure:**
   - Confirm MariaDB/MySQL is running and `HBFITESS_DB_HOST`, `HBFITESS_DB_PORT`, `HBFITESS_DB_USER`, `HBFITESS_DB_PASS`, and `HBFITESS_DB_NAME` are valid.
 - **Uploads rejected with "File verification service is unavailable":**
   - Enable `extension=fileinfo` in `php.ini` and restart Apache.
-- **Composer autoload missing (`vendor/autoload.php`):**
+- **Composer autoload missing (`config/vendor/autoload.php`):**
   - Run `composer install --no-interaction --working-dir="$targetDir"` from Step 2.
-- **Passkeys unavailable over LAN IP:**
-  - WebAuthn requires `https://` or `http://localhost` (secure context). Use `localhost` for local testing.
 
 ---
 
 ## 8. Production Security Considerations
 
 - Use a dedicated least-privilege MySQL user (never `root` with an empty password); revoke temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) after migrations as shown in Step 3.
-- Serve the application exclusively over HTTPS so `session.cookie_secure` and WebAuthn secure contexts are active.
 - Keep `display_errors = Off` in `php.ini` (also enforced in `index.php`).
 - Keep `HBFITESS_ALLOW_WEB_SETUP` unset (disabled).
 - Store database backups, Apache credential snippets, `.env` files, and logs outside the public web root and Git repository.
-- Verify that Apache enforces `.htaccess` rules in `uploads/recipes/`, `uploads/marketplace/`, `uploads/sponsors/`, and `Views/assets/uploads/blog/` to block script execution (including `.php`, `.phtml`, `.phar`, `.svg`, `.html`, `.js`, and dotfiles).
+- Verify that Apache enforces `.htaccess` rules in `Views/assets/uploads/recipes/`, `Views/assets/uploads/marketplace/`, `Views/assets/uploads/sponsors/`, and `Views/assets/uploads/blog/` to block script execution (including `.php`, `.phtml`, `.phar`, `.svg`, `.html`, `.js`, and dotfiles).
 - `index.php` enforces a **full strict CSS and script `Content-Security-Policy`** (`script-src 'self' 'nonce-...' https://cdn.jsdelivr.net; style-src 'self' 'nonce-...' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src-elem 'self' 'nonce-...' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src-attr 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none';`) with **zero `'unsafe-inline'`**, **zero inline `on*=` event handlers**, and **zero inline `style="..."` attributes** (dynamic widths, heights, and category colors are applied via validated CSSOM in `Views/assets/js/main.js` and utility classes in `Views/assets/css/csp_utilities.css`).
 
 ### Local Free AI Setup (Ollama + `qwen2.5:3b`)
@@ -554,32 +547,32 @@ try {
 - **Known Limitations:** `qwen2.5:3b` is a compact 3B local model under a non-commercial research license; while catalog grounding, medical safety disclaimers, and indirect prompt-injection sanitization are enforced, complete elimination of LLM hallucinations or prompt-injection attempts cannot be guaranteed.
 
 ### Marketplace Enhancements — Phase 3B (`E06` Multi-Image Gallery & `E07` Stock Management)
-- **Historical & Fresh-Install Status:** Activated on the project leader's unified `hbfitess_db` (`2026_12_23_0004_marketplace_images_stock`) alongside `24/24` product-specific Marketplace demonstration images (`15` Nano Banana `gemini-nano-banana-3` + `9` ChatGPT Image Generation, `800×800` progressive JPEG, quality 82, metadata stripped) deployed under `uploads/marketplace/` (portable sources tracked in `Views/assets/images/demo/marketplace/`). Fresh teammate installations activate `0004` automatically in Section 4, Step 3. Legacy pre-migration mode remains supported for non-migrated environments.
+- **Historical & Fresh-Install Status:** Activated on the project leader's unified `hbfitess_db` (`2026_12_23_0004_marketplace_images_stock`) alongside `24/24` product-specific Marketplace demonstration images (`15` Nano Banana `gemini-nano-banana-3` + `9` ChatGPT Image Generation, `800×800` progressive JPEG, quality 82, metadata stripped) deployed under `Views/assets/uploads/marketplace/` (portable sources tracked in `Views/assets/images/demo/marketplace/`). Fresh teammate installations activate `0004` automatically in Section 4, Step 3. Legacy pre-migration mode remains supported for non-migrated environments.
 - **Multiple Equipment Images (`E06`):** Dedicated `listing_image` child table (`Listing 1:N ListingImage`, OOP entity `Models/Marketplace/ListingImage.php`), enforcing up to **5 images per listing**, deterministic `sort_order`, and automatic primary-image selection/reassignment. Listings without images fall back cleanly to the category emblem.
-- **Upload Security (`uploads/marketplace/`):** Admin-only, CSRF-protected uploads via `Services/MarketplaceImageService.php` restricted to JPEG, PNG, and WebP (`finfo_file` + `getimagesize` + GD decode/re-encode stripping EXIF/metadata and rejecting SVG/polyglots/corrupted files), max **5 MB/image**, max **15 MB/request**, max **4096×4096 px** / **16 MP**, `random_bytes(16)` filenames, `realpath()` containment, reference-counted cleanup, and hardened `uploads/marketplace/.htaccess` blocking script execution (verified HTTP `403` under Apache).
-- **Original Demonstration Imagery Provenance:** Six original first-party studio equipment images (`Views/assets/images/demo/marketplace/{strength,yoga,cardio,recovery,accessories,outdoor}_equipment.jpg`, `800×800` JPEG, zero manufacturer logos) plus 24 product-specific demonstration images (`listing_01_...` through `listing_24_...`) are tracked for academic demonstration seeding (`scripts/seed_academic_demo.php`) and are explicitly distinct from authentic seller photographs.
+- **Upload Security (`Views/assets/uploads/marketplace/`):** Admin-only, CSRF-protected uploads via `Controllers/Services/MarketplaceImageService.php` restricted to JPEG, PNG, and WebP (`finfo_file` + `getimagesize` + GD decode/re-encode stripping EXIF/metadata and rejecting SVG/polyglots/corrupted files), max **5 MB/image**, max **15 MB/request**, max **4096×4096 px** / **16 MP**, `random_bytes(16)` filenames, `realpath()` containment, reference-counted cleanup, and hardened `Views/assets/uploads/marketplace/.htaccess` blocking script execution (verified HTTP `403` under Apache).
+- **Original Demonstration Imagery Provenance:** Six original first-party studio equipment images (`Views/assets/images/demo/marketplace/{strength,yoga,cardio,recovery,accessories,outdoor}_equipment.jpg`, `800×800` JPEG, zero manufacturer logos) plus 24 product-specific demonstration images (`listing_01_...` through `listing_24_...`) are tracked for academic demonstration seeding (`Controllers/Commands/seed_academic_demo.php`) and are explicitly distinct from authentic seller photographs.
 - **Quantity-Based Inventory & Idempotency (`E07`):**
   - `listing.stock_quantity` (`INT UNSIGNED`, `0..10000`) with distinct `'unavailable'` manual disable status (cancellations never auto-reactivate a manually `'unavailable'` listing).
   - Purchase quantity strictly bounded to **`1 <= quantity <= min(stock_quantity, 10)`** (integer only); authoritative totals computed server-side in integer minor units (cents) and persisted on `market_order` (`unit_price_snapshot`, `total_price_snapshot`).
   - **Historical Price Provenance:** New checkout orders record `price_source = 'checkout'` and `stock_deducted = 1` (immutable even if `listing.price` changes later). Migrated legacy orders record `price_source = 'legacy_migration'` (migration-time reference from current `listing.price`, not verified original checkout price) and `stock_deducted = 0` (cancelling ambiguous legacy orders does not manufacture stock).
   - **Lifecycle & Concurrency:** Consistent lock ordering (`listing` -> `market_order` `FOR UPDATE`) with bounded deadlock retry; DB-unique `market_order.idempotency_key` prevents duplicate checkout orders/double deductions; buyer/admin pending cancellation restores stock exactly once (`stock_restored = 1`); shipped-order cancellation does not auto-restore inventory because physical return is not tracked; completed orders are immutable.
 - **Existing-Install Upgrade & Rollback Restrictions:**
-  - **Fresh installations:** Follow Section 4, Step 3 (which imports `hbfitess.sql` and `0002`–`0005` in order).
-  - **Existing pre-0004 installations:** Create a verified backup first (Section 6), then apply `migrations/2026_12_23_0004_marketplace_images_stock.sql` using the `--defaults-extra-file` pattern from Section 4 (note: MariaDB DDL implicitly commits each stage).
-  - **Emergency rollback restriction:** `migrations/2026_12_23_0004_marketplace_images_stock_rollback.sql` is ONLY safe immediately after migration before any new images, multi-unit orders, checkout price snapshots, or `'unavailable'` statuses exist. After real usage, restore from a verified backup or use forward recovery.
+  - **Fresh installations:** Follow Section 4, Step 3 (which imports `config/schema/hbfitess.sql` and `0002`–`0005` in order).
+  - **Existing pre-0004 installations:** Create a verified backup first (Section 6), then apply `config/migrations/2026_12_23_0004_marketplace_images_stock.sql` using the `--defaults-extra-file` pattern from Section 4 (note: MariaDB DDL implicitly commits each stage).
+  - **Emergency rollback restriction:** `config/migrations/2026_12_23_0004_marketplace_images_stock_rollback.sql` is ONLY safe immediately after migration before any new images, multi-unit orders, checkout price snapshots, or `'unavailable'` statuses exist. After real usage, restore from a verified backup or use forward recovery.
 
 ### Email Queue & Full Strict CSS CSP — Phase 3C (`E08` & `E09`)
 - **Historical & Fresh-Install Status:** Activated on the project leader's unified `hbfitess_db` (`2026_12_23_0005_email_queue`), bringing the unified database to **39 tables, 55 foreign keys, and 5 registered migrations (`0001–0005`)**. Fresh teammate installations activate `0005` automatically in Section 4, Step 3. Legacy pre-migration mode remains supported when `email_queue` is absent.
 - **MariaDB Database-Backed Email Queue (`E08`):**
-  - **Hybrid Password Reset Policy:** Password reset emails remain **100% synchronous** via `Services/MailService.php` (never persisted to `email_queue`), preserving the 150 ms SMTP preflight, 200 ms monotonic response padding, CSRF, rate limiting, and single-use SHA-256 30-minute tokens.
-  - **Transactional Outbox (`Marketplace`, `Coaching`, `Events`):** Order confirmations (`mkt_ord_{id}`), coaching booking confirmations (`coach_bk_{id}_seq{N}`, preventing same-second rebooking collisions), and event registration confirmations (`evt_reg_{id}`) are enqueued atomically inside each module's existing PDO transaction (`Models/Shared/EmailQueueRepository.php` + `Services/EmailQueueService.php`) with EN/AR plain-text templates, CRLF header-injection blocking, and DB-unique `idempotency_key`.
-  - **CLI Worker (`scripts/process_email_queue.php`):** CLI-only (returns HTTP `403` if accessed via web). Enforces strict argument bounds (`--limit=1..100`, `--sleep=1..30`, `--lease=2..60` minutes, `--max-loops=1..10000`, optional `--watch`, `--cleanup`). Uses atomic lock-token claiming (`claimed_by`/`locked_at`/`lock_token`), stale-lock recovery (providing **at-least-once** delivery; a crash after SMTP acceptance and before `markSent()` can cause a duplicate delivery upon lease recovery), ownership-verified completion, exponential backoff (`60s` / `120s`, max 3 automatic attempts), and expiry handling.
+  - **Hybrid Password Reset Policy:** Password reset emails remain **100% synchronous** via `Controllers/Services/MailService.php` (never persisted to `email_queue`), preserving the 150 ms SMTP preflight, 200 ms monotonic response padding, CSRF, rate limiting, and single-use SHA-256 30-minute tokens.
+  - **Transactional Outbox (`Marketplace`, `Coaching`, `Events`):** Order confirmations (`mkt_ord_{id}`), coaching booking confirmations (`coach_bk_{id}_seq{N}`, preventing same-second rebooking collisions), and event registration confirmations (`evt_reg_{id}`) are enqueued atomically inside each module's existing PDO transaction via `Models/Shared/EmailQueueRepository.php` (zero Model-to-Controller dependencies; worker delivery orchestrated by `Controllers/Services/EmailQueueService.php` + `MailService.php`) with EN/AR plain-text templates, CRLF header-injection blocking, and DB-unique `idempotency_key`.
+  - **CLI Worker (`Controllers/Commands/process_email_queue.php`):** CLI-only (returns HTTP `403` if accessed via web). Enforces strict argument bounds (`--limit=1..100`, `--sleep=1..30`, `--lease=2..60` minutes, `--max-loops=1..10000`, optional `--watch`, `--cleanup`). Uses atomic lock-token claiming (`claimed_by`/`locked_at`/`lock_token`), stale-lock recovery (providing **at-least-once** delivery; a crash after SMTP acceptance and before `markSent()` can cause a duplicate delivery upon lease recovery), ownership-verified completion, exponential backoff (`60s` / `120s`, max 3 automatic attempts), and expiry handling.
   - **Privacy & Retention Policy:** `body_text` is purged to `NULL` immediately upon `sent` or `expired` status; failed job payloads are retained for **7 days** (for bounded Admin retry) and purged via `--cleanup` (`purgeOldFailedPayloads(7)`), preserving `idempotency_key` and non-sensitive audit metadata. Purged or expired jobs cannot be manually retried.
   - **Backoffice Admin Dashboard (`index.php?action=admin_email_queue`):** Admin-only with CSRF-protected POST-only safe manual retry (`admin_email_queue_retry`, max 2 manual retries), masked recipient emails, redacted error summaries, and zero body/token exposure.
-  - **Existing-Install Upgrade & Rollback:** Back up first (Section 6), then apply `migrations/2026_12_23_0005_email_queue.sql` via `--defaults-extra-file`. `migrations/2026_12_23_0005_email_queue_rollback.sql` blocks rollback via `SIGNAL SQLSTATE '45000'` if any `email_queue` row exists (immediate pre-use rollback guard only).
+  - **Existing-Install Upgrade & Rollback:** Back up first (Section 6), then apply `config/migrations/2026_12_23_0005_email_queue.sql` via `--defaults-extra-file`. `config/migrations/2026_12_23_0005_email_queue_rollback.sql` blocks rollback via `SIGNAL SQLSTATE '45000'` if any `email_queue` row exists (immediate pre-use rollback guard only).
 - **Full Strict CSS CSP (`E09`) & Sponsors Upload Hardening:**
   - Enforces `style-src-attr 'none'` across all Frontoffice and Backoffice routes with zero `'unsafe-inline'`, zero inline `style="..."` attributes, and zero `style.cssText` assignments (`Views/assets/css/csp_utilities.css` + validated CSSOM in `Views/assets/js/main.js`).
-  - Hardened `uploads/sponsors/.htaccess` matches `uploads/marketplace/.htaccess` (blocking `.php`, `.phtml`, `.phar`, `.svg`, `.html`, `.js`, dotfiles, directory listing, and CGI execution) with explicit `.gitignore` portability exceptions (`!/uploads/sponsors/`, `/uploads/sponsors/*`, `!/uploads/sponsors/.htaccess`).
+  - Hardened `Views/assets/uploads/sponsors/.htaccess` matches `Views/assets/uploads/marketplace/.htaccess` (blocking `.php`, `.phtml`, `.phar`, `.svg`, `.html`, `.js`, dotfiles, directory listing, and CGI execution) with explicit `.gitignore` portability exceptions (`!/uploads/sponsors/`, `/uploads/sponsors/*`, `!/uploads/sponsors/.htaccess`).
 
 ---
 
@@ -588,47 +581,43 @@ try {
 All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views follow a strict, uniform module-based directory layout (`User`, `Blog`, `Nutrition`, `Workout`, `Marketplace`, `Coaching`, `Events`, `Shared`), with zero direct SQL in Controllers, Views, Routers, or authentication adapters:
 
 - **Front Controller & Thin Router:** `index.php` (handles security headers, session/inactivity lifecycle, localization, global fail-safe exception handling, and dispatches all routes to their MVC Controllers), `api.php` (Marketplace JSON API entry point delegating to `Controllers/Marketplace/ApiController.php`).
-- **Centralized Database Layer (Single Canonical PDO Singleton):** `config/database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL, zero duplicated connections).
-- **Supporting Directories:** `Services/` (`BlogContentService.php`, `EmailQueueService.php`, `HbCircularPngRenderer.php`, `HbCircularSvgRenderer.php`, `LocalAiFitnessService.php`, `MailService.php`, `MarketplaceImageService.php`, `SponsorQrCodeService.php`), `includes/` (`i18n.php`, `HttpHelper.php`, `QrCodeEncoder.php`), `migrations/` (additive SQL migrations + rollbacks), `scripts/` (`create_admin.php`, `process_email_queue.php`, `seed_academic_demo.php`), `vendor/` (Composer dependencies).
+- **Centralized Database Layer (Single Canonical PDO Singleton):** `config/Database.php` (`Database::getConnexion()`, validates `schema_migrations` version and core tables; zero runtime DDL, zero duplicated connections).
+- **Supporting Directories:** Four-directory academic MVC layout: `config/` (`Database.php`, `schema/`, `migrations/`, `vendor/` via Composer `vendor-dir`, `.htaccess`), `Controllers/` (`Services/`, `Commands/`, `Shared/{HttpHelper,LanguageHelper}.php`), `Models/` (domain entities, repositories, `Blog/BlogContentService.php`, `Shared/QrCodeEncoder.php`), and `Views/` (`Localization/`, `Components/`, `assets/uploads/`).
 - **Module Responsibilities & Standardized Locations:**
-  - **User Management (`User`):** `Models/User/{User,Role,UserStatus}.php` + `Models/User/{User,Role,Passkey}Repository.php`, `Controllers/User/{Auth,User,Role,Passkey}Controller.php`, `Views/Frontoffice/user/*`, `Views/Backoffice/user/*`.
-  - **Blog (`Blog`):** `Models/Blog/{Article,Comment,Category,Tag}.php` + `Models/Blog/{Article,Comment,CategoryTag,Engagement}Repository.php`, `Services/BlogContentService.php`, `Controllers/Blog/{Article,Comment,CategoryTag,Engagement}Controller.php` + `BlogAuthAdapter.php`, `Views/Frontoffice/blog/*` (includes role-aware Frontoffice Article CRUD `fo_create_article`/`fo_update_article`/`fo_delete_article` + Comment CRUD), `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
+  - **Blog (`Blog`):** `Models/Blog/{Article,Comment,Category,Tag}.php` + `Models/Blog/{Article,Comment,CategoryTag,Engagement}Repository.php`, `Models/Blog/BlogContentService.php` (domain helpers), `Views/Components/BlogMarkdownRenderer.php` (XSS-safe HTML renderer), `Controllers/Blog/{Article,Comment,CategoryTag,Engagement}Controller.php` + `BlogAuthAdapter.php`, `Views/Frontoffice/blog/*` (includes role-aware Frontoffice Article CRUD `fo_create_article`/`fo_update_article`/`fo_delete_article` + Comment CRUD), `Views/Backoffice/blog/*`, `Views/assets/js/blog.js`.
   - **Nutrition (`Nutrition`):** `Models/Nutrition/{Recipe,RecipeStep,RecipeRepository}.php` (transactional recipe + step persistence, macro-calorie consistency validation `4P + 4C + 9F` within `max(20 kcal, 15%)`, macro energy split & dietary profile calculation, interactive serving scaler, in-place step media editing, safe media cleanup, `LEFT JOIN` step counts, zero runtime DDL), `Controllers/Nutrition/RecipeController.php`, `Views/Frontoffice/nutrition/*` (includes role-aware Frontoffice Recipe & RecipeStep CRUD `fo_create_recipe`/`fo_edit_recipe`/`fo_edit_recipe_step`/`fo_delete_recipe`), `Views/Backoffice/nutrition/*`, `Views/assets/js/nutrition-validation.js`.
   - **Workout (`Workout`):** `Models/Workout/{WorkoutPlan,Exercise,WorkoutRepository}.php` (`LEFT JOIN` exercise volume/duration summary & `INNER JOIN` plan titles), `Controllers/Workout/WorkoutController.php`, `Views/Frontoffice/workout/workouts.php` (includes role-aware Frontoffice Plan & Exercise CRUD), `Views/Backoffice/workout/workouts.php`.
   - **Marketplace (`Marketplace`):** `Models/Marketplace/{EquipmentCategory,Listing,ListingImage,ListingReview,MarketOrder,MarketplaceRepository}.php` (`SELECT ... FOR UPDATE` checkout locking, historical buyer and price snapshots, and transactional buyer cancellation of eligible pending orders), `Controllers/Marketplace/{Page,Api}Controller.php`, `Views/Frontoffice/marketplace/store.php` (includes Checkout, Review CRUD, and Admin Frontoffice Listing CRUD), `Views/Backoffice/marketplace/dashboard.php`, `Views/assets/js/marketplace.js`, `api.php`.
   - **Coaching (`Coaching`):** `Models/Coaching/{TrainingSession,Booking,SessionRepository}.php` (`SELECT ... FOR UPDATE` booking capacity lock, deadlock-free atomic booking rescheduling, `ON DELETE RESTRICT`, Frontoffice TrainingSession CRUD + Booking reschedule/cancel/re-confirm, Backoffice safe deletion of non-checked-in cancelled bookings), `Controllers/Coaching/SessionController.php`, `Views/Frontoffice/coaching/{sessions,bookings}.php`, `Views/Backoffice/coaching/{sessions,sessionBookings}.php`.
-  - **Events & Sponsors (`Events`):** `Models/Events/{Event,EventRegistration,Sponsor,EventModuleTransaction}.php` + `Models/Events/{Event,EventRegistration,Sponsor}Repository.php`, `Services/{SponsorQrCodeService,HbCircularPngRenderer,HbCircularSvgRenderer}.php` (requires PHP `gd` extension), `Controllers/Events/{EventController,SponsorController,EventModuleRequest}.php`, `Views/Frontoffice/events/*` (includes Admin Frontoffice Event CRUD + Member Registration/Cancellation), `Views/Backoffice/events/*`, `Views/assets/{css,js}/events-sponsors-admin.*`.
-  - **Shared Platform Features & QR Attendance (`Shared`):** `Models/Shared/{AdvancedFeatures,EmailQueue,QrCheckin}Repository.php`, `Services/{LocalAiFitnessService,EmailQueueService,MailService}.php`, `Controllers/Shared/{AdvancedFeatures,EmailQueue,QrCheckin,FitnessAssistant}Controller.php`, `Views/Frontoffice/shared/*`, `Views/Backoffice/shared/*`, `Views/assets/{css,js}/accessibility.*`, `Views/assets/js/{qr-scanner.js,vendor/jsQR.js}`.
+  - **Events & Sponsors (`Events`):** `Models/Events/{Event,EventRegistration,Sponsor,EventModuleTransaction}.php` + `Models/Events/{Event,EventRegistration,Sponsor}Repository.php`, `Controllers/Services/SponsorQrCodeService.php, `Views/Components/{HbCircularPngRenderer,HbCircularSvgRenderer}.php`` (requires PHP `gd` extension), `Controllers/Events/{EventController,SponsorController,EventModuleRequest}.php`, `Views/Frontoffice/events/*` (includes Admin Frontoffice Event CRUD + Member Registration/Cancellation), `Views/Backoffice/events/*`, `Views/assets/{css,js}/events-sponsors-admin.*`.
+  - **Shared Platform Features & QR Attendance (`Shared`):** `Models/Shared/{AdvancedFeatures,EmailQueue,QrCheckin}Repository.php`, `Controllers/Services/{LocalAiFitnessService,EmailQueueService,MailService}.php`, `Controllers/Shared/{AdvancedFeatures,EmailQueue,QrCheckin,FitnessAssistant}Controller.php`, `Views/Frontoffice/shared/*`, `Views/Backoffice/shared/*`, `Views/assets/{css,js}/accessibility.*`, `Views/assets/js/{qr-scanner.js,vendor/jsQR.js}`.
 
 ---
 
-## 10. Migration Reference (`0002`–`0005`), QR Check-in, Passkeys, and Academic Demo Kit
+## 10. Migration Reference (`0002`–`0005`), QR Check-in, and Academic Demo Kit
 
-> **Fresh Install vs. Reference Notes:** For fresh installations, execute **Section 4, Step 3** (which applies `hbfitess.sql` and all four migrations `0002`–`0005` safely via `--defaults-extra-file`). The subsections below document what each migration activates, existing-install upgrade notes, and emergency rollback restrictions. The project leader's integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
+> **Fresh Install vs. Reference Notes:** For fresh installations, execute **Section 4, Step 3** (which applies `config/schema/hbfitess.sql` and all four migrations `0002`–`0005` safely via `--defaults-extra-file`). The subsections below document what each migration activates, existing-install upgrade notes, and emergency rollback restrictions. The project leader's integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
 
 ### Migration `0002` — Phase 8 Advanced Features (31 -> 36 tables, 43 -> 52 FKs)
 - **Version ID:** `2026_12_13_0002_phase8_advanced_features`
 - **Features Activated:** `HB Points` (cycle-aware transactional net-balance policy: legitimate rebooking/re-registration restores at most 1 eligible reward without inflating totals), `HB Transformation Journey` (private-by-default goals & progress entries with inline editing), `Verified Coach Workflow`, and `Notification Center` (including Blog comment reply notifications).
-- **Upgrade / Emergency Rollback:** Existing pre-`0002` installations back up first (Section 6) and import `migrations/2026_12_13_0002_phase8_advanced_features.sql` using the `--defaults-extra-file` pattern from Section 4. Only use `migrations/2026_12_13_0002_phase8_advanced_features_rollback.sql` on an unused database immediately after testing (restores 31 tables / 43 FKs).
+- **Upgrade / Emergency Rollback:** Existing pre-`0002` installations back up first (Section 6) and import `config/migrations/2026_12_13_0002_phase8_advanced_features.sql` using the `--defaults-extra-file` pattern from Section 4. Only use `config/migrations/2026_12_13_0002_phase8_advanced_features_rollback.sql` on an unused database immediately after testing (restores 31 tables / 43 FKs).
 
 ### Migration `0003` — Event & Coaching QR Check-in (36 -> 37 tables, 52 -> 54 FKs)
 - **Version ID:** `2026_12_13_0003_qr_checkin`
 - **Features Activated:** Adds `qr_checkin_tokens` for Event Registration (`?action=my_qr_ticket&scope=event&id=...`) and Coaching Booking (`?action=my_qr_ticket&scope=session&id=...`) check-in passes:
-  - **QR Generation (`includes/QrCodeEncoder.php`):** Pure-PHP ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1–6) rendering inline SVG locally with zero external APIs or paid dependencies.
+  - **QR Generation (`Models/Shared/QrCodeEncoder.php`):** Pure-PHP ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1–6) rendering inline SVG locally with zero external APIs or paid dependencies.
   - **Browser Camera & Image Scanner (`Views/assets/js/qr-scanner.js` + `Views/assets/js/vendor/jsQR.js`):** Performs 100% local in-browser decoding via bundled Apache-2.0 `jsQR` (see `Views/assets/js/vendor/jsQR.LICENSE.txt`; zero frames uploaded externally). Provides **Start Scanner** / **Stop Scanner**, rear-camera preference (`facingMode: environment`), camera selector, local QR image-file decoding, and manual/handheld barcode-wedge fallback. Camera access requires a secure context (`https://` or `http://localhost`).
   - **Security Rules:** Opaque 256-bit random tokens stored as SHA-256 hashes (zero PII), strict 64-hex token parsing (never navigates to arbitrary URLs), scope/entity binding, expiry, immediate cancellation revocation, Admin/owning-Coach authorization, POST + CSRF enforcement, and transactional `FOR UPDATE` single-use idempotency.
-- **Upgrade / Emergency Rollback:** Existing pre-`0003` installations back up first (Section 6) and import `migrations/2026_12_13_0003_qr_checkin.sql` via `--defaults-extra-file`. Only use `migrations/2026_12_13_0003_qr_checkin_rollback.sql` on an unused database immediately after testing (restores 36 tables / 52 FKs).
+- **Upgrade / Emergency Rollback:** Existing pre-`0003` installations back up first (Section 6) and import `config/migrations/2026_12_13_0003_qr_checkin.sql` via `--defaults-extra-file`. Only use `config/migrations/2026_12_13_0003_qr_checkin_rollback.sql` on an unused database immediately after testing (restores 36 tables / 52 FKs).
 
 ### Migrations `0004` & `0005` — Marketplace Images/Stock (`37 -> 38`) & Email Queue (`38 -> 39`)
 - **Version IDs:** `2026_12_23_0004_marketplace_images_stock` (38 tables / 55 FKs) and `2026_12_23_0005_email_queue` (39 tables / 55 FKs). See Section 8 for full feature details, upgrade precautions, and pre-use rollback guards.
 
 ### Optional Academic Demo Kit Seeder (Local/Disposable Databases Only)
 Use the same `$targetDir` and `HBFITESS_DB_*` variables established in Section 4, Step 5:
-- Automatically copies the tracked original wrap photo (`Views/assets/images/demo/recipe_08_step_33_wrap.jpg`) into `uploads/recipes/recipe_08_step_33_wrap.jpg` and attaches it to the seeded `Turkey & Avocado Whole-Grain Wrap` recipe, plus seeds all 24 Marketplace demonstration listings with their tracked product-specific primary images, so teammates reproduce the full visual dataset on fresh installations without tracking ignored user uploads.
+- Automatically copies the tracked original wrap photo (`Views/assets/images/demo/recipe_08_step_33_wrap.jpg`) into `Views/assets/uploads/recipes/recipe_08_step_33_wrap.jpg` and attaches it to the seeded `Turkey & Avocado Whole-Grain Wrap` recipe, plus seeds all 24 Marketplace demonstration listings with their tracked product-specific primary images, so teammates reproduce the full visual dataset on fresh installations without tracking ignored user uploads.
 
-### WebAuthn / Windows Hello Passkeys
-- Requires `https://` or `http://localhost` (raw IP addresses such as `127.0.0.1` are rejected by WebAuthn RP ID validation).
 - Verified end-to-end (registration, login, session regeneration, suspension revocation, step-up credential deletion, and password login compatibility) using a Chrome DevTools Protocol CTAP2 virtual platform authenticator.
-- **Manual Windows Hello Hardware Walkthrough:** Sign in at `http://localhost/HBFitness-Clean/index.php?action=login` -> open **Profile -> Passkeys** -> enter device name + current password -> complete the Windows Hello biometric/PIN prompt -> sign out -> test **Sign in with a passkey** -> remove test credential.
 
-> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Migrations `0004` (Marketplace multi-image & stock, with `24/24` deployed product-specific demonstration images) and `0005` (Email Queue) are both activated on the project leader's canonical `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations) and included in the fresh-install procedure (Section 4, Step 3). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning, LAN smartphone Sponsor QR scanning, and Windows Hello biometric authentication require local physical hardware (owner-verified PASS). All database access uses the single canonical PDO Singleton (`config/database.php`) with schema installation via `hbfitess.sql` and additive migrations (`migrations/`).
+> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Migrations `0004` (Marketplace multi-image & stock, with `24/24` deployed product-specific demonstration images) and `0005` (Email Queue) are both activated on the project leader's canonical `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations) and included in the fresh-install procedure (Section 4, Step 3). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning, LAN smartphone Sponsor QR scanning, require local physical hardware (owner-verified PASS). All database access uses the single canonical PDO Singleton (`config/Database.php`) with schema installation via `config/schema/hbfitess.sql` and additive migrations (`config/migrations/`).

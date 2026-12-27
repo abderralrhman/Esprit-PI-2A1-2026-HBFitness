@@ -115,21 +115,21 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                     <article class="hb-activity-card h-100 d-flex flex-column">
                         <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="hb-activity-thumb d-block position-relative">
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                 alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
                                 <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
-                                    <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
                         </a>
                         <div class="p-3 d-flex flex-column flex-grow-1">
                             <h3 class="h6 mb-2">
                                 <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="text-white text-decoration-none">
-                                    <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                 </a>
                             </h3>
                             <div class="small text-silver d-flex flex-wrap align-items-center gap-2 mb-2">
-                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ($art->getAuthorRole() === 'coach'): ?>
                                     <span class="hb-badge hb-badge-coach"><?= tr('Coach') ?></span>
                                 <?php elseif ($art->getAuthorRole() === 'admin'): ?>
@@ -182,21 +182,21 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                     <article class="hb-activity-card h-100 d-flex flex-column">
                         <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="hb-activity-thumb d-block position-relative">
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                 alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
                                 <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
-                                    <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
                         </a>
                         <div class="p-3 d-flex flex-column flex-grow-1">
                             <h3 class="h6 mb-2">
                                 <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="text-white text-decoration-none">
-                                    <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                    <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                 </a>
                             </h3>
                             <div class="small text-silver d-flex flex-wrap align-items-center gap-2 mb-2">
-                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ($art->getAuthorRole() === 'coach'): ?>
                                     <span class="hb-badge hb-badge-coach"><?= tr('Coach') ?></span>
                                 <?php elseif ($art->getAuthorRole() === 'admin'): ?>
@@ -312,10 +312,10 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                         <article class="hb-activity-card h-100 d-flex flex-column">
                             <a href="<?= htmlspecialchars($primaryUrl, ENT_QUOTES, 'UTF-8') ?>" class="hb-activity-thumb d-block position-relative">
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                     alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                                 <?php if ($art->getCategoryName()): ?>
                                     <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
-                                        <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
                                 <span class="hb-status-badge hb-status-<?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?> position-absolute hb-pos-tr-badge">
@@ -325,7 +325,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                             <div class="p-3 d-flex flex-column flex-grow-1">
                                 <h3 class="h6 mb-2">
                                     <a href="<?= htmlspecialchars($primaryUrl, ENT_QUOTES, 'UTF-8') ?>" class="text-white text-decoration-none">
-                                        <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                     </a>
                                 </h3>
                                 <div class="small text-muted-hb d-flex flex-column gap-1 mb-2">
@@ -340,7 +340,7 @@ $articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_arti
                                     <?php endif; ?>
                                 </div>
                                 <div class="small text-silver d-flex flex-wrap align-items-center gap-3 mb-3">
-                                    <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min</span>
+                                    <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                                     <span><i class="fa-regular fa-eye me-1"></i><?= $art->getViewsCount() ?></span>
                                     <span><i class="fa-regular fa-heart text-coral me-1"></i><?= $art->getLikesCount() ?></span>
                                     <span><i class="fa-regular fa-comments me-1"></i><?= $art->getCommentsCount() ?></span>

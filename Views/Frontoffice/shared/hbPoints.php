@@ -38,8 +38,8 @@ ob_start();
                         <?php foreach ($history as $h): ?>
                             <tr>
                                 <td class="small text-silver"><?= $e(substr((string)$h['created_at'], 0, 16)) ?></td>
-                                <td><?= $e(tr((string)$h['description'])) ?></td>
-                                <td class="small text-silver"><?= $e($h['source_type']) ?> #<?= (int)$h['source_id'] ?></td>
+                                <td><?= $e(tr_content((string)$h['description'])) ?></td>
+                                <td class="small text-silver"><?= $e(tr((string)$h['source_type'])) ?> #<?= (int)$h['source_id'] ?></td>
                                 <td class="text-end fw-bold text-success">+<?= (int)$h['points_delta'] ?></td>
                             </tr>
                         <?php endforeach; ?>
