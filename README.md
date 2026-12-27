@@ -212,27 +212,18 @@ FLUSH PRIVILEGES;
     Get-Content -Raw -Encoding UTF8 $provSql | & $mysql "--defaults-extra-file=$rootCnf" --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) { throw "Database or user creation failed (exit $LASTEXITCODE)." }
 
-    # Import canonical schema + all four forward migrations (do NOT execute *_rollback.sql):
-    $sqlFiles = @(
-      "$targetDir\config\hbfitess.sql",
-      "$targetDir\config\migrations\2026_12_13_0002_phase8_advanced_features.sql",
-      "$targetDir\config\migrations\2026_12_13_0003_qr_checkin.sql",
-      "$targetDir\config\migrations\2026_12_23_0004_marketplace_images_stock.sql",
-      "$targetDir\config\migrations\2026_12_23_0005_email_queue.sql",
-    "$targetDir\config\migrations\2026_12_27_0006_drop_obsolete_passkey_table.sql"
-    )
-    foreach ($sqlFile in $sqlFiles) {
-        if (-not (Test-Path -LiteralPath $sqlFile)) { throw "Missing required SQL file: $sqlFile" }
-        Get-Content -Raw -Encoding UTF8 $sqlFile | & $mysql "--defaults-extra-file=$appCnf" --default-character-set=utf8mb4 $db
-        if ($LASTEXITCODE -ne 0) { throw "SQL import failed on '$sqlFile' (exit $LASTEXITCODE)." }
-    }
+    # Import the single canonical installation SQL file (consolidates schema + migrations 0001–0006):
+    $sqlFile = "$targetDir\config\hbfitess.sql"
+    if (-not (Test-Path -LiteralPath $sqlFile)) { throw "Missing required SQL file: $sqlFile" }
+    Get-Content -Raw -Encoding UTF8 $sqlFile | & $mysql "--defaults-extra-file=$appCnf" --default-character-set=utf8mb4 $db
+    if ($LASTEXITCODE -ne 0) { throw "SQL import failed on '$sqlFile' (exit $LASTEXITCODE)." }
 
-    # Fail-closed schema verification (exact DB, 39 tables, 55 FKs, 5 migrations, and all 5 version IDs):
+    # Fail-closed schema verification (exact DB, 38 tables, 54 FKs, 6 migrations, and all 6 version IDs):
     $summary = & $mysql "--defaults-extra-file=$appCnf" -N -B $db -e "SELECT DATABASE(), (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$db'), (SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema='$db' AND constraint_type='FOREIGN KEY'), (SELECT COUNT(*) FROM schema_migrations);"
     if ($LASTEXITCODE -ne 0) { throw "Schema summary query failed (exit $LASTEXITCODE)." }
     $parts = ($summary.Trim() -split "`t")
-    if ($parts.Count -ne 4 -or $parts[0] -ne $db -or [int]$parts[1] -ne 39 -or [int]$parts[2] -ne 55 -or [int]$parts[3] -ne 5) {
-        throw "FAIL-CLOSED: Unexpected schema state '$summary' (expected: $db, 39 tables, 55 FKs, 5 migrations)."
+    if ($parts.Count -ne 4 -or $parts[0] -ne $db -or [int]$parts[1] -ne 38 -or [int]$parts[2] -ne 54 -or [int]$parts[3] -ne 6) {
+        throw "FAIL-CLOSED: Unexpected schema state '$summary' (expected: $db, 38 tables, 54 FKs, 6 migrations)."
     }
 
     $requiredVersions = @(
@@ -240,7 +231,8 @@ FLUSH PRIVILEGES;
       '2026_12_13_0002_phase8_advanced_features',
       '2026_12_13_0003_qr_checkin',
       '2026_12_23_0004_marketplace_images_stock',
-      '2026_12_23_0005_email_queue'
+      '2026_12_23_0005_email_queue',
+      '2026_12_27_0006_drop_obsolete_passkey_table'
     )
     $actualVersions = @(& $mysql "--defaults-extra-file=$appCnf" -N -B $db -e "SELECT version FROM schema_migrations ORDER BY version;")
     if ($LASTEXITCODE -ne 0) { throw "Migration version check failed (exit $LASTEXITCODE)." }
@@ -258,7 +250,7 @@ FLUSH PRIVILEGES;
     Get-Content -Raw -Encoding UTF8 $revSql | & $mysql "--defaults-extra-file=$rootCnf" --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) { throw "Privilege reduction failed (exit $LASTEXITCODE)." }
 
-    Write-Host "PASS: Database '$db' verified (39 tables, 55 FKs, 5 migrations) and '$appUsr' reduced to runtime privileges."
+    Write-Host "PASS: Database '$db' verified (38 tables, 54 FKs, 6 migrations) and '$appUsr' reduced to runtime privileges."
 } finally {
     Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue
 }
@@ -322,11 +314,11 @@ $env:HBFITESS_ADMIN_PASSWORD = "<ChooseAdminPassword1>"
 $env:HBFITESS_DEMO_PASSWORD  = "<ChooseDemoPassword1>"
 
 try {
-    & "C:\xampp\php\php.exe" "$targetDir\scripts\create_admin.php" --confirm-db=$db --name="Local Admin" --email="admin@local.test"
+    & "C:\xampp\php\php.exe" "$targetDir\Controllers\Commands\create_admin.php" --confirm-db=$db --name="Local Admin" --email="admin@local.test"
     if ($LASTEXITCODE -ne 0) { throw "Admin provisioning failed (exit $LASTEXITCODE)." }
 
     # Optional idempotent academic demo dataset (seeds sample records + 24 Marketplace primary images + Recipe #8 step image):
-    & "C:\xampp\php\php.exe" "$targetDir\scripts\seed_academic_demo.php" --confirm-db=$db
+    & "C:\xampp\php\php.exe" "$targetDir\Controllers\Commands\seed_academic_demo.php" --confirm-db=$db
     if ($LASTEXITCODE -ne 0) { throw "Demo seeding failed (exit $LASTEXITCODE)." }
 } finally {
     Remove-Item Env:HBFITESS_ADMIN_PASSWORD,Env:HBFITESS_DEMO_PASSWORD -ErrorAction SilentlyContinue
@@ -345,6 +337,56 @@ Ensure these four upload directories exist (without overwriting their tracked `.
 - `Views/assets/uploads/sponsors/` (Sponsor logos & QR posters — contains `.htaccess`)
 
 Ensure Apache has `AllowOverride All` and `<Files ".ht*"> Require all denied </Files>` so all four directories return HTTP `403` for directory listings, `.htaccess` direct access, and uploaded `.php` files while serving legitimate images (`200`).
+
+### Step 6b: Recreate Local-Only `.gitignore` on Fresh Clones (Untracked)
+`.gitignore` is intentionally kept **local-only** (not tracked on GitHub). Immediately after cloning and before running `composer install` or staging changes, recreate the local `.gitignore` and exclude it via `.git/info/exclude` so dependencies (`config/vendor/`), secrets (`.env`, `config/local.php`), logs, private dumps, and runtime uploads are never accidentally committed:
+
+```powershell
+Set-Location $targetDir
+@'
+# Environment & local secrets
+.env
+.env.local
+config/local.php
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+*.tmp
+/config/vendor/
+node_modules/
+Views/assets/uploads/*
+!Views/assets/uploads/blog/
+Views/assets/uploads/blog/*
+!Views/assets/uploads/blog/.htaccess
+!Views/assets/uploads/recipes/
+Views/assets/uploads/recipes/*
+!Views/assets/uploads/recipes/.htaccess
+!Views/assets/uploads/marketplace/
+Views/assets/uploads/marketplace/*
+!Views/assets/uploads/marketplace/.htaccess
+!Views/assets/uploads/sponsors/
+Views/assets/uploads/sponsors/*
+!Views/assets/uploads/sponsors/.htaccess
+'@ | Set-Content -Path "$targetDir\.gitignore" -Encoding UTF8
+
+# Keep the local .gitignore itself untracked:
+if (-not (Select-String -Path "$targetDir\.git\info\exclude" -Pattern '^/\.gitignore$' -Quiet)) {
+    Add-Content -Path "$targetDir\.git\info\exclude" -Value "`n/.gitignore"
+}
+
+# Verify exclusions before any git add/commit:
+git status -sb
+git ls-files .gitignore
+git check-ignore -v .gitignore config/vendor/ .env config/local.php Views/assets/uploads/recipes/test.jpg
+```
+
+Expected verification result: `git ls-files .gitignore` prints nothing, `git status -sb` stays clean (no `config/vendor/`, `.env`, or uploaded media listed), and `git check-ignore -v` confirms each path is ignored.
 
 ### Step 7: Open the Application & Optional Email Queue Worker
 Open the application in your browser (using `$appUrl = "http://localhost/HBFitness-Clean"`):
@@ -557,20 +599,16 @@ try {
   - Purchase quantity strictly bounded to **`1 <= quantity <= min(stock_quantity, 10)`** (integer only); authoritative totals computed server-side in integer minor units (cents) and persisted on `market_order` (`unit_price_snapshot`, `total_price_snapshot`).
   - **Historical Price Provenance:** New checkout orders record `price_source = 'checkout'` and `stock_deducted = 1` (immutable even if `listing.price` changes later). Migrated legacy orders record `price_source = 'legacy_migration'` (migration-time reference from current `listing.price`, not verified original checkout price) and `stock_deducted = 0` (cancelling ambiguous legacy orders does not manufacture stock).
   - **Lifecycle & Concurrency:** Consistent lock ordering (`listing` -> `market_order` `FOR UPDATE`) with bounded deadlock retry; DB-unique `market_order.idempotency_key` prevents duplicate checkout orders/double deductions; buyer/admin pending cancellation restores stock exactly once (`stock_restored = 1`); shipped-order cancellation does not auto-restore inventory because physical return is not tracked; completed orders are immutable.
-- **Existing-Install Upgrade & Rollback Restrictions:**
-  - **Fresh installations:** Follow Section 4, Step 3 (which imports `config/hbfitess.sql` and `0002`–`0005` in order).
-  - **Existing pre-0004 installations:** Create a verified backup first (Section 6), then apply `config/migrations/2026_12_23_0004_marketplace_images_stock.sql` using the `--defaults-extra-file` pattern from Section 4 (note: MariaDB DDL implicitly commits each stage).
-  - **Emergency rollback restriction:** `config/migrations/2026_12_23_0004_marketplace_images_stock_rollback.sql` is ONLY safe immediately after migration before any new images, multi-unit orders, checkout price snapshots, or `'unavailable'` statuses exist. After real usage, restore from a verified backup or use forward recovery.
+- **Canonical Installation:** Fresh installations import the single consolidated `config/hbfitess.sql` (Section 4, Step 3), which already includes the `0004` multi-image gallery and stock schema (`38` tables, `54` FKs, `6` recorded migrations). Always create a verified backup (Section 6) before making any schema changes on an existing database.
 
 ### Email Queue & Full Strict CSS CSP — Phase 3C (`E08` & `E09`)
-- **Historical & Fresh-Install Status:** Activated on the project leader's unified `hbfitess_db` (`2026_12_23_0005_email_queue`), bringing the unified database to **39 tables, 55 foreign keys, and 5 registered migrations (`0001–0005`)**. Fresh teammate installations activate `0005` automatically in Section 4, Step 3. Legacy pre-migration mode remains supported when `email_queue` is absent.
+- **Historical & Fresh-Install Status:** Consolidated into `config/hbfitess.sql` (`2026_12_23_0005_email_queue` + `2026_12_27_0006_drop_obsolete_passkey_table`), bringing the unified database to **38 tables, 54 foreign keys, and 6 registered migrations (`0001–0006`)**. Fresh teammate installations activate all 6 migrations automatically via the single `config/hbfitess.sql` import in Section 4, Step 3.
 - **MariaDB Database-Backed Email Queue (`E08`):**
   - **Hybrid Password Reset Policy:** Password reset emails remain **100% synchronous** via `Controllers/Services/MailService.php` (never persisted to `email_queue`), preserving the 150 ms SMTP preflight, 200 ms monotonic response padding, CSRF, rate limiting, and single-use SHA-256 30-minute tokens.
   - **Transactional Outbox (`Marketplace`, `Coaching`, `Events`):** Order confirmations (`mkt_ord_{id}`), coaching booking confirmations (`coach_bk_{id}_seq{N}`, preventing same-second rebooking collisions), and event registration confirmations (`evt_reg_{id}`) are enqueued atomically inside each module's existing PDO transaction via `Models/Shared/EmailQueueRepository.php` (zero Model-to-Controller dependencies; worker delivery orchestrated by `Controllers/Services/EmailQueueService.php` + `MailService.php`) with EN/AR plain-text templates, CRLF header-injection blocking, and DB-unique `idempotency_key`.
   - **CLI Worker (`Controllers/Commands/process_email_queue.php`):** CLI-only (returns HTTP `403` if accessed via web). Enforces strict argument bounds (`--limit=1..100`, `--sleep=1..30`, `--lease=2..60` minutes, `--max-loops=1..10000`, optional `--watch`, `--cleanup`). Uses atomic lock-token claiming (`claimed_by`/`locked_at`/`lock_token`), stale-lock recovery (providing **at-least-once** delivery; a crash after SMTP acceptance and before `markSent()` can cause a duplicate delivery upon lease recovery), ownership-verified completion, exponential backoff (`60s` / `120s`, max 3 automatic attempts), and expiry handling.
   - **Privacy & Retention Policy:** `body_text` is purged to `NULL` immediately upon `sent` or `expired` status; failed job payloads are retained for **7 days** (for bounded Admin retry) and purged via `--cleanup` (`purgeOldFailedPayloads(7)`), preserving `idempotency_key` and non-sensitive audit metadata. Purged or expired jobs cannot be manually retried.
   - **Backoffice Admin Dashboard (`index.php?action=admin_email_queue`):** Admin-only with CSRF-protected POST-only safe manual retry (`admin_email_queue_retry`, max 2 manual retries), masked recipient emails, redacted error summaries, and zero body/token exposure.
-  - **Existing-Install Upgrade & Rollback:** Back up first (Section 6), then apply `config/migrations/2026_12_23_0005_email_queue.sql` via `--defaults-extra-file`. `config/migrations/2026_12_23_0005_email_queue_rollback.sql` blocks rollback via `SIGNAL SQLSTATE '45000'` if any `email_queue` row exists (immediate pre-use rollback guard only).
 - **Full Strict CSS CSP (`E09`) & Sponsors Upload Hardening:**
   - Enforces `style-src-attr 'none'` across all Frontoffice and Backoffice routes with zero `'unsafe-inline'`, zero inline `style="..."` attributes, and zero `style.cssText` assignments (`Views/assets/css/csp_utilities.css` + validated CSSOM in `Views/assets/js/main.js`).
   - Hardened `Views/assets/uploads/sponsors/.htaccess` matches `Views/assets/uploads/marketplace/.htaccess` (blocking `.php`, `.phtml`, `.phar`, `.svg`, `.html`, `.js`, dotfiles, directory listing, and CGI execution) with explicit `.gitignore` portability exceptions (`!/uploads/sponsors/`, `/uploads/sponsors/*`, `!/uploads/sponsors/.htaccess`).
@@ -595,30 +633,26 @@ All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views fo
 
 ---
 
-## 10. Migration Reference (`0002`–`0005`), QR Check-in, and Academic Demo Kit
+## 10. Consolidated Schema Reference (`0001`–`0006`), QR Check-in, and Academic Demo Kit
 
-> **Fresh Install vs. Reference Notes:** For fresh installations, execute **Section 4, Step 3** (which applies `config/hbfitess.sql` and all four migrations `0002`–`0005` safely via `--defaults-extra-file`). The subsections below document what each migration activates, existing-install upgrade notes, and emergency rollback restrictions. The project leader's integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
+> **Single Canonical SQL File:** Fresh installations import only **`config/hbfitess.sql`** (Section 4, Step 3), which consolidates the base schema (`0001`) and all historical migrations (`0002`–`0006`) into one file (`38` tables, `54` FKs, `6` recorded migrations). The project leader's integrated workspace runs on `hbfitess_db` (`38` tables, `54` FKs, `6` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
 
-### Migration `0002` — Phase 8 Advanced Features (31 -> 36 tables, 43 -> 52 FKs)
+### Migration `0002` — Phase 8 Advanced Features
 - **Version ID:** `2026_12_13_0002_phase8_advanced_features`
 - **Features Activated:** `HB Points` (cycle-aware transactional net-balance policy: legitimate rebooking/re-registration restores at most 1 eligible reward without inflating totals), `HB Transformation Journey` (private-by-default goals & progress entries with inline editing), `Verified Coach Workflow`, and `Notification Center` (including Blog comment reply notifications).
-- **Upgrade / Emergency Rollback:** Existing pre-`0002` installations back up first (Section 6) and import `config/migrations/2026_12_13_0002_phase8_advanced_features.sql` using the `--defaults-extra-file` pattern from Section 4. Only use `config/migrations/2026_12_13_0002_phase8_advanced_features_rollback.sql` on an unused database immediately after testing (restores 31 tables / 43 FKs).
 
-### Migration `0003` — Event & Coaching QR Check-in (36 -> 37 tables, 52 -> 54 FKs)
+### Migration `0003` — Event & Coaching QR Check-in
 - **Version ID:** `2026_12_13_0003_qr_checkin`
 - **Features Activated:** Adds `qr_checkin_tokens` for Event Registration (`?action=my_qr_ticket&scope=event&id=...`) and Coaching Booking (`?action=my_qr_ticket&scope=session&id=...`) check-in passes:
   - **QR Generation (`Models/Shared/QrCodeEncoder.php`):** Pure-PHP ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Versions 1–6) rendering inline SVG locally with zero external APIs or paid dependencies.
   - **Browser Camera & Image Scanner (`Views/assets/js/qr-scanner.js` + `Views/assets/js/vendor/jsQR.js`):** Performs 100% local in-browser decoding via bundled Apache-2.0 `jsQR` (see `Views/assets/js/vendor/jsQR.LICENSE.txt`; zero frames uploaded externally). Provides **Start Scanner** / **Stop Scanner**, rear-camera preference (`facingMode: environment`), camera selector, local QR image-file decoding, and manual/handheld barcode-wedge fallback. Camera access requires a secure context (`https://` or `http://localhost`).
   - **Security Rules:** Opaque 256-bit random tokens stored as SHA-256 hashes (zero PII), strict 64-hex token parsing (never navigates to arbitrary URLs), scope/entity binding, expiry, immediate cancellation revocation, Admin/owning-Coach authorization, POST + CSRF enforcement, and transactional `FOR UPDATE` single-use idempotency.
-- **Upgrade / Emergency Rollback:** Existing pre-`0003` installations back up first (Section 6) and import `config/migrations/2026_12_13_0003_qr_checkin.sql` via `--defaults-extra-file`. Only use `config/migrations/2026_12_13_0003_qr_checkin_rollback.sql` on an unused database immediately after testing (restores 36 tables / 52 FKs).
 
-### Migrations `0004` & `0005` — Marketplace Images/Stock (`37 -> 38`) & Email Queue (`38 -> 39`)
-- **Version IDs:** `2026_12_23_0004_marketplace_images_stock` (38 tables / 55 FKs) and `2026_12_23_0005_email_queue` (39 tables / 55 FKs). See Section 8 for full feature details, upgrade precautions, and pre-use rollback guards.
+### Migrations `0004`–`0006` — Marketplace Images/Stock, Email Queue & Obsolete Passkey Cleanup
+- **Version IDs:** `2026_12_23_0004_marketplace_images_stock`, `2026_12_23_0005_email_queue`, and `2026_12_27_0006_drop_obsolete_passkey_table` (final unified schema: `38` tables, `54` FKs, `6` recorded migrations). See Section 8 for full feature details.
 
 ### Optional Academic Demo Kit Seeder (Local/Disposable Databases Only)
-Use the same `$targetDir` and `HBFITESS_DB_*` variables established in Section 4, Step 5:
+Use the same `$targetDir` and `HBFITESS_DB_*` variables established in Section 4, Step 5 (`Controllers/Commands/seed_academic_demo.php`):
 - Automatically copies the tracked original wrap photo (`Views/assets/images/demo/recipe_08_step_33_wrap.jpg`) into `Views/assets/uploads/recipes/recipe_08_step_33_wrap.jpg` and attaches it to the seeded `Turkey & Avocado Whole-Grain Wrap` recipe, plus seeds all 24 Marketplace demonstration listings with their tracked product-specific primary images, so teammates reproduce the full visual dataset on fresh installations without tracking ignored user uploads.
 
-- Verified end-to-end (registration, login, session regeneration, suspension revocation, step-up credential deletion, and password login compatibility) using a Chrome DevTools Protocol CTAP2 virtual platform authenticator.
-
-> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Migrations `0004` (Marketplace multi-image & stock, with `24/24` deployed product-specific demonstration images) and `0005` (Email Queue) are both activated on the project leader's canonical `hbfitess_db` (`39` tables, `55` FKs, `5` registered migrations) and included in the fresh-install procedure (Section 4, Step 3). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning, LAN smartphone Sponsor QR scanning, require local physical hardware (owner-verified PASS). All database access uses the single canonical PDO Singleton (`config/Database.php`) with single-file schema installation via `config/hbfitess.sql` (consolidating `0001`–`0006`: `38` tables, `54` FKs, `6` recorded migrations).
+> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning and LAN smartphone Sponsor QR scanning require local physical hardware. All database access uses the single canonical PDO Singleton (`config/Database.php`) with single-file schema installation via `config/hbfitess.sql` (consolidating `0001`–`0006`: `38` tables, `54` FKs, `6` recorded migrations).
