@@ -62,7 +62,7 @@ function getMarketCsrfToken() {
 
 async function apiRequest(resource, options = {}) {
   const [resourceName, ...queryParts] = resource.split("&");
-  const query = new URLSearchParams({ resource: resourceName });
+  const query = new URLSearchParams({ action: "market_api", resource: resourceName });
   queryParts.forEach((part) => {
     const [key, value] = part.split("=");
     query.set(key, value);
@@ -75,7 +75,7 @@ async function apiRequest(resource, options = {}) {
   if (method !== "GET") {
     headers["X-CSRF-Token"] = getMarketCsrfToken();
   }
-  const response = await fetch(`api.php?${query.toString()}`, {
+  const response = await fetch(`index.php?${query.toString()}`, {
     method,
     credentials: "same-origin",
     cache: "no-store",
@@ -755,7 +755,7 @@ document.getElementById("modal-gallery-upload-btn")?.addEventListener("click", a
   const fd = new FormData();
   for (const f of input.files) fd.append("images[]", f);
   try {
-    const resp = await fetch(`api.php?resource=listing_images&id=${lid}`, {
+    const resp = await fetch(`index.php?action=market_api&resource=listing_images&id=${lid}`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "X-CSRF-Token": getMarketCsrfToken(), "Accept": "application/json" },
