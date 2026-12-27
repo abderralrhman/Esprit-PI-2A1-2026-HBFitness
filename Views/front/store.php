@@ -29,15 +29,20 @@ ob_start();
             <?php endif; ?>
             <div class="detail-price">€<?= number_format($selectedListing['price'], 2, '.', ',') ?></div>
             <?php if ($selectedListing['status'] === 'Available'): ?>
-              <form class="reservation-form" method="post" action="index.php?page=store">
-                <input type="hidden" name="action" value="buy">
-                <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
-                <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
-                <label>Your name<input name="buyer_name" autocomplete="name" placeholder="Full name"></label>
-                <label>Your email<input name="buyer_email" type="text" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-                <button class="store-button" type="submit">Reserve item <span>→</span></button>
-                <small>Your reservation creates an order with “To process” status.</small>
-              </form>
+              <?php if ($currentUser instanceof User): ?>
+                <form class="reservation-form" method="post" action="index.php?page=store">
+                  <input type="hidden" name="action" value="buy">
+                  <input type="hidden" name="listing_id" value="<?= (int) $selectedListing['id'] ?>">
+                  <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <button class="store-button" type="submit">Reserve item <span>→</span></button>
+                  <small>Your reservation creates an order with “To process” status.</small>
+                </form>
+              <?php else: ?>
+                <div class="reservation-sign-in">
+                  <a class="store-button" href="index.php?action=login&amp;return=<?= rawurlencode('index.php?page=store&listing=' . (int) $selectedListing['id']) ?>">Log in to reserve item <span>→</span></a>
+                  <small>Sign in before placing a reservation.</small>
+                </div>
+              <?php endif; ?>
             <?php else: ?>
               <div class="unavailable-note">This item is no longer available.</div>
             <?php endif; ?>

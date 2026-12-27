@@ -518,6 +518,18 @@
     line-height: 1.5;
 }
 
+.reservation-sign-in {
+    display: grid;
+    max-width: 390px;
+    gap: 0.8rem;
+}
+
+.reservation-sign-in small {
+    color: var(--hb-silver);
+    font-size: 0.76rem;
+    line-height: 1.5;
+}
+
 .unavailable-note {
     padding: 0.8rem 1rem;
     border: 1px solid var(--hb-border);

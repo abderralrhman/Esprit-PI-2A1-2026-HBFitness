@@ -80,15 +80,27 @@ final class PageController
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'buy') {
             $listingId = filter_var($_POST['listing_id'] ?? null, FILTER_VALIDATE_INT);
-            $buyerName = trim((string) ($_POST['buyer_name'] ?? ''));
-            $buyerEmail = trim((string) ($_POST['buyer_email'] ?? ''));
             $token = (string) ($_POST['csrf_token'] ?? '');
+            $submissionError = null;
 
             if (!hash_equals((string) ($_SESSION['csrf_token'] ?? ''), $token)) {
-                $flashMessage = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
-            } elseif ($listingId === false || $listingId < 1 || $buyerName === '' || mb_strlen($buyerName) > 100 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
-                $flashMessage = ['type' => 'error', 'text' => 'Check your name and email address.'];
+                $submissionError = ['type' => 'error', 'text' => 'Your form has expired. Reload the page and try again.'];
+            } elseif (!($currentUser instanceof User)) {
+                $submissionError = ['type' => 'error', 'text' => 'Please sign in before reserving an item.'];
             } else {
+                $buyerName = $currentUser->getFullName();
+                $buyerEmail = $currentUser->getEmail();
+            }
+
+            if ($submissionError === null && (
+                $listingId === false ||
+                $listingId < 1 ||
+                $buyerName === '' ||
+                mb_strlen($buyerName) > 100 ||
+                !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)
+            )) {
+                $submissionError = ['type' => 'error', 'text' => 'Check your name and email address.'];
+            } elseif ($submissionError === null) {
                 try {
                     $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail);
                     $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
@@ -100,6 +112,9 @@ final class PageController
                 }
             }
 
+            if ($submissionError !== null) {
+                $flashMessage = $submissionError;
+            }
             $_SESSION['marketplace_flash'] = $flashMessage;
             $destination = 'index.php?page=store';
             if ($listingId !== false && $listingId > 0) {

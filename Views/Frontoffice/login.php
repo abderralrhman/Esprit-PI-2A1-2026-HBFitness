@@ -87,6 +87,9 @@ $needsSetup = $needsSetup ?? false;
             <!-- LOGIN FORM: STRICTLY EMAIL AND PASSWORD ONLY -->
             <form method="POST" action="index.php?action=login" data-validate="true" data-form-type="login" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <?php if (!empty($returnUrl ?? null)): ?>
+                    <input type="hidden" name="return_url" value="<?= htmlspecialchars($returnUrl, ENT_QUOTES, 'UTF-8') ?>">
+                <?php endif; ?>
 
                 <div class="mb-3">
                     <label for="email" class="hb-label">Email Address</label>
