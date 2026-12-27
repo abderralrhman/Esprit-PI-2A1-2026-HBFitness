@@ -20,10 +20,10 @@ ob_start();
                 >
             <?php endif; ?>
 
-            <h1><?= $escape($sponsor->getName()) ?></h1>
+            <h1><?= $escape(tr_content($sponsor->getName(), false)) ?></h1>
 
             <p class="text-silver">
-                Official Sponsor of HB FITNESS
+                <?= tr('Official Sponsor of HB FITNESS') ?>
             </p>
 
         </div>
@@ -32,25 +32,25 @@ ob_start();
 
         <div class="mb-4">
 
-            <h2 class="h5">Contact Information</h2>
+            <h2 class="h5"><?= tr('Contact Information') ?></h2>
 
             <?php if ($sponsor->getWebsite() !== null): ?>
                 <p>
-                    Website:
+                    <?= tr('Website:') ?>
                     <a
                         href="<?= $escape($sponsor->getWebsite()) ?>"
                         target="_blank"
                         rel="noopener noreferrer"
                     >
-                        Visit Website
+                        <?= tr('Visit Website') ?>
                     </a>
                 </p>
             <?php endif; ?>
 
             <?php if ($sponsor->getContactEmail() !== null): ?>
                 <p>
-                    Email:
-                    <a href="mailto:<?= $escape($sponsor->getContactEmail()) ?>">
+                    <?= tr('Email:') ?>
+                    <a href="mailto:<?= $escape($sponsor->getContactEmail()) ?>" class="hb-ltr-value">
                         <?= $escape($sponsor->getContactEmail()) ?>
                     </a>
                 </p>
@@ -62,12 +62,12 @@ ob_start();
 
         <div class="mt-4">
 
-            <h2 class="h4 mb-3">Sponsored Events</h2>
+            <h2 class="h4 mb-3"><?= tr('Sponsored Events') ?></h2>
 
             <?php if ($events === []): ?>
 
                 <p class="text-silver">
-                    No events are currently associated with this sponsor.
+                    <?= tr('No events are currently associated with this sponsor.') ?>
                 </p>
 
             <?php else: ?>
@@ -81,11 +81,11 @@ ob_start();
                             <div class="hb-card h-100">
 
                                 <h3 class="h5">
-                                    <?= $escape($event['title']) ?>
+                                    <?= $escape(tr_content($event['title'])) ?>
                                 </h3>
 
                                 <p>
-                                    <?= $escape($event['location']) ?>
+                                    <?= $escape(tr_content($event['location'], false)) ?>
                                 </p>
 
                                 <p class="text-silver">
@@ -96,7 +96,7 @@ ob_start();
                                     href="index.php?action=event&id=<?= (int) $event['id'] ?>"
                                     class="btn btn-hb-primary"
                                 >
-                                    View Event
+                                    <?= tr('View event') ?>
                                 </a>
 
                             </div>
@@ -114,7 +114,7 @@ ob_start();
         <div class="text-center mt-4">
 
             <a href="index.php?action=events" class="btn btn-hb-dark">
-                Explore All Events
+                <?= tr('Explore All Events') ?>
             </a>
 
         </div>
@@ -127,7 +127,7 @@ ob_start();
 
 $content = (string) ob_get_clean();
 
-$title = $sponsor->getName() . ' — HB FITNESS';
+$title = tr_content($sponsor->getName(), false) . ' — ' . tr('HB FITNESS');
 
 $currentPage = 'sponsor';
 

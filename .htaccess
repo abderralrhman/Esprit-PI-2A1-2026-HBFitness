@@ -1,0 +1,14 @@
+Options -Indexes
+
+# Block direct HTTP access to Composer manifests, hidden files, and SQL dumps at root
+<FilesMatch "^(\.|composer\.(json|lock)|.*\.sql)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Backward-compatible internal rewrite for existing canonical DB media paths
+    # stored as uploads/{marketplace,recipes,sponsors}/...
+    RewriteRule ^uploads/(marketplace|recipes|sponsors)/(.+)$ Views/assets/uploads/$1/$2 [L]
+</IfModule>

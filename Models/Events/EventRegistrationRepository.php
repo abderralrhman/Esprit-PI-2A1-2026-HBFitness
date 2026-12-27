@@ -52,7 +52,6 @@ final class EventRegistrationRepository
 
             // Transactional outbox: enqueue event registration confirmation inside the same locked transaction
             require_once __DIR__ . '/../Shared/EmailQueueRepository.php';
-            require_once __DIR__ . '/../../Services/EmailQueueService.php';
             $eqRepo = new EmailQueueRepository($this->db);
             if ($eqRepo->isReady() && $regId > 0) {
                 $uStmt = $this->db->prepare('SELECT email, full_name FROM users WHERE id = :id LIMIT 1');
@@ -60,7 +59,7 @@ final class EventRegistrationRepository
                 $uRow = $uStmt->fetch(PDO::FETCH_ASSOC);
                 if ($uRow && !empty($uRow['email'])) {
                     $locale = function_exists('current_language') ? current_language() : 'en';
-                    (new EmailQueueService($eqRepo))->enqueueEventRegistrationConfirmation(
+                    $eqRepo->enqueueEventRegistrationConfirmation(
                         $regId,
                         (string)$uRow['email'],
                         (string)$uRow['full_name'],

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../Models/Marketplace/MarketplaceRepository.php';
-require_once __DIR__ . '/../../Services/MarketplaceImageService.php';
+require_once __DIR__ . '/../Services/MarketplaceImageService.php';
 require_once __DIR__ . '/../User/AuthController.php';
 
 final class ApiController

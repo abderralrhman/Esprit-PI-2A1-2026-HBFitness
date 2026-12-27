@@ -38,7 +38,7 @@ ob_start();
                 <div class="small text-coral fw-semibold text-uppercase mb-1">
                     <?= $ticket['scope'] === 'event' ? tr('Event Check-in') : tr('Coaching Session Check-in') ?>
                 </div>
-                <h2 class="h5 text-white mb-1"><?= $e($ticket['title']) ?></h2>
+                <h2 class="h5 text-white mb-1"><?= $e(tr_content($ticket['title'])) ?></h2>
                 <div class="small text-silver mb-2">
                     <i class="fa-regular fa-clock me-1"></i><?= $e($ticket['starts_at']) ?>
                 </div>

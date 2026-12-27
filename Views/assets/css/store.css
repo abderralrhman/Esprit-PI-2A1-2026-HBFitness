@@ -438,6 +438,7 @@
 }
 
 .detail-visual {
+    position: relative;
     min-height: 390px;
     display: grid;
     place-items: center;
@@ -516,6 +517,53 @@
     color: var(--hb-silver);
     font-size: 0.76rem;
     line-height: 1.5;
+}
+
+.reservation-sign-in {
+    display: grid;
+    max-width: 390px;
+    gap: 0.8rem;
+}
+
+.reservation-sign-in small {
+    color: var(--hb-silver);
+    font-size: 0.76rem;
+    line-height: 1.5;
+}
+
+.product-art-link {
+    position: absolute;
+    inset: 0;
+}
+
+.product-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.product-photo-credit {
+    position: absolute;
+    z-index: 2;
+    right: 0.45rem;
+    bottom: 0.45rem;
+    max-width: calc(100% - 0.9rem);
+    overflow: hidden;
+    padding: 0.22rem 0.38rem;
+    border-radius: 5px;
+    background: rgba(14, 14, 17, 0.78);
+    color: #FFFFFF;
+    font-size: 0.58rem;
+    line-height: 1.3;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-photo-credit:hover {
+    color: #FFFFFF;
+    text-decoration: underline;
 }
 
 .unavailable-note {

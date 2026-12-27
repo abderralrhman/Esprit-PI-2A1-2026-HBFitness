@@ -38,7 +38,7 @@ ob_start();
                     <?php foreach ($recs['workouts'] as $w): ?>
                         <div class="py-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
                             <div>
-                                <div class="fw-semibold text-white"><?= $e($w['title']) ?></div>
+                                <div class="fw-semibold text-white"><?= $e(tr_content($w['title'])) ?></div>
                                 <small class="text-silver"><?= $e(tr((string)$w['level'])) ?> &middot; <?= $e(tr((string)$w['goal'])) ?> &middot; <?= (int)$w['duration_weeks'] ?> <?= tr('Weeks') ?></small>
                             </div>
                             <a href="index.php?action=workouts" class="btn btn-hb-outline btn-sm"><?= tr('Open') ?></a>
@@ -61,7 +61,7 @@ ob_start();
                     <?php foreach ($recs['recipes'] as $r): ?>
                         <div class="py-2 border-bottom border-secondary d-flex justify-content-between align-items-center">
                             <div>
-                                <a href="index.php?action=recipe_details&amp;id=<?= (int)$r['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e($r['title']) ?></a>
+                                <a href="index.php?action=recipe_details&amp;id=<?= (int)$r['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e(tr_content($r['title'])) ?></a>
                                 <div class="small text-silver"><?= $e(tr((string)$r['category'])) ?> &middot; <?= (int)$r['calories'] ?> <?= tr('kcal') ?> &middot; <?= (int)$r['prep_minutes'] ?> <?= tr('min') ?></div>
                             </div>
                             <a href="index.php?action=recipe_details&amp;id=<?= (int)$r['id'] ?>" class="btn btn-hb-outline btn-sm"><?= tr('View') ?></a>
@@ -84,15 +84,15 @@ ob_start();
                     <?php foreach ($data['upcoming_sessions'] as $s): ?>
                         <div class="py-2 border-bottom border-secondary">
                             <span class="hb-badge hb-badge-user me-1"><?= tr('Session') ?></span>
-                            <strong class="text-white"><?= $e($s['title']) ?></strong>
-                            <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($s['start_at']))) ?> &middot; <?= $e($s['coach_name']) ?></div>
+                            <strong class="text-white"><?= $e(tr_content($s['title'])) ?></strong>
+                            <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($s['start_at']))) ?> &middot; <?= $e(tr_name($s['coach_name'])) ?></div>
                         </div>
                     <?php endforeach; ?>
                     <?php foreach ($data['upcoming_events'] as $ev): ?>
                         <div class="py-2 border-bottom border-secondary">
                             <span class="hb-badge hb-badge-admin me-1"><?= tr('Event') ?></span>
-                            <a href="index.php?action=event&amp;id=<?= (int)$ev['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e($ev['title']) ?></a>
-                            <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($ev['event_date']))) ?> &middot; <?= $e($ev['location']) ?></div>
+                            <a href="index.php?action=event&amp;id=<?= (int)$ev['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e(tr_content($ev['title'])) ?></a>
+                            <div class="small text-silver"><?= $e(date('M j, Y H:i', strtotime($ev['event_date']))) ?> &middot; <?= $e(tr_content($ev['location'], false)) ?></div>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
@@ -111,8 +111,8 @@ ob_start();
                 <?php else: ?>
                     <?php foreach ($data['articles'] as $a): ?>
                         <div class="py-2 border-bottom border-secondary">
-                            <a href="index.php?action=article_details&amp;id=<?= (int)$a['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e($a['title']) ?></a>
-                            <div class="small text-silver"><?= $e($a['author_name']) ?> &middot; <?= (int)$a['reading_time_min'] ?> <?= tr('min read') ?></div>
+                            <a href="index.php?action=article_details&amp;id=<?= (int)$a['id'] ?>" class="fw-semibold text-white text-decoration-none"><?= $e(tr_content($a['title'])) ?></a>
+                            <div class="small text-silver"><?= $e(tr_name($a['author_name'])) ?> &middot; <?= (int)$a['reading_time_min'] ?> <?= tr('min read') ?></div>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -1,7 +1,7 @@
 <?php
 /**
  * Views/includes/navbar.php
- * Reusable Frontoffice Navigation Bar (User + Marketplace + Blog + Events)
+ * Clean Frontoffice Header + Accessible Expandable Navigation Drawer
  * Expects: $currentPage (string), $currentUser (?User|?array)
  */
 $currentPage = $currentPage ?? 'home';
@@ -20,147 +20,266 @@ if (is_object($currentUser) && method_exists($currentUser, 'getRoleName')) {
 $isAuthenticated = $currentUser !== null;
 $isActive        = static fn(string $page): string => $currentPage === $page ? 'active' : '';
 $isBlogActive    = in_array($currentPage, ['blog', 'articles', 'my_comments', 'saved_articles', 'create_article'], true) ? 'active' : '';
+$navDisplayName  = $navUserName !== null ? tr_name($navUserName) : '';
+$navInitial      = $navDisplayName !== '' ? mb_strtoupper(mb_substr($navDisplayName, 0, 1, 'UTF-8'), 'UTF-8') : 'H';
+$navProfileHref  = $navUserRole === 'admin' ? 'index.php?action=admin_profile' : 'index.php?action=profile';
+$navLogoutCsrf   = (string)($csrfToken ?? (function_exists('hb_csrf_token') ? hb_csrf_token() : ''));
 ?>
-<nav class="navbar navbar-expand-xl fo-navbar sticky-top">
+<header class="fo-navbar sticky-top">
     <div class="container-fluid px-3 px-xl-4">
-        <a class="navbar-brand d-flex align-items-center gap-2 text-white font-heading me-2" href="index.php?action=home">
-            <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="fo-brand-img">
-            <div>
-                <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
-                <small class="d-block eyebrow d-none d-xxl-block hb-fs-62"><?= tr('Train smart. Reuse more.') ?></small>
+        <div class="hb-header-bar">
+            <a class="navbar-brand d-flex align-items-center gap-2 text-white font-heading m-0" href="index.php?action=home">
+                <img src="Views/assets/images/hb-monogram.svg" alt="HB FITNESS" class="fo-brand-img">
+                <div>
+                    <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
+                    <small class="d-block eyebrow d-none d-sm-block hb-fs-62"><?= tr('Train smart. Reuse more.') ?></small>
+                </div>
+            </a>
+
+            <div class="hb-header-slogan" aria-label="<?= htmlspecialchars(tr('YOUR FITNESS. YOUR FUTURE.'), ENT_QUOTES, 'UTF-8') ?>">
+                <span class="hb-slogan-primary"><?= htmlspecialchars(tr('YOUR FITNESS.'), ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="hb-slogan-accent"><?= htmlspecialchars(tr('YOUR FUTURE.'), ENT_QUOTES, 'UTF-8') ?></span>
             </div>
-        </a>
 
-        <button class="navbar-toggler border-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#foNavMenu">
-            <i class="fa-solid fa-bars text-white"></i>
+            <div class="hb-header-actions">
+                <button type="button"
+                        id="hbDrawerOpenBtn"
+                        class="hb-drawer-toggle"
+                        aria-controls="hbNavDrawer"
+                        aria-expanded="false"
+                        aria-label="<?= htmlspecialchars(tr('Open navigation menu'), ENT_QUOTES, 'UTF-8') ?>">
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</header>
+
+<div id="hbDrawerBackdrop" class="hb-drawer-backdrop" hidden></div>
+
+<aside id="hbNavDrawer"
+       class="hb-nav-drawer"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="hbNavDrawerTitle"
+       hidden>
+    <div class="hb-drawer-header">
+        <div class="d-flex align-items-center gap-2">
+            <img src="Views/assets/images/hb-monogram.svg" alt="" class="hb-drawer-logo" aria-hidden="true">
+            <span id="hbNavDrawerTitle" class="font-heading fw-bold text-white hb-drawer-brand">
+                <span class="text-silver">HB</span> <span class="text-coral">FITNESS</span>
+            </span>
+        </div>
+        <button type="button"
+                id="hbDrawerCloseBtn"
+                class="hb-drawer-close"
+                aria-label="<?= htmlspecialchars(tr('Close navigation menu'), ENT_QUOTES, 'UTF-8') ?>">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
+    </div>
 
-        <div class="collapse navbar-collapse" id="foNavMenu">
-            <ul class="navbar-nav mx-auto gap-0 align-items-xl-center hb-fs-82">
-                <?php if (!$isAuthenticated): ?>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $isActive('home') ?>" href="index.php?action=home">
-                            <i class="fa-solid fa-house me-1"></i> <?= tr('Home') ?>
+    <div class="hb-drawer-lang-bar">
+        <span class="hb-drawer-lang-label">
+            <i class="fa-solid fa-globe text-coral" aria-hidden="true"></i>
+            <?= tr('Language') ?>
+        </span>
+        <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>" data-tour-target="front-language">
+            <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
+               lang="en" hreflang="en"
+               aria-label="<?= htmlspecialchars(tr('English'), ENT_QUOTES, 'UTF-8') ?>"
+               class="<?= current_language() === 'en' ? 'active' : '' ?>"
+               <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
+            <a href="<?= htmlspecialchars(language_switch_url('ar'), ENT_QUOTES, 'UTF-8') ?>"
+               lang="ar" hreflang="ar"
+               aria-label="<?= htmlspecialchars(tr('Arabic'), ENT_QUOTES, 'UTF-8') ?>"
+               class="<?= current_language() === 'ar' ? 'active' : '' ?>"
+               <?= current_language() === 'ar' ? 'aria-current="page"' : '' ?>>AR</a>
+        </div>
+    </div>
+
+    <?php if ($isAuthenticated && $navUserRole !== null): ?>
+        <div class="hb-drawer-user">
+            <span class="hb-avatar"><?= htmlspecialchars($navInitial, ENT_QUOTES, 'UTF-8') ?></span>
+            <div class="hb-drawer-user-meta">
+                <div class="hb-drawer-user-name"><?= htmlspecialchars($navDisplayName, ENT_QUOTES, 'UTF-8') ?></div>
+                <span class="hb-badge <?= $navUserRole === 'admin' ? 'hb-badge-admin' : ($navUserRole === 'coach' ? 'hb-badge-coach' : 'hb-badge-user') ?>">
+                    <?= htmlspecialchars(tr(ucfirst($navUserRole)), ENT_QUOTES, 'UTF-8') ?>
+                </span>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <nav class="hb-drawer-body" aria-label="<?= htmlspecialchars(tr('Main Navigation'), ENT_QUOTES, 'UTF-8') ?>">
+        <div class="hb-drawer-section">
+            <div class="hb-drawer-section-title"><?= tr('Main Navigation') ?></div>
+            <ul class="hb-drawer-list">
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('home') ?>" href="index.php?action=home">
+                        <i class="fa-solid fa-house" aria-hidden="true"></i>
+                        <span><?= tr('Home') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('store') ?>" href="index.php?action=store" data-tour-target="front-marketplace">
+                        <i class="fa-solid fa-shop" aria-hidden="true"></i>
+                        <span><?= tr('Marketplace') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= $isBlogActive ?>" href="index.php?action=blog" data-tour-target="front-blog">
+                        <i class="fa-solid fa-newspaper" aria-hidden="true"></i>
+                        <span><?= tr('Blog & Community') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('workouts') ?>" href="index.php?action=workouts" data-tour-target="front-workouts">
+                        <i class="fa-solid fa-dumbbell" aria-hidden="true"></i>
+                        <span><?= tr('Workout Programs') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('recipes') ?>" href="index.php?action=recipes" data-tour-target="front-recipes">
+                        <i class="fa-solid fa-utensils" aria-hidden="true"></i>
+                        <span><?= tr('Nutrition & Recipes') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('sessions') ?>" href="index.php?action=sessions" data-tour-target="front-sessions">
+                        <i class="fa-solid fa-person-running" aria-hidden="true"></i>
+                        <span><?= tr('Coaching Sessions') ?></span>
+                    </a>
+                </li>
+                <li>
+                    <a class="hb-drawer-link <?= in_array($currentPage, ['events', 'event'], true) ? 'active' : '' ?>" href="index.php?action=events" data-tour-target="front-events">
+                        <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                        <span><?= tr('Events') ?></span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="hb-drawer-section">
+            <div class="hb-drawer-section-title"><?= tr('HB FITNESS Hub') ?></div>
+            <ul class="hb-drawer-list">
+                <?php if ($isAuthenticated): ?>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('smart_dashboard') ?>" href="index.php?action=smart_dashboard">
+                            <i class="fa-solid fa-gauge text-coral" aria-hidden="true"></i>
+                            <span><?= tr('HB Smart Dashboard') ?></span>
                         </a>
                     </li>
                 <?php endif; ?>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isActive('store') ?>" href="index.php?action=store" data-tour-target="front-marketplace">
-                        <i class="fa-solid fa-shop me-1"></i> <?= tr('Marketplace') ?>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('hb_life') ?>" href="index.php?action=hb_life">
+                        <i class="fa-solid fa-heart-pulse text-coral" aria-hidden="true"></i>
+                        <span><?= tr('HB LIFE') ?></span>
                     </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isBlogActive ?>" href="index.php?action=blog" data-tour-target="front-blog">
-                        <i class="fa-solid fa-newspaper me-1"></i> <?= tr('Blog') ?>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('green_impact') ?>" href="index.php?action=green_impact">
+                        <i class="fa-solid fa-leaf text-success" aria-hidden="true"></i>
+                        <span><?= tr('HB Green Impact') ?></span>
                     </a>
                 </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isActive('workouts') ?>" href="index.php?action=workouts" data-tour-target="front-workouts">
-                        <i class="fa-solid fa-dumbbell me-1"></i> <?= tr('Workout Programs') ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isActive('recipes') ?>" href="index.php?action=recipes" data-tour-target="front-recipes">
-                        <i class="fa-solid fa-utensils me-1"></i> <?= tr('Nutrition & Recipes') ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= $isActive('sessions') ?>" href="index.php?action=sessions" data-tour-target="front-sessions">
-                        <i class="fa-solid fa-person-running me-1"></i> <?= tr('Coaching Sessions') ?>
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link <?= in_array($currentPage, ['events', 'event'], true) ? 'active' : '' ?>"
-                       href="index.php?action=events" data-tour-target="front-events">
-                        <i class="fa-solid fa-calendar-days me-1"></i> <?= tr('Events') ?>
-                    </a>
-                </li>
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle <?= in_array($currentPage, ['smart_dashboard', 'hb_life', 'green_impact', 'hb_points', 'transformation_journey', 'notifications', 'accessibility'], true) ? 'active' : '' ?>"
-                       href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        <i class="fa-solid fa-compass me-1"></i> <?= tr('Hub') ?>
-                    </a>
-                    <ul class="dropdown-menu dropdown-menu-dark">
-                        <?php if ($isAuthenticated): ?>
-                            <li><a class="dropdown-item <?= $isActive('smart_dashboard') ?>" href="index.php?action=smart_dashboard"><i class="fa-solid fa-gauge me-2 text-coral"></i> <?= tr('HB Smart Dashboard') ?></a></li>
-                        <?php endif; ?>
-                        <li><a class="dropdown-item <?= $isActive('hb_life') ?>" href="index.php?action=hb_life"><i class="fa-solid fa-heart-pulse me-2 text-coral"></i> <?= tr('HB LIFE') ?></a></li>
-                        <li><a class="dropdown-item <?= $isActive('green_impact') ?>" href="index.php?action=green_impact"><i class="fa-solid fa-leaf me-2 text-success"></i> <?= tr('HB Green Impact') ?></a></li>
-                        <?php if ($isAuthenticated): ?>
-                            <li><a class="dropdown-item <?= $isActive('hb_points') ?>" href="index.php?action=hb_points"><i class="fa-solid fa-award me-2 text-warning"></i> <?= tr('HB Points') ?></a></li>
-                            <li><a class="dropdown-item <?= $isActive('transformation_journey') ?>" href="index.php?action=transformation_journey"><i class="fa-solid fa-flag-checkered me-2 text-coral"></i> <?= tr('My Journey') ?></a></li>
-                            <li><a class="dropdown-item <?= $isActive('notifications') ?>" href="index.php?action=notifications"><i class="fa-solid fa-bell me-2 text-coral"></i> <?= tr('Notifications') ?></a></li>
-                        <?php endif; ?>
-                        <li><hr class="dropdown-divider border-secondary"></li>
-                        <li><a class="dropdown-item <?= $isActive('accessibility') ?>" href="index.php?action=accessibility"><i class="fa-solid fa-universal-access me-2 text-silver"></i> <?= tr('Accessibility Settings') ?></a></li>
-                    </ul>
-                </li>
-                <?php if ($navUserRole === 'coach'): ?>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle <?= in_array($currentPage, ['admin_sessions', 'admin_recipes'], true) ? 'active' : '' ?>"
-                           href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" data-tour-target="front-coach-tools">
-                            <i class="fa-solid fa-sliders me-1"></i> <?= tr('Coach Tools') ?>
+                <?php if ($isAuthenticated): ?>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('hb_points') ?>" href="index.php?action=hb_points">
+                            <i class="fa-solid fa-award text-warning" aria-hidden="true"></i>
+                            <span><?= tr('HB Points') ?></span>
                         </a>
-                        <ul class="dropdown-menu dropdown-menu-dark">
-                            <li>
-                                <a class="dropdown-item <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions" data-tour-target="front-coach-sessions">
-                                    <i class="fa-solid fa-calendar-check me-2 text-coral"></i> <?= tr('Manage Sessions') ?>
-                                </a>
-                            </li>
-                            <li>
-                                <a class="dropdown-item <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes" data-tour-target="front-coach-recipes">
-                                    <i class="fa-solid fa-carrot me-2 text-coral"></i> <?= tr('Manage Recipes') ?>
-                                </a>
-                            </li>
-                        </ul>
+                    </li>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('transformation_journey') ?>" href="index.php?action=transformation_journey">
+                            <i class="fa-solid fa-flag-checkered text-coral" aria-hidden="true"></i>
+                            <span><?= tr('My Journey') ?></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('notifications') ?>" href="index.php?action=notifications">
+                            <i class="fa-solid fa-bell text-coral" aria-hidden="true"></i>
+                            <span><?= tr('Notifications') ?></span>
+                        </a>
                     </li>
                 <?php endif; ?>
+                <li>
+                    <a class="hb-drawer-link <?= $isActive('accessibility') ?>" href="index.php?action=accessibility">
+                        <i class="fa-solid fa-universal-access text-silver" aria-hidden="true"></i>
+                        <span><?= tr('Accessibility Settings') ?></span>
+                    </a>
+                </li>
+            </ul>
+        </div>
 
-                
-                <?php if ($isAuthenticated && $navUserRole !== 'admin'): ?>
-                    <li class="nav-item">
-                        <a class="nav-link <?= $isActive('profile') ?>" href="index.php?action=profile" data-tour-target="front-profile">
-                            <i class="fa-solid fa-id-card me-1"></i> <?= tr('Profile') ?>
+        <?php if ($navUserRole === 'coach'): ?>
+            <div class="hb-drawer-section">
+                <div class="hb-drawer-section-title" data-tour-target="front-coach-tools"><?= tr('Coach Tools') ?></div>
+                <ul class="hb-drawer-list">
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('admin_sessions') ?>" href="index.php?action=coach_sessions" data-tour-target="front-coach-sessions">
+                            <i class="fa-solid fa-calendar-check text-coral" aria-hidden="true"></i>
+                            <span><?= tr('Manage Sessions') ?></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('admin_recipes') ?>" href="index.php?action=coach_recipes" data-tour-target="front-coach-recipes">
+                            <i class="fa-solid fa-carrot text-coral" aria-hidden="true"></i>
+                            <span><?= tr('Manage Recipes') ?></span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($navUserRole === 'admin'): ?>
+            <div class="hb-drawer-section">
+                <div class="hb-drawer-section-title"><?= tr('Administration') ?></div>
+                <ul class="hb-drawer-list">
+                    <li>
+                        <a class="hb-drawer-link" href="index.php?action=admin_dashboard">
+                            <i class="fa-solid fa-shield-halved text-coral" aria-hidden="true"></i>
+                            <span><?= tr('Admin Backoffice') ?></span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        <?php endif; ?>
+
+        <div class="hb-drawer-section">
+            <div class="hb-drawer-section-title"><?= tr('Account') ?></div>
+            <ul class="hb-drawer-list">
+                <?php if ($isAuthenticated): ?>
+                    <li>
+                        <a class="hb-drawer-link <?= in_array($currentPage, ['profile', 'edit_profile'], true) ? 'active' : '' ?>"
+                           href="<?= htmlspecialchars($navProfileHref, ENT_QUOTES, 'UTF-8') ?>"
+                           data-tour-target="front-profile">
+                            <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+                            <span><?= tr('My Profile') ?></span>
+                        </a>
+                    </li>
+                    <li>
+                        <form method="POST" action="index.php?action=logout" class="m-0">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($navLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                            <button type="submit" class="hb-drawer-link hb-drawer-logout w-100 text-start">
+                                <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+                                <span><?= tr('Logout') ?></span>
+                            </button>
+                        </form>
+                    </li>
+                <?php else: ?>
+                    <li>
+                        <a class="hb-drawer-link <?= $isActive('login') ?>" href="index.php?action=login">
+                            <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+                            <span><?= tr('Log In') ?></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="hb-drawer-link hb-drawer-cta <?= $isActive('register') ?>" href="index.php?action=register">
+                            <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+                            <span><?= tr('Register') ?></span>
                         </a>
                     </li>
                 <?php endif; ?>
             </ul>
-
-            <div class="d-flex align-items-center gap-2 mt-3 mt-xl-0 flex-shrink-0">
-                <?php if ($navUserRole !== null): ?>
-                    <span class="hb-badge <?= $navUserRole === 'admin' ? 'hb-badge-admin' : 'hb-badge-user' ?> d-none d-xxl-inline-flex">
-                        <i class="fa-solid fa-user-check"></i>
-                        <?= htmlspecialchars((string)$navUserName, ENT_QUOTES, 'UTF-8') ?>
-                        <?php if ($navUserRole === 'admin'): ?>
-                            (<?= htmlspecialchars(tr('Admin'), ENT_QUOTES, 'UTF-8') ?>)
-                        <?php endif; ?>
-                    </span>
-                <?php endif; ?>
-                <?php if ($isAuthenticated): ?>
-                    <?php $navLogoutCsrf = (string)($csrfToken ?? (function_exists('hb_csrf_token') ? hb_csrf_token() : '')); ?>
-                    <form method="POST" action="index.php?action=logout" class="d-inline m-0">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($navLogoutCsrf, ENT_QUOTES, 'UTF-8') ?>">
-                        <button type="submit" class="btn btn-hb-outline btn-sm">
-                            <i class="fa-solid fa-right-from-bracket me-1"></i> <?= tr('Logout') ?>
-                        </button>
-                    </form>
-                <?php else: ?>
-                    <a href="index.php?action=login" class="btn btn-hb-outline btn-sm">
-                        <i class="fa-solid fa-right-to-bracket me-1"></i> <?= tr('Login') ?>
-                    </a>
-                    <a href="index.php?action=register" class="btn btn-hb-primary btn-sm">
-                        <i class="fa-solid fa-user-plus me-1"></i> <?= tr('Register') ?>
-                    </a>
-                <?php endif; ?>
-                <div class="language-switch" role="group" aria-label="<?= htmlspecialchars(tr('Language'), ENT_QUOTES, 'UTF-8') ?>" data-tour-target="front-language">
-                    <a href="<?= htmlspecialchars(language_switch_url('en'), ENT_QUOTES, 'UTF-8') ?>"
-                       lang="en" hreflang="en" class="<?= current_language() === 'en' ? 'active' : '' ?>"
-                       <?= current_language() === 'en' ? 'aria-current="page"' : '' ?>>EN</a>
-                    <a href="<?= htmlspecialchars(language_switch_url('ar'), ENT_QUOTES, 'UTF-8') ?>"
-                       lang="ar" hreflang="ar" class="<?= current_language() === 'ar' ? 'active' : '' ?>"
-                       <?= current_language() === 'ar' ? 'aria-current="page"' : '' ?>><?= tr('Arabic') ?></a>
-                </div>
-            </div>
         </div>
-    </div>
-</nav>
+    </nav>
+</aside>
