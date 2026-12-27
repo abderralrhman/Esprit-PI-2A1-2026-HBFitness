@@ -287,20 +287,14 @@
 .product-art {
     position: relative;
     height: 190px;
-    display: grid;
-    place-items: center;
     overflow: hidden;
     background: radial-gradient(circle, rgba(145, 3, 41, 0.34), var(--hb-surface) 72%);
     text-decoration: none;
 }
 
-.product-art::before {
+.product-art-link {
     position: absolute;
-    width: 132px;
-    height: 132px;
-    border: 1px solid rgba(232, 64, 94, 0.25);
-    border-radius: 50%;
-    content: "";
+    inset: 0;
 }
 
 .product-art-1 { background: radial-gradient(circle, rgba(145, 3, 41, 0.3), #171418 72%); }
@@ -308,20 +302,20 @@
 .product-art-3 { background: radial-gradient(circle, rgba(122, 76, 35, 0.32), #171411 72%); }
 .product-art-4 { background: radial-gradient(circle, rgba(83, 54, 105, 0.38), #141116 72%); }
 
-.product-art-icon {
-    position: relative;
-    z-index: 1;
-    font-size: 62px;
-    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
-    transition: transform 0.2s ease;
+.product-art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
-.product-card:hover .product-art-icon {
-    transform: scale(1.08) rotate(-4deg);
+.product-card:hover .product-art img {
+    filter: brightness(1.08);
 }
 
 .product-art-tag {
     position: absolute;
+    z-index: 1;
     top: 0.75rem;
     left: 0.75rem;
     padding: 0.35rem 0.55rem;
@@ -330,6 +324,29 @@
     background: rgba(14, 14, 17, 0.88);
     color: var(--hb-silver);
     font-size: 0.72rem;
+}
+
+.product-photo-credit {
+    position: absolute;
+    z-index: 2;
+    right: 0.45rem;
+    bottom: 0.45rem;
+    max-width: calc(100% - 0.9rem);
+    overflow: hidden;
+    padding: 0.22rem 0.38rem;
+    border-radius: 5px;
+    background: rgba(14, 14, 17, 0.78);
+    color: #FFFFFF;
+    font-size: 0.58rem;
+    line-height: 1.3;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-photo-credit:hover {
+    color: #FFFFFF;
+    text-decoration: underline;
 }
 
 .product-card-body {
@@ -438,18 +455,19 @@
 }
 
 .detail-visual {
-    min-height: 390px;
-    display: grid;
-    place-items: center;
+    position: relative;
+    height: 390px;
     overflow: hidden;
     border: 1px solid var(--hb-border);
     border-radius: var(--hb-radius);
     background: radial-gradient(circle, rgba(145, 3, 41, 0.38) 0 32%, var(--hb-charcoal) 75%);
 }
 
-.detail-visual span {
-    font-size: 125px;
-    filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.4));
+.detail-visual img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 .detail-copy {
@@ -820,11 +838,7 @@
     }
 
     .detail-visual {
-        min-height: 280px;
-    }
-
-    .detail-visual span {
-        font-size: 95px;
+        height: 280px;
     }
 
     .detail-copy h1 {

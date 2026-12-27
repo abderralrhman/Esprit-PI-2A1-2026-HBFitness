@@ -512,6 +512,7 @@ final class MarketplaceRepository
     {
         $category = $row['category'] ?? 'Uncategorized';
         $presentation = self::categoryPresentation($category);
+        $image = self::listingImage($row['title'], $category);
 
         return [
             'id' => (int) $row['id'],
@@ -524,8 +525,96 @@ final class MarketplaceRepository
             'condition' => self::conditionLabel($row['item_condition'] ?? 'Good'),
             'status' => self::listingStatusFromDatabase($row['status']),
             'icon' => $presentation['icon'],
+            'image' => 'Views/assets/images/marketplace/' . $image['file'],
+            'imageCredit' => $image['credit'],
+            'imageSource' => $image['source'],
             'date' => date('Y-m-d', strtotime($row['created_at'])),
         ];
+    }
+
+    private static function listingImage(string $title, string $category): array
+    {
+        $title = mb_strtolower($title);
+        $photos = [
+            'creatine' => [
+                'file' => 'creatine-photo.avif',
+                'credit' => 'User-provided image',
+                'source' => '',
+            ],
+            'protein-powder' => [
+                'file' => 'protein-powder-photo-user.jpg',
+                'credit' => 'User-provided image',
+                'source' => '',
+            ],
+            'lifting-chalk' => [
+                'file' => 'lifting-chalk-photo.jpg',
+                'credit' => 'Photo by Vanity Studios · CC BY 2.0',
+                'source' => 'https://www.flickr.com/photos/149481436@N03/35263804916/',
+            ],
+            'massage-gun' => [
+                'file' => 'massage-gun-photo.jpg',
+                'credit' => 'Photo by Tracey98 · CC BY 4.0',
+                'source' => 'https://commons.wikimedia.org/wiki/File:Physion_Massage_Gun.jpg',
+            ],
+            'heavy-bag' => [
+                'file' => 'heavy-bag-photo.jpg',
+                'credit' => 'Photo by Aditya Oberai · CC BY-SA 4.0',
+                'source' => 'https://commons.wikimedia.org/wiki/File:Punching_Bag.jpg',
+            ],
+            'resistance-bands' => [
+                'file' => 'resistance-bands-photo.png',
+                'credit' => 'Photo by Tiia Monto · CC BY-SA 4.0',
+                'source' => 'https://commons.wikimedia.org/wiki/File:Strength_band.png',
+            ],
+            'yoga-mat' => [
+                'file' => 'yoga-mat-photo.png',
+                'credit' => 'Photo by Sha89sha · CC0 1.0',
+                'source' => 'https://commons.wikimedia.org/wiki/File:Cotton_Yoga_Mats.png',
+            ],
+            'dumbbells' => [
+                'file' => 'dumbbells-photo.jpg',
+                'credit' => 'Photo by Dajo767 · Public domain',
+                'source' => 'https://commons.wikimedia.org/wiki/File:A_pair_of_dumbbells.jpeg',
+            ],
+        ];
+        $matches = [
+            'creatine' => 'creatine',
+            'protein powder' => 'protein-powder',
+            'protein' => 'protein-powder',
+            'lifting chalk' => 'lifting-chalk',
+            'chalk' => 'lifting-chalk',
+            'massage gun' => 'massage-gun',
+            'percussion' => 'massage-gun',
+            'heavy bag' => 'heavy-bag',
+            'boxing' => 'heavy-bag',
+            'resistance band' => 'resistance-bands',
+            'yoga mat' => 'yoga-mat',
+            'cork yoga' => 'yoga-mat',
+            'dumbbell' => 'dumbbells',
+            'haltère' => 'dumbbells',
+        ];
+        foreach ($matches as $keyword => $photo) {
+            if (str_contains($title, $keyword)) {
+                return $photos[$photo];
+            }
+        }
+
+        $photo = match ($category) {
+            'Strength Training', 'Musculation' => 'dumbbells',
+            'Yoga & Wellness', 'Yoga & bien-être' => 'yoga-mat',
+            'Accessories', 'Accessoires' => 'resistance-bands',
+            'Boxing & Combat' => 'heavy-bag',
+            'Recovery & Mobility' => 'massage-gun',
+            default => null,
+        };
+
+        return $photo !== null
+            ? $photos[$photo]
+            : [
+                'file' => 'generic-equipment.svg',
+                'credit' => 'HB FITNESS original illustration',
+                'source' => '',
+            ];
     }
 
     private static function listingStatusFromDatabase(string $status): string

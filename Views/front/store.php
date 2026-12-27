@@ -17,7 +17,12 @@ ob_start();
       <section class="product-detail">
         <a class="back-link" href="index.php?page=store">← Back to store</a>
         <div class="detail-grid">
-          <div class="detail-visual"><span><?= $escape($selectedListing['icon']) ?></span></div>
+          <div class="detail-visual">
+            <img src="<?= $escape($selectedListing['image']) ?>" alt="<?= $escape($selectedListing['title']) ?>">
+            <?php if ($selectedListing['imageSource'] !== ''): ?>
+              <a class="product-photo-credit" href="<?= $escape($selectedListing['imageSource']) ?>" target="_blank" rel="noopener noreferrer"><?= $escape($selectedListing['imageCredit']) ?></a>
+            <?php endif; ?>
+          </div>
           <div class="detail-copy">
             <span class="product-category"><?= $escape($selectedListing['categoryLabel']) ?></span>
             <h1><?= $escape($selectedListing['title']) ?></h1>
@@ -147,9 +152,15 @@ ob_start();
           <div class="product-grid">
             <?php foreach ($listings as $index => $listing): ?>
               <article class="product-card">
-                <a class="product-art product-art-<?= $index % 5 ?>" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="View <?= $escape($listing['title']) ?>">
-                  <span class="product-art-icon"><?= $escape($listing['icon']) ?></span><span class="product-art-tag"><?= $escape($listing['condition']) ?></span>
-                </a>
+                <div class="product-art product-art-<?= $index % 5 ?>">
+                  <a class="product-art-link" href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>" aria-label="View <?= $escape($listing['title']) ?>">
+                    <img src="<?= $escape($listing['image']) ?>" alt="">
+                  </a>
+                  <span class="product-art-tag"><?= $escape($listing['condition']) ?></span>
+                  <?php if ($listing['imageSource'] !== ''): ?>
+                    <a class="product-photo-credit" href="<?= $escape($listing['imageSource']) ?>" target="_blank" rel="noopener noreferrer"><?= $escape($listing['imageCredit']) ?></a>
+                  <?php endif; ?>
+                </div>
                 <div class="product-card-body">
                   <span class="product-category"><?= $escape($listing['categoryLabel']) ?></span>
                   <h3><a href="index.php?page=store&amp;listing=<?= (int) $listing['id'] ?>"><?= $escape($listing['title']) ?></a></h3>

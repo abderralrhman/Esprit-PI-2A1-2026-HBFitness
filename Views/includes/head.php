@@ -22,5 +22,5 @@ $isAdminLayout = $isAdminLayout ?? false;
 <link href="Views/assets/css/frontoffice.css?v=2" rel="stylesheet">
 <?php endif; ?>
 <?php if (($currentPage ?? '') === 'store'): ?>
-<link href="Views/assets/css/store.css?v=1" rel="stylesheet">
+<link href="Views/assets/css/store.css?v=2" rel="stylesheet">
 <?php endif; ?>
