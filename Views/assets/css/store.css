@@ -1016,3 +1016,9 @@
     .basket-item-price { grid-column: 2; grid-row: 2; }
     .basket-remove { grid-column: 3; grid-row: 1; }
 }
+
+.basket-qty-form { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.55rem; }
+.basket-qty-label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--hb-silver); margin: 0; }
+.basket-qty-label input { width: 58px; padding: 0.25rem 0.4rem; border: 1px solid var(--hb-border); border-radius: 6px; background: var(--hb-charcoal); color: #FFFFFF; font-size: 0.82rem; }
+.basket-qty-btn { padding: 0.25rem 0.6rem; border: 1px solid var(--hb-border-accent); border-radius: 6px; background: transparent; color: #FFFFFF; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+.basket-qty-btn:hover { border-color: var(--hb-coral); color: var(--hb-coral); }

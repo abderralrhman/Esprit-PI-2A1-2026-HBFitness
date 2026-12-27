@@ -121,8 +121,18 @@ ob_start();
                     <span class="product-category"><?= $escape(tr($bItem['categoryLabel'])) ?></span>
                     <h2><a href="index.php?page=store&amp;listing=<?= (int)$bItem['id'] ?>"><?= $escape(tr_content($bItem['title'])) ?></a></h2>
                     <p><?= $escape(tr($bItem['condition'])) ?> · <?= tr('Listed by') ?> <?= $escape(tr_name($bItem['seller'])) ?></p>
+                    <form class="basket-qty-form" method="post" action="index.php?page=store&amp;basket=1">
+                      <input type="hidden" name="action" value="update_basket_qty">
+                      <input type="hidden" name="listing_id" value="<?= (int)$bItem['id'] ?>">
+                      <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                      <label class="basket-qty-label">
+                        <span><?= tr('Qty') ?></span>
+                        <input type="number" name="quantity" value="<?= (int)($bItem['basketQty'] ?? 1) ?>" min="1" max="<?= (int)($bItem['basketMaxQty'] ?? 1) ?>" step="1" required>
+                      </label>
+                      <button class="basket-qty-btn" type="submit"><?= tr('Update') ?></button>
+                    </form>
                   </div>
-                  <strong class="basket-item-price">€<?= number_format((float)$bItem['price'], 2, '.', ',') ?></strong>
+                  <strong class="basket-item-price">€<?= number_format((float)($bItem['basketLineTotal'] ?? $bItem['price']), 2, '.', ',') ?></strong>
                   <form method="post" action="index.php?page=store&amp;basket=1">
                     <input type="hidden" name="action" value="remove_basket">
                     <input type="hidden" name="listing_id" value="<?= (int)$bItem['id'] ?>">
@@ -150,6 +160,7 @@ ob_start();
                 <form method="post" action="index.php?page=store&amp;basket=1">
                   <input type="hidden" name="action" value="checkout_basket">
                   <input type="hidden" name="csrf_token" value="<?= $escape($csrfToken) ?>">
+                  <input type="hidden" name="checkout_token" value="<?= $escape($checkoutToken ?? '') ?>">
                   <button class="store-button basket-checkout" type="submit"><?= tr('Checkout basket') ?> <span>→</span></button>
                 </form>
               <?php else: ?>
