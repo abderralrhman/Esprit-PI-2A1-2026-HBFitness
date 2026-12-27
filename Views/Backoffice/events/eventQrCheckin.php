@@ -39,7 +39,11 @@ $qrConfig = [
 ];
 
 ob_start();
-require __DIR__ . '/../shared/qrScanner.php';
+?>
+<div class="event-qr-checkin">
+    <?php require __DIR__ . '/../shared/qrScanner.php'; ?>
+</div>
+<?php
 $content     = (string)ob_get_clean();
 $title       = tr('Event QR Check-in') . ' — ' . tr('HB FITNESS');
 $pageHeading = tr('Event QR Check-in');

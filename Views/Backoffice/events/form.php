@@ -45,7 +45,7 @@ ob_start();
                            id="event-<?= $field ?>" name="<?= $field ?>" type="<?= $type ?>"
                            value="<?= $escape($values[$field]) ?>" aria-describedby="event-<?= $field ?>-error"
                            <?= $error !== '' ? 'aria-invalid="true"' : '' ?> required
-                           <?php if ($type === 'text'): ?>data-max-characters="180"<?php endif; ?>
+                           <?php if ($type === 'text'): ?>maxlength="180" data-max-characters="180"<?php endif; ?>
                            <?php if ($type === 'datetime-local'): ?>step="1" min="1000-01-01T00:00" max="9999-12-31T23:59:59"<?php endif; ?>
                            <?php if ($type === 'number'): ?>step="1" min="0" max="4294967295"<?php endif; ?>>
                 <?php endif; ?>
@@ -58,7 +58,7 @@ ob_start();
         </div>
     </form>
 </div>
-<script src="Views/assets/js/events-sponsors.js" defer></script>
+<script src="Views/assets/js/events-sponsors.js?v=4" defer></script>
 <?php
 $content = (string) ob_get_clean();
 $title = $pageHeading . ' — HB FITNESS';

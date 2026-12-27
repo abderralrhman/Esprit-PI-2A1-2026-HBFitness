@@ -400,10 +400,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 const lLen = [...(loc?.value.trim() || '')].length;
                 check(loc, (lLen >= 1 && lLen <= 180) ? '' : t('Fill in this field.'));
                 const dt = form.querySelector('[name="event_date"]');
-                check(dt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dt?.value.trim() || '') ? '' : t('Choose a valid start date and time.'));
+                const dateValue = dt?.value.trim() || '';
+                let dateMessage = '';
+                if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dateValue)) {
+                    dateMessage = t('Choose a valid start date and time.');
+                } else if (new Date(dateValue).getTime() <= Date.now()) {
+                    dateMessage = t('The event must start in the future.');
+                }
+                check(dt, dateMessage);
                 intInRange(form.querySelector('[name="capacity"]'), 1, 10000, t('Enter a whole number from 1 to 4294967295.'));
                 const desc = form.querySelector('[name="description"]');
-                check(desc, (desc?.value.trim() || '').length >= 1 ? '' : t('Fill in this field.'));
+                const description = desc?.value.trim() || '';
+                let descriptionMessage = '';
+                if (description === '') {
+                    descriptionMessage = t('Fill in this field.');
+                } else if (new TextEncoder().encode(description).length > 65535) {
+                    descriptionMessage = t('Use at most 65,535 bytes.');
+                }
+                check(desc, descriptionMessage);
             } else if (kind === 'sponsor') {
                 const name = form.querySelector('[name="name"]');
                 const nLen = [...(name?.value.trim() || '')].length;

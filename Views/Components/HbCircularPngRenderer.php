@@ -14,9 +14,9 @@ final class HbCircularPngRenderer
 {
     private const QUIET_ZONE = 4;
 
-    private const DARK_COLOR = '#7E1D49';
-    private const LIGHT_COLOR = '#FFF4F8';
-    private const BORDER_COLOR = '#E8B5CB';
+    private const DARK_COLOR = '#910329';
+    private const LIGHT_COLOR = '#FFFFFF';
+    private const BORDER_COLOR = '#E8405E';
 
     /**
      * Generate a branded circular QR code as PNG.
@@ -131,22 +131,22 @@ final class HbCircularPngRenderer
         $background = imagecolorallocate(
             $image,
             255,
-            244,
-            248
+            255,
+            255
         );
 
         $border = imagecolorallocate(
             $image,
             232,
-            181,
-            203
+            64,
+            94
         );
 
         $structuralColor = imagecolorallocate(
             $image,
-            126,
-            29,
-            73
+            145,
+            3,
+            41
         );
 
         // Background.
@@ -373,7 +373,7 @@ final class HbCircularPngRenderer
     }
 
     /**
-     * Generate a diagonal Burgundy gradient.
+     * Generate a diagonal HB crimson gradient.
      */
     private function getGradientColor(
         GdImage $image,
@@ -382,8 +382,8 @@ final class HbCircularPngRenderer
         int $size
     ): int {
 
-        $start = [143, 36, 87];
-        $end = [100, 22, 56];
+        $start = [145, 3, 41];
+        $end = [90, 2, 25];
 
         $factor = min(
             1,

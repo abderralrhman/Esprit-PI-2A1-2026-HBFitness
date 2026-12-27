@@ -220,6 +220,7 @@ $clientTranslationKeys = [
     'Input exceeds the maximum allowed length.',
     'Use at most 65,535 bytes.',
     'Enter a whole number from 1 to 4294967295.',
+    'Enter a whole number from 0 to 4294967295.',
     'The event must start in the future.',
     'Enter an HTTP or HTTPS URL.',
     'Enter a path to an image under Views/assets/images/.',
@@ -266,9 +267,9 @@ $clientTranslations = array_combine($clientTranslationKeys, array_map('tr', $cli
 <link href="Views/assets/css/style.css?v=5" rel="stylesheet">
 <link href="Views/assets/css/csp_utilities.css?v=1" rel="stylesheet">
 <?php if ($isAdminLayout): ?>
-<link href="Views/assets/css/backoffice.css?v=6" rel="stylesheet">
+<link href="Views/assets/css/backoffice.css?v=7" rel="stylesheet">
 <?php else: ?>
-<link href="Views/assets/css/frontoffice.css?v=7" rel="stylesheet">
+<link href="Views/assets/css/frontoffice.css?v=8" rel="stylesheet">
 <?php endif; ?>
 <link href="Views/assets/css/blog.css?v=4" rel="stylesheet">
 <link href="Views/assets/css/site-tour.css?v=1" rel="stylesheet">

@@ -17,8 +17,8 @@ document.querySelectorAll('form[data-module4-validate]').forEach((form) => {
         if (input.name === 'description' && new TextEncoder().encode(value).length > 65535) {
             return t('Use at most 65,535 bytes.');
         }
-        if (input.name === 'capacity' && (!/^\d{1,10}$/.test(value) || Number(value) < 1 || Number(value) > 4294967295)) {
-            return t('Enter a whole number from 1 to 4294967295.');
+        if (input.name === 'capacity' && (!/^\d{1,10}$/.test(value) || Number(value) < 0 || Number(value) > 4294967295)) {
+            return t('Enter a whole number from 0 to 4294967295.');
         }
         if (input.name === 'event_date' && value !== '') {
             if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {

@@ -152,6 +152,12 @@ final class EventController
         $date = $this->parseEventDate($values['event_date']);
         if ($date === null) {
             $errors['event_date'] ??= 'Enter a valid event date and time in Tunis local time.';
+        } elseif ($id === 0) {
+            $timezone = new DateTimeZone(Event::TIMEZONE);
+            $eventDate = new DateTimeImmutable($date, $timezone);
+            if ($eventDate <= new DateTimeImmutable('now', $timezone)) {
+                $errors['event_date'] ??= 'The event must start in the future.';
+            }
         }
         $capacity = EventModuleRequest::unsignedInt($values['capacity']);
         if ($capacity === null) {
