@@ -86,3 +86,49 @@ document.querySelectorAll('form[data-module4-validate]').forEach((form) => {
         form.querySelectorAll('button[type="submit"]').forEach((b) => { b.disabled = true; });
     });
 });
+
+const eventsExplorer = document.querySelector('[data-events-explorer]');
+
+if (eventsExplorer) {
+    const eventCards = [...eventsExplorer.querySelectorAll('[data-event-card]')];
+    const filterButtons = [...eventsExplorer.querySelectorAll('[data-event-filter]')];
+    const searchInput = eventsExplorer.querySelector('[data-event-search]');
+    const visibleCount = eventsExplorer.querySelector('[data-events-visible-count]');
+    const emptyState = eventsExplorer.querySelector('[data-events-empty]');
+    let activeFilter = 'all';
+
+    function updateEvents() {
+        const query = searchInput.value.trim().toLocaleLowerCase();
+        let visible = 0;
+
+        eventCards.forEach((card) => {
+            const matchesFilter = activeFilter === 'all' || card.dataset.eventState === activeFilter;
+            const matchesSearch = card.dataset.eventSearch.toLocaleLowerCase().includes(query);
+            const showCard = matchesFilter && matchesSearch;
+
+            card.hidden = !showCard;
+            if (showCard) {
+                visible += 1;
+            }
+        });
+
+        visibleCount.textContent = String(visible);
+        if (emptyState) {
+            emptyState.hidden = visible > 0;
+        }
+    }
+
+    filterButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            activeFilter = button.dataset.eventFilter;
+            filterButtons.forEach((filterButton) => {
+                const isActive = filterButton === button;
+                filterButton.classList.toggle('is-active', isActive);
+                filterButton.setAttribute('aria-pressed', String(isActive));
+            });
+            updateEvents();
+        });
+    });
+
+    searchInput.addEventListener('input', updateEvents);
+}
