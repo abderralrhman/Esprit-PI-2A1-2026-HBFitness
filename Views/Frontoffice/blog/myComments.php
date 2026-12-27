@@ -8,10 +8,10 @@ ob_start();
 <section class="container py-5">
     <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4 reveal">
         <div>
-            <span class="text-coral small fw-bold text-uppercase" style="letter-spacing:0.1em;"><?= tr('Your Activity') ?></span>
+            <span class="text-coral small fw-bold text-uppercase hb-ls-10"><?= tr('Your Activity') ?></span>
             <h1 class="h2 mb-1"><?= tr('My Comments') ?></h1>
             <p class="text-silver mb-0">
-                <?= tr('You have published') ?> <?= count($comments) ?> <?= tr('comment') ?><?= count($comments) === 1 ? '' : 's' ?> <?= tr('across HB FITNESS articles.') ?>
+                <?= tr('You have published') ?> <?= count($comments) ?> <?= tr(count($comments) === 1 ? 'comment' : 'comments') ?> <?= tr('across HB FITNESS articles.') ?>
             </p>
         </div>
         <a href="index.php?action=articles" class="btn btn-hb-outline btn-sm">
@@ -34,7 +34,7 @@ ob_start();
                         <div>
                             <span class="small text-muted-hb"><?= tr('On Article:') ?></span>
                             <a href="index.php?action=article_details&id=<?= $comment->getArticleId() ?>" class="fw-semibold ms-1">
-                                <?= htmlspecialchars($comment->getArticleTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                <?= htmlspecialchars(tr_content($comment->getArticleTitle()), ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         </div>
                         <span class="small text-muted-hb">
@@ -43,8 +43,8 @@ ob_start();
                         </span>
                     </div>
 
-                    <p class="text-silver mb-3" style="white-space:pre-line;">
-                        <?= htmlspecialchars($comment->getContent(), ENT_QUOTES, 'UTF-8') ?>
+                    <p class="text-silver mb-3 hb-pre-line">
+                        <?= htmlspecialchars(tr_content($comment->getContent()), ENT_QUOTES, 'UTF-8') ?>
                     </p>
 
                     <div class="d-flex gap-2">

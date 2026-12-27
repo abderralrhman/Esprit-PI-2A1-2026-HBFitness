@@ -5,7 +5,12 @@ ob_start();
 <div class="hb-card">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
         <h1 class="h4 mb-0"><?= tr('Participants for') ?> <?= $escape($event->getTitle()) ?></h1>
-        <a class="btn btn-hb-dark" href="index.php?action=admin_events"><?= tr('Back to events') ?></a>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-hb-primary btn-sm" href="index.php?action=admin_event_qr_checkin&amp;event_id=<?= (int)$event->getId() ?>">
+                <i class="fa-solid fa-qrcode me-1"></i><?= tr('Event QR Check-in') ?>
+            </a>
+            <a class="btn btn-hb-dark btn-sm" href="index.php?action=admin_events"><?= tr('Back to events') ?></a>
+        </div>
     </div>
     <?php if ($participants === []): ?>
         <p class="mb-0"><?= tr('This event has no registrations.') ?></p>

@@ -37,10 +37,14 @@ $buildMyArticlesUrl = static function (array $overrides = []) use ($profileActio
     }
     return 'index.php?' . http_build_query($params) . '#hbProfileBlogActivity';
 };
-$returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : 'profile_articles';
+$isAdminProfileContext = ($profileAction === 'admin_profile');
+$returnParam           = $isAdminProfileContext ? 'admin_profile_articles' : 'profile_articles';
+$articleDetailsAction  = $isAdminProfileContext ? 'admin_article_details' : 'article_details';
+$articlePreviewAction  = $isAdminProfileContext ? 'admin_article_preview' : 'article_preview';
+$articleReturnSuffix   = $isAdminProfileContext ? '&return_to=admin_profile_articles' : '';
 ?>
-<section class="hb-card mx-auto mt-4" style="max-width:960px;" id="hbProfileBlogActivity" aria-labelledby="hbBlogActivityHeading">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3" style="border-bottom:1px solid var(--hb-border);">
+<section class="hb-card mx-auto mt-4 hb-mw-960" id="hbProfileBlogActivity" aria-labelledby="hbBlogActivityHeading">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 hb-border-b">
         <div>
             <div class="eyebrow mb-1"><?= tr('Personal Reading & Engagement') ?></div>
             <h2 class="h4 mb-0" id="hbBlogActivityHeading">
@@ -109,23 +113,23 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                 ?>
                 <div class="col-md-6" data-activity-card="liked" data-article-id="<?= $art->getId() ?>">
                     <article class="hb-activity-card h-100 d-flex flex-column">
-                        <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="hb-activity-thumb d-block position-relative">
+                        <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="hb-activity-thumb d-block position-relative">
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                 alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
-                                <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
-                                    <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
                         </a>
                         <div class="p-3 d-flex flex-column flex-grow-1">
                             <h3 class="h6 mb-2">
-                                <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="text-white text-decoration-none">
-                                    <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="text-white text-decoration-none">
+                                    <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                 </a>
                             </h3>
                             <div class="small text-silver d-flex flex-wrap align-items-center gap-2 mb-2">
-                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ($art->getAuthorRole() === 'coach'): ?>
                                     <span class="hb-badge hb-badge-coach"><?= tr('Coach') ?></span>
                                 <?php elseif ($art->getAuthorRole() === 'admin'): ?>
@@ -139,7 +143,7 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                                 </div>
                             <?php endif; ?>
                             <div class="mt-auto d-flex flex-wrap gap-2">
-                                <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
+                                <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
                                     <i class="fa-solid fa-arrow-right me-1"></i><?= tr('Read Article') ?>
                                 </a>
                                 <button type="button" class="btn btn-hb-outline btn-sm"
@@ -176,23 +180,23 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                 ?>
                 <div class="col-md-6" data-activity-card="saved" data-article-id="<?= $art->getId() ?>">
                     <article class="hb-activity-card h-100 d-flex flex-column">
-                        <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="hb-activity-thumb d-block position-relative">
+                        <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="hb-activity-thumb d-block position-relative">
                             <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                 alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                             <?php if ($art->getCategoryName()): ?>
-                                <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
-                                    <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             <?php endif; ?>
                         </a>
                         <div class="p-3 d-flex flex-column flex-grow-1">
                             <h3 class="h6 mb-2">
-                                <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="text-white text-decoration-none">
-                                    <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="text-white text-decoration-none">
+                                    <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                 </a>
                             </h3>
                             <div class="small text-silver d-flex flex-wrap align-items-center gap-2 mb-2">
-                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars($art->getAuthorName(), ENT_QUOTES, 'UTF-8') ?></span>
+                                <span><i class="fa-solid fa-user-pen text-coral me-1"></i><?= htmlspecialchars(tr_name($art->getAuthorName()), ENT_QUOTES, 'UTF-8') ?></span>
                                 <?php if ($art->getAuthorRole() === 'coach'): ?>
                                     <span class="hb-badge hb-badge-coach"><?= tr('Coach') ?></span>
                                 <?php elseif ($art->getAuthorRole() === 'admin'): ?>
@@ -206,7 +210,7 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                                 </div>
                             <?php endif; ?>
                             <div class="mt-auto d-flex flex-wrap gap-2">
-                                <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
+                                <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
                                     <i class="fa-solid fa-arrow-right me-1"></i><?= tr('Read Article') ?>
                                 </a>
                                 <button type="button" class="btn btn-hb-outline btn-sm"
@@ -261,7 +265,7 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                     <?php if ($myStatusFilter !== ''): ?>
                         <input type="hidden" name="my_status" value="<?= htmlspecialchars($myStatusFilter, ENT_QUOTES, 'UTF-8') ?>">
                     <?php endif; ?>
-                    <select id="hbMyArticlesSort" name="my_sort" class="form-select form-select-sm hb-input" style="width:auto;" onchange="this.form.submit()">
+                    <select id="hbMyArticlesSort" name="my_sort" class="form-select form-select-sm hb-input hb-w-auto" data-auto-submit="1">
                         <option value="recently_updated" <?= $mySort === 'recently_updated' ? 'selected' : '' ?>><?= tr('Most recently updated') ?></option>
                         <option value="newest" <?= $mySort === 'newest' ? 'selected' : '' ?>><?= tr('Newest') ?></option>
                         <option value="most_viewed" <?= $mySort === 'most_viewed' ? 'selected' : '' ?>><?= tr('Most viewed') ?></option>
@@ -298,8 +302,8 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                     /** @var Article $art */
                     $isPublic   = $art->isPubliclyVisible();
                     $primaryUrl = $isPublic
-                        ? 'index.php?action=article_details&id=' . $art->getId()
-                        : 'index.php?action=article_preview&id=' . $art->getId();
+                        ? 'index.php?action=' . $articleDetailsAction . '&id=' . $art->getId() . $articleReturnSuffix
+                        : 'index.php?action=' . $articlePreviewAction . '&id=' . $art->getId() . $articleReturnSuffix;
                     $pubDate    = $art->getPublishedAt() ? date('M d, Y', strtotime($art->getPublishedAt())) : '';
                     $updDate    = $art->getUpdatedAt() ? date('M d, Y', strtotime($art->getUpdatedAt())) : '';
                     $schedDate  = $art->getScheduledAt() ? date('M d, Y H:i', strtotime($art->getScheduledAt())) : '';
@@ -308,20 +312,20 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                         <article class="hb-activity-card h-100 d-flex flex-column">
                             <a href="<?= htmlspecialchars($primaryUrl, ENT_QUOTES, 'UTF-8') ?>" class="hb-activity-thumb d-block position-relative">
                                 <img src="<?= htmlspecialchars($art->getCoverImageUrl(), ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($art->getCoverAlt() ?: $art->getTitle(), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                                     alt="<?= htmlspecialchars(tr_content($art->getCoverAlt() ?: $art->getTitle(), false), ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                                 <?php if ($art->getCategoryName()): ?>
-                                    <span class="hb-cat-pill hb-activity-cat" style="--cat-color:<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>;">
-                                        <?= htmlspecialchars($art->getCategoryName(), ENT_QUOTES, 'UTF-8') ?>
+                                    <span class="hb-cat-pill hb-activity-cat" data-hb-cat-color="<?= htmlspecialchars($art->getCategoryColor() ?: '#E8405E', ENT_QUOTES, 'UTF-8') ?>">
+                                        <?= htmlspecialchars(tr_content($art->getCategoryName(), false), ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 <?php endif; ?>
-                                <span class="hb-status-badge hb-status-<?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?> position-absolute" style="top:0.65rem;right:0.65rem;">
+                                <span class="hb-status-badge hb-status-<?= htmlspecialchars($art->getStatus(), ENT_QUOTES, 'UTF-8') ?> position-absolute hb-pos-tr-badge">
                                     <?= htmlspecialchars(tr(ucfirst($art->getStatus())), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
                             </a>
                             <div class="p-3 d-flex flex-column flex-grow-1">
                                 <h3 class="h6 mb-2">
                                     <a href="<?= htmlspecialchars($primaryUrl, ENT_QUOTES, 'UTF-8') ?>" class="text-white text-decoration-none">
-                                        <?= htmlspecialchars($art->getTitle(), ENT_QUOTES, 'UTF-8') ?>
+                                        <?= htmlspecialchars(tr_content($art->getTitle()), ENT_QUOTES, 'UTF-8') ?>
                                     </a>
                                 </h3>
                                 <div class="small text-muted-hb d-flex flex-column gap-1 mb-2">
@@ -336,18 +340,18 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
                                     <?php endif; ?>
                                 </div>
                                 <div class="small text-silver d-flex flex-wrap align-items-center gap-3 mb-3">
-                                    <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> min</span>
+                                    <span><i class="fa-regular fa-clock me-1"></i><?= $art->getReadingTimeMin() ?> <?= tr('min') ?></span>
                                     <span><i class="fa-regular fa-eye me-1"></i><?= $art->getViewsCount() ?></span>
                                     <span><i class="fa-regular fa-heart text-coral me-1"></i><?= $art->getLikesCount() ?></span>
                                     <span><i class="fa-regular fa-comments me-1"></i><?= $art->getCommentsCount() ?></span>
                                 </div>
                                 <div class="mt-auto d-flex flex-wrap gap-2">
                                     <?php if ($isPublic): ?>
-                                        <a href="index.php?action=article_details&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
+                                        <a href="index.php?action=<?= $articleDetailsAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
                                             <i class="fa-solid fa-arrow-right me-1"></i><?= tr('View Article') ?>
                                         </a>
                                     <?php else: ?>
-                                        <a href="index.php?action=article_preview&id=<?= $art->getId() ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
+                                        <a href="index.php?action=<?= $articlePreviewAction ?>&id=<?= $art->getId() ?><?= $articleReturnSuffix ?>" class="btn btn-hb-primary btn-sm flex-grow-1">
                                             <i class="fa-regular fa-eye me-1"></i><?= tr('Preview Article') ?>
                                         </a>
                                     <?php endif; ?>
@@ -362,7 +366,7 @@ $returnParam = $profileAction === 'admin_profile' ? 'admin_profile_articles' : '
             </div>
 
             <?php if (($myArticlesResult['total_pages'] ?? 1) > 1): ?>
-                <nav class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top" style="border-color:var(--hb-border) !important;">
+                <nav class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top hb-border-base-imp">
                     <span class="small text-muted-hb">
                         <?= tr('Page') ?> <?= (int)$myArticlesResult['page'] ?> / <?= (int)$myArticlesResult['total_pages'] ?>
                     </span>

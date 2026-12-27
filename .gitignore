@@ -12,10 +12,18 @@ Thumbs.db
 # Logs & temporary files
 *.log
 *.tmp
-vendor/
+/config/vendor/
 node_modules/
-/uploads/
 Views/assets/uploads/*
 !Views/assets/uploads/blog/
 Views/assets/uploads/blog/*
 !Views/assets/uploads/blog/.htaccess
+!Views/assets/uploads/recipes/
+Views/assets/uploads/recipes/*
+!Views/assets/uploads/recipes/.htaccess
+!Views/assets/uploads/marketplace/
+Views/assets/uploads/marketplace/*
+!Views/assets/uploads/marketplace/.htaccess
+!Views/assets/uploads/sponsors/
+Views/assets/uploads/sponsors/*
+!Views/assets/uploads/sponsors/.htaccess

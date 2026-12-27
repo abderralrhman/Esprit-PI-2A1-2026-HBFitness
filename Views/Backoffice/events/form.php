@@ -13,7 +13,7 @@ $fields = [
 ];
 ob_start();
 ?>
-<div class="hb-card mx-auto" style="max-width: 48rem">
+<div class="hb-card mx-auto hb-mw-48rem">
     <h1 class="h4 mb-4"><?= $escape($pageHeading) ?></h1>
     <?php if (isset($errors['_form'])): ?>
         <p class="hb-alert hb-alert-error" role="alert"><?= $escape(tr($errors['_form'])) ?></p>

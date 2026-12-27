@@ -1,4 +1,7 @@
 <?php
+if (http_response_code() >= 400) {
+    return;
+}
 $siteTourUser = $currentUser ?? null;
 $siteTourRole = is_object($siteTourUser) && method_exists($siteTourUser, 'getRoleName')
     ? (string)$siteTourUser->getRoleName()
