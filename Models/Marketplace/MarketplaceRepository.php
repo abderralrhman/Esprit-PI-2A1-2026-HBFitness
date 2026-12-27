@@ -1752,6 +1752,171 @@ final class MarketplaceRepository
         }
     }
 
+    /**
+     * Atomically reserves multiple basket items inside a single PDO transaction.
+     * - Locks listings in ascending ID order (`FOR UPDATE`) to prevent deadlocks.
+     * - Validates every item's availability and stock before committing.
+     * - Rolls back all orders, stock deductions, and outbox email jobs if ANY item fails.
+     * - Prevents duplicate checkout via deterministic per-item idempotency keys derived from $checkoutToken.
+     *
+     * @param array<int, int> $items Map of listingId => quantity (1..10)
+     * @return list<int> Created (or idempotently matched) market_order IDs
+     */
+    public function createBasketOrders(
+        array $items,
+        string $buyerName,
+        string $buyerEmail,
+        ?int $buyerId = null,
+        ?string $checkoutToken = null
+    ): array {
+        $this->assertNotPartialSchema();
+        $buyerName = trim($buyerName);
+        $buyerEmail = trim($buyerEmail);
+        if ($buyerName === '' || mb_strlen($buyerName) > 120) {
+            throw new DomainException('Buyer name must be between 1 and 120 characters.');
+        }
+        if ($buyerEmail === '' || mb_strlen($buyerEmail) > 150 || !filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new DomainException('Enter a valid buyer email address (up to 150 characters).');
+        }
+        if ($items === []) {
+            throw new DomainException('Your basket is empty.');
+        }
+
+        $normalized = [];
+        foreach ($items as $rawId => $rawQty) {
+            $lid = (int) $rawId;
+            $qty = (int) $rawQty;
+            if ($lid < 1) {
+                throw new DomainException('Invalid listing in basket.');
+            }
+            if ($qty < 1 || $qty > self::MAX_ORDER_QUANTITY) {
+                throw new DomainException('Order quantity must be a whole number between 1 and 10.');
+            }
+            $normalized[$lid] = $qty;
+        }
+        ksort($normalized); // Deterministic lock order prevents deadlocks
+
+        $cleanToken = null;
+        if ($checkoutToken !== null && trim($checkoutToken) !== '') {
+            $candidate = trim($checkoutToken);
+            if (!preg_match('/^[A-Za-z0-9_-]{16,48}$/', $candidate)) {
+                throw new DomainException('Invalid checkout request identifier.');
+            }
+            $cleanToken = $candidate;
+        }
+
+        $enhanced = $this->isEnhancedSchemaReady();
+        $this->pdo->beginTransaction();
+        try {
+            $resolvedBuyerId = null;
+            if ($buyerId !== null) {
+                $chk = $this->pdo->prepare(
+                    "SELECT u.id FROM users u INNER JOIN user_statuses s ON s.id = u.status_id WHERE u.id = ? AND s.name = 'active' LIMIT 1"
+                );
+                $chk->execute([$buyerId]);
+                $validId = $chk->fetchColumn();
+                if ($validId === false) {
+                    throw new DomainException('Your account is not eligible to place an order.');
+                }
+                $resolvedBuyerId = (int) $validId;
+            }
+
+            $orderIds = [];
+            $idx = 0;
+            foreach ($normalized as $listingId => $quantity) {
+                $idx++;
+                $itemKey = $cleanToken !== null ? ($cleanToken . '_b' . $idx) : null;
+
+                if ($enhanced && $itemKey !== null) {
+                    $idemStmt = $this->pdo->prepare(
+                        'SELECT id, listing_id, buyer_id, quantity, buyer_email_snapshot FROM market_order WHERE idempotency_key = ? LIMIT 1 FOR UPDATE'
+                    );
+                    $idemStmt->execute([$itemKey]);
+                    $existing = $idemStmt->fetch();
+                    if ($existing !== false) {
+                        $same = (int) $existing['listing_id'] === $listingId
+                            && ($existing['buyer_id'] === null ? null : (int) $existing['buyer_id']) === $resolvedBuyerId
+                            && (int) $existing['quantity'] === $quantity
+                            && strcasecmp((string) $existing['buyer_email_snapshot'], $buyerEmail) === 0;
+                        if (!$same) {
+                            throw new DomainException('This checkout request identifier was already used with different order parameters.');
+                        }
+                        $orderIds[] = (int) $existing['id'];
+                        continue;
+                    }
+                }
+
+                $lStmt = $this->pdo->prepare('SELECT id, title, price, status, stock_quantity FROM listing WHERE id = ? FOR UPDATE');
+                $lStmt->execute([$listingId]);
+                $listing = $lStmt->fetch();
+                if ($listing === false) {
+                    throw new DomainException('One of the items in your basket no longer exists.');
+                }
+
+                $listingStatus = (string) $listing['status'];
+                $availStock = (int) $listing['stock_quantity'];
+                $title = self::listingTitle((string) ($listing['title'] ?? 'Equipment'));
+                if ($listingStatus === 'unavailable') {
+                    throw new DomainException("“{$title}” is currently unavailable.");
+                }
+                if ($listingStatus !== 'available' || $availStock < 1) {
+                    throw new DomainException("“{$title}” is out of stock.");
+                }
+                if ($quantity > $availStock) {
+                    throw new DomainException("Only {$availStock} unit(s) currently available in stock for “{$title}”.");
+                }
+
+                $unitCents = $this->decimalToCents((string) $listing['price']);
+                $totalCents = $unitCents * $quantity;
+                $unitSnapshot = $this->centsToDecimal($unitCents);
+                $totalSnapshot = $this->centsToDecimal($totalCents);
+
+                $ins = $this->pdo->prepare(
+                    "INSERT INTO market_order (
+                        listing_id, buyer_id, buyer_name_snapshot, buyer_email_snapshot,
+                        quantity, unit_price_snapshot, total_price_snapshot, price_source,
+                        status, stock_deducted, stock_restored, idempotency_key
+                     ) VALUES (?, ?, ?, ?, ?, ?, ?, 'checkout', 'pending', 1, 0, ?)"
+                );
+                $ins->execute([
+                    $listingId,
+                    $resolvedBuyerId,
+                    $buyerName,
+                    $buyerEmail,
+                    $quantity,
+                    $unitSnapshot,
+                    $totalSnapshot,
+                    $itemKey,
+                ]);
+                $orderId = (int) $this->pdo->lastInsertId();
+
+                $newStock = $availStock - $quantity;
+                $nextStatus = $newStock === 0 ? 'sold' : 'available';
+                $this->pdo->prepare('UPDATE listing SET stock_quantity = ?, status = ? WHERE id = ?')
+                    ->execute([$newStock, $nextStatus, $listingId]);
+
+                $this->enqueueOrderConfirmationInTx(
+                    $orderId,
+                    $buyerEmail,
+                    $buyerName,
+                    $title,
+                    $quantity,
+                    $totalSnapshot,
+                    'checkout'
+                );
+                $orderIds[] = $orderId;
+            }
+
+            $this->pdo->commit();
+            return $orderIds;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     private function createOrderLegacy(int $listingId, string $buyerName, string $buyerEmail, ?int $buyerId = null): int
     {
         $this->pdo->beginTransaction();
