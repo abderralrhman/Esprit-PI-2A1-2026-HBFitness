@@ -22,7 +22,7 @@ $needsSetup = $needsSetup ?? false;
             <?php else: ?>
                 <div class="eyebrow mb-1"><?= tr('Member & Staff Access') ?></div>
                 <h1 class="h2 text-uppercase mb-1"><?= tr('Log In') ?></h1>
-                <p class="text-silver small mb-0"><?= tr('Sign in with your email address and password.') ?></p>
+                <p class="text-silver small mb-0"><?= tr('Sign in with your email address and password, or use your passkey.') ?></p>
             <?php endif; ?>
         </div>
 
@@ -114,6 +114,13 @@ $needsSetup = $needsSetup ?? false;
                     <i class="fa-solid fa-right-to-bracket me-2"></i><?= tr('Log In') ?>
                 </button>
             </form>
+
+                <div class="text-center my-3 small text-silver"><?= tr('or') ?></div>
+                <button type="button" class="btn btn-hb-outline w-100 py-2" data-passkey-login
+                        data-csrf-token="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <i class="fa-solid fa-fingerprint me-2"></i><?= tr('Sign in with a passkey') ?>
+                </button>
+                <div class="small mt-2 text-center" role="status" aria-live="polite" data-passkey-status></div>
 
             <div class="text-center mt-3 small">
                 <a href="index.php?action=forgot_password"><?= tr('Forgot password?') ?></a>

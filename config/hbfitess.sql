@@ -1,7 +1,7 @@
 -- ============================================================================
 -- HB FITNESS — Canonical Self-Contained Installation Schema (config/hbfitess.sql)
--- Consolidates base schema 0001 + forward migrations 0002-0006:
---   38 tables, 54 foreign keys, 6 recorded schema_migrations entries.
+-- Consolidates base schema 0001 + forward migrations 0002-0007:
+--   39 tables, 55 foreign keys, 7 recorded schema_migrations entries.
 -- Contains required lookup/seed data only (zero private user data or tokens).
 -- ============================================================================
 
@@ -635,6 +635,30 @@ LOCK TABLES `password_reset_tokens` WRITE;
 /*!40000 ALTER TABLE `password_reset_tokens` DISABLE KEYS */;
 /*!40000 ALTER TABLE `password_reset_tokens` ENABLE KEYS */;
 UNLOCK TABLES;
+DROP TABLE IF EXISTS `passkey_credentials`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `passkey_credentials` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `credential_id` varchar(1400) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `public_key` text NOT NULL,
+  `signature_counter` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_handle` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `device_name` varchar(80) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_used_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_passkey_credential_id` (`credential_id`),
+  KEY `idx_passkey_user_id` (`user_id`),
+  CONSTRAINT `fk_passkey_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+LOCK TABLES `passkey_credentials` WRITE;
+/*!40000 ALTER TABLE `passkey_credentials` DISABLE KEYS */;
+/*!40000 ALTER TABLE `passkey_credentials` ENABLE KEYS */;
+UNLOCK TABLES;
 DROP TABLE IF EXISTS `qr_checkin_tokens`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -739,7 +763,7 @@ CREATE TABLE `schema_migrations` (
 
 LOCK TABLES `schema_migrations` WRITE;
 /*!40000 ALTER TABLE `schema_migrations` DISABLE KEYS */;
-INSERT INTO `schema_migrations` VALUES ('2026_12_13_0001_unified_canonical_schema','Initial unified 31-table schema across all 7 HB FITNESS modules','2026-12-27 19:21:28'),('2026_12_13_0002_phase8_advanced_features','Add Verified Coach, HB Points Ledger, Transformation Journey, and Notification Center tables','2026-12-27 19:21:30'),('2026_12_13_0003_qr_checkin','Add opaque token-based QR check-in attendance table for Events and Coaching Sessions','2026-12-27 19:21:32'),('2026_12_23_0004_marketplace_images_stock','Phase 3B: listing_image 1:N gallery, listing.stock_quantity, and market_order quantity/price snapshots/idempotency','2026-12-27 19:21:35'),('2026_12_23_0005_email_queue','Phase 3C.1: Reliable database-backed transactional email queue (E08)','2026-12-27 19:21:37'),('2026_12_27_0006_drop_obsolete_passkey_table','','2026-12-27 19:21:39');
+INSERT INTO `schema_migrations` VALUES ('2026_12_13_0001_unified_canonical_schema','Initial unified 31-table schema across all 7 HB FITNESS modules','2026-12-27 19:21:28'),('2026_12_13_0002_phase8_advanced_features','Add Verified Coach, HB Points Ledger, Transformation Journey, and Notification Center tables','2026-12-27 19:21:30'),('2026_12_13_0003_qr_checkin','Add opaque token-based QR check-in attendance table for Events and Coaching Sessions','2026-12-27 19:21:32'),('2026_12_23_0004_marketplace_images_stock','Phase 3B: listing_image 1:N gallery, listing.stock_quantity, and market_order quantity/price snapshots/idempotency','2026-12-27 19:21:35'),('2026_12_23_0005_email_queue','Phase 3C.1: Reliable database-backed transactional email queue (E08)','2026-12-27 19:21:37'),('2026_12_27_0006_drop_obsolete_passkey_table','','2026-12-27 19:21:39'),('2026_12_27_0007_restore_passkey_credentials','Restore WebAuthn passkey credentials and account enrollment','2026-12-27 22:49:00');
 /*!40000 ALTER TABLE `schema_migrations` ENABLE KEYS */;
 UNLOCK TABLES;
 DROP TABLE IF EXISTS `sponsors`;

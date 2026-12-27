@@ -18,6 +18,11 @@ function hb_csrf_token(): string
     return (string)($GLOBALS['hb_csrf_token'] ?? '');
 }
 
+function hb_show_passkey_setup_prompt(): bool
+{
+    return !empty($GLOBALS['hb_show_passkey_setup_prompt']);
+}
+
 final class Router
 {
     public static function dispatch(): void
@@ -120,6 +125,7 @@ final class Router
         initialize_language($isHttps);
 
         require_once $root . '/Controllers/User/AuthController.php';
+        require_once $root . '/Controllers/User/PasskeyController.php';
         require_once $root . '/Controllers/User/UserController.php';
         require_once $root . '/Controllers/User/RoleController.php';
         require_once $root . '/Controllers/Workout/WorkoutController.php';
@@ -167,6 +173,26 @@ final class Router
             } else {
                 $action = 'home';
             }
+        }
+
+        $passkeyActions = [
+            'passkey_register_options', 'passkey_register_verify', 'passkey_onboarding_cancel',
+            'passkey_login_options', 'passkey_login_verify', 'passkey_delete',
+        ];
+        if (in_array($action, $passkeyActions, true)) {
+            (new PasskeyController($authController))->handle($action);
+            exit;
+        }
+
+        $skipPasskeyPromptConsume = str_starts_with($action, 'passkey_');
+        $GLOBALS['hb_show_passkey_setup_prompt'] = false;
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+            && !$skipPasskeyPromptConsume
+            && !empty($_SESSION['show_passkey_setup_prompt'])
+            && !empty($_SESSION['user_id'])
+        ) {
+            unset($_SESSION['show_passkey_setup_prompt']);
+            $GLOBALS['hb_show_passkey_setup_prompt'] = true;
         }
 
         [$flashMessage, $flashType] = ($action === 'market_api')

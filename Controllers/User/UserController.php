@@ -427,6 +427,18 @@ class UserController
             $old['email'] = trim((string)($_POST['email'] ?? ''));
             $errors       = $authController->login($_POST);
             if (empty($errors)) {
+                unset(
+                    $_SESSION['show_passkey_setup_prompt'],
+                    $_SESSION['passkey_onboarding_user_id'],
+                    $_SESSION['passkey_onboarding_expires_at']
+                );
+                require_once __DIR__ . '/PasskeyController.php';
+                $passkeyController = new PasskeyController($authController);
+                if (!$passkeyController->hasPasskeys((int)$_SESSION['user_id'])) {
+                    $_SESSION['show_passkey_setup_prompt'] = true;
+                    $_SESSION['passkey_onboarding_user_id'] = (int)$_SESSION['user_id'];
+                    $_SESSION['passkey_onboarding_expires_at'] = time() + 300;
+                }
                 $target = (($_SESSION['role'] ?? '') === 'admin') ? 'admin_dashboard' : 'home';
                 AuthController::flash('Welcome back, ' . tr_name((string)($_SESSION['full_name'] ?? 'Athlete')) . '!');
                 $postReturn = trim((string)($_POST['return_url'] ?? ''));
@@ -543,6 +555,8 @@ class UserController
             header('Location: index.php?action=admin_profile');
             exit;
         }
+        require_once __DIR__ . '/PasskeyController.php';
+        $passkeys          = (new PasskeyController($authController))->listForUser($currentUser->getId());
         $csrfToken         = $authController->getCsrfToken();
         $blogCsrfToken     = $blogAuth->getCsrfToken();
         $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());
@@ -623,6 +637,8 @@ class UserController
 
     case 'admin_profile':
         $currentUser = $authController->requireRole('admin');
+        require_once __DIR__ . '/PasskeyController.php';
+        $passkeys          = (new PasskeyController($authController))->listForUser($currentUser->getId());
         $csrfToken         = $authController->getCsrfToken();
         $blogCsrfToken     = $blogAuth->getCsrfToken();
         $activityCounts    = $engagementController->getUserActivityCounts($currentUser->getId());

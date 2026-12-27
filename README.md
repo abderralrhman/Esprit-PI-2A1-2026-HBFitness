@@ -13,7 +13,7 @@
 
 ## 1. Project Overview
 
-**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (base schema: 31 tables, 43 foreign keys; with forward migrations `0002`–`0006`: **38 tables, 54 foreign keys, and 6 recorded migrations**, removing the obsolete `passkey_credentials` table), a single shared PDO Singleton (`config/Database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
+**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (base schema: 31 tables, 43 foreign keys; with forward migrations `0002`–`0007`: **39 tables, 55 foreign keys, and 7 recorded migrations**, including restored WebAuthn passkeys), a single shared PDO Singleton (`config/Database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
 
 ---
 
@@ -136,11 +136,12 @@ try {
 
 This installs four locked packages from `composer.lock`:
 - `phpmailer/phpmailer` (`^7.4`, locked `v7.4.1`) — local SMTP delivery
+- `lbuchs/webauthn` (`^2.2`, locked `v2.2.0`) — WebAuthn passkey registration and authentication
 - `bacon/bacon-qr-code` (`^3.1`, locked `v3.1.1`) — Sponsor QR rendering (with transitive `dasprid/enum 1.0.7`)
 
-### Step 3: Safe Local Database Provisioning, All Forward Migrations (`0002`–`0005`), Fail-Closed Verification & Privilege Reduction
+### Step 3: Safe Local Database Provisioning, Canonical Schema (`0001`–`0007`), Fail-Closed Verification & Privilege Reduction
 Provision a **new local database** and a **dedicated application account** without passing any password on `mysql.exe` command-line arguments:
-- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `config/hbfitess.sql` and migrations `0002`–`0005`, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `Controllers/Commands/create_admin.php` requires only standard connection `USAGE` privilege).
+- Temporary DDL privileges (`CREATE, ALTER, INDEX, REFERENCES, DROP`) are granted **only** for importing `config/hbfitess.sql` and applicable forward migrations, then **revoked immediately** after schema verification passes so the runtime account retains only `SELECT, INSERT, UPDATE, DELETE, LOCK TABLES, CREATE TEMPORARY TABLES` (MariaDB `GET_LOCK`/`RELEASE_LOCK` used by `Controllers/Commands/create_admin.php` requires only standard connection `USAGE` privilege).
 - Works with **both** default passwordless XAMPP `root` (leave the `root` prompt empty) and password-protected `root` (type your `root` password when prompted).
 
 ```powershell
@@ -212,18 +213,18 @@ FLUSH PRIVILEGES;
     Get-Content -Raw -Encoding UTF8 $provSql | & $mysql "--defaults-extra-file=$rootCnf" --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) { throw "Database or user creation failed (exit $LASTEXITCODE)." }
 
-    # Import the single canonical installation SQL file (consolidates schema + migrations 0001–0006):
+    # Import the single canonical installation SQL file (consolidates schema + migrations 0001–0007):
     $sqlFile = "$targetDir\config\hbfitess.sql"
     if (-not (Test-Path -LiteralPath $sqlFile)) { throw "Missing required SQL file: $sqlFile" }
     Get-Content -Raw -Encoding UTF8 $sqlFile | & $mysql "--defaults-extra-file=$appCnf" --default-character-set=utf8mb4 $db
     if ($LASTEXITCODE -ne 0) { throw "SQL import failed on '$sqlFile' (exit $LASTEXITCODE)." }
 
-    # Fail-closed schema verification (exact DB, 38 tables, 54 FKs, 6 migrations, and all 6 version IDs):
+    # Fail-closed schema verification (exact DB, 39 tables, 55 FKs, 7 migrations, and all 7 version IDs):
     $summary = & $mysql "--defaults-extra-file=$appCnf" -N -B $db -e "SELECT DATABASE(), (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$db'), (SELECT COUNT(*) FROM information_schema.table_constraints WHERE table_schema='$db' AND constraint_type='FOREIGN KEY'), (SELECT COUNT(*) FROM schema_migrations);"
     if ($LASTEXITCODE -ne 0) { throw "Schema summary query failed (exit $LASTEXITCODE)." }
     $parts = ($summary.Trim() -split "`t")
-    if ($parts.Count -ne 4 -or $parts[0] -ne $db -or [int]$parts[1] -ne 38 -or [int]$parts[2] -ne 54 -or [int]$parts[3] -ne 6) {
-        throw "FAIL-CLOSED: Unexpected schema state '$summary' (expected: $db, 38 tables, 54 FKs, 6 migrations)."
+    if ($parts.Count -ne 4 -or $parts[0] -ne $db -or [int]$parts[1] -ne 39 -or [int]$parts[2] -ne 55 -or [int]$parts[3] -ne 7) {
+        throw "FAIL-CLOSED: Unexpected schema state '$summary' (expected: $db, 39 tables, 55 FKs, 7 migrations)."
     }
 
     $requiredVersions = @(
@@ -232,7 +233,8 @@ FLUSH PRIVILEGES;
       '2026_12_13_0003_qr_checkin',
       '2026_12_23_0004_marketplace_images_stock',
       '2026_12_23_0005_email_queue',
-      '2026_12_27_0006_drop_obsolete_passkey_table'
+      '2026_12_27_0006_drop_obsolete_passkey_table',
+      '2026_12_27_0007_restore_passkey_credentials'
     )
     $actualVersions = @(& $mysql "--defaults-extra-file=$appCnf" -N -B $db -e "SELECT version FROM schema_migrations ORDER BY version;")
     if ($LASTEXITCODE -ne 0) { throw "Migration version check failed (exit $LASTEXITCODE)." }
@@ -250,7 +252,7 @@ FLUSH PRIVILEGES;
     Get-Content -Raw -Encoding UTF8 $revSql | & $mysql "--defaults-extra-file=$rootCnf" --default-character-set=utf8mb4
     if ($LASTEXITCODE -ne 0) { throw "Privilege reduction failed (exit $LASTEXITCODE)." }
 
-    Write-Host "PASS: Database '$db' verified (38 tables, 54 FKs, 6 migrations) and '$appUsr' reduced to runtime privileges."
+    Write-Host "PASS: Database '$db' verified (39 tables, 55 FKs, 7 migrations) and '$appUsr' reduced to runtime privileges."
 } finally {
     Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue
 }
@@ -599,10 +601,10 @@ try {
   - Purchase quantity strictly bounded to **`1 <= quantity <= min(stock_quantity, 10)`** (integer only); authoritative totals computed server-side in integer minor units (cents) and persisted on `market_order` (`unit_price_snapshot`, `total_price_snapshot`).
   - **Historical Price Provenance:** New checkout orders record `price_source = 'checkout'` and `stock_deducted = 1` (immutable even if `listing.price` changes later). Migrated legacy orders record `price_source = 'legacy_migration'` (migration-time reference from current `listing.price`, not verified original checkout price) and `stock_deducted = 0` (cancelling ambiguous legacy orders does not manufacture stock).
   - **Lifecycle & Concurrency:** Consistent lock ordering (`listing` -> `market_order` `FOR UPDATE`) with bounded deadlock retry; DB-unique `market_order.idempotency_key` prevents duplicate checkout orders/double deductions; buyer/admin pending cancellation restores stock exactly once (`stock_restored = 1`); shipped-order cancellation does not auto-restore inventory because physical return is not tracked; completed orders are immutable.
-- **Canonical Installation:** Fresh installations import the single consolidated `config/hbfitess.sql` (Section 4, Step 3), which already includes the `0004` multi-image gallery and stock schema (`38` tables, `54` FKs, `6` recorded migrations). Always create a verified backup (Section 6) before making any schema changes on an existing database.
+- **Canonical Installation:** Fresh installations import the single consolidated `config/hbfitess.sql` (Section 4, Step 3), which includes all current schema features (`39` tables, `55` FKs, `7` recorded migrations). Existing databases that already applied `0006` must apply migration `0007` with a database administrator account to restore passkey storage. Always create a verified backup (Section 6) before making any schema changes on an existing database.
 
 ### Email Queue & Full Strict CSS CSP — Phase 3C (`E08` & `E09`)
-- **Historical & Fresh-Install Status:** Consolidated into `config/hbfitess.sql` (`2026_12_23_0005_email_queue` + `2026_12_27_0006_drop_obsolete_passkey_table`), bringing the unified database to **38 tables, 54 foreign keys, and 6 registered migrations (`0001–0006`)**. Fresh teammate installations activate all 6 migrations automatically via the single `config/hbfitess.sql` import in Section 4, Step 3.
+- **Historical & Fresh-Install Status:** Consolidated into `config/hbfitess.sql` (`2026_12_23_0005_email_queue` + `2026_12_27_0006_drop_obsolete_passkey_table` + `2026_12_27_0007_restore_passkey_credentials`), bringing the unified database to **39 tables, 55 foreign keys, and 7 registered migrations (`0001–0007`)**. Fresh installations activate the full schema through the single `config/hbfitess.sql` import in Section 4, Step 3.
 - **MariaDB Database-Backed Email Queue (`E08`):**
   - **Hybrid Password Reset Policy:** Password reset emails remain **100% synchronous** via `Controllers/Services/MailService.php` (never persisted to `email_queue`), preserving the 150 ms SMTP preflight, 200 ms monotonic response padding, CSRF, rate limiting, and single-use SHA-256 30-minute tokens.
   - **Transactional Outbox (`Marketplace`, `Coaching`, `Events`):** Order confirmations (`mkt_ord_{id}`), coaching booking confirmations (`coach_bk_{id}_seq{N}`, preventing same-second rebooking collisions), and event registration confirmations (`evt_reg_{id}`) are enqueued atomically inside each module's existing PDO transaction via `Models/Shared/EmailQueueRepository.php` (zero Model-to-Controller dependencies; worker delivery orchestrated by `Controllers/Services/EmailQueueService.php` + `MailService.php`) with EN/AR plain-text templates, CRLF header-injection blocking, and DB-unique `idempotency_key`.
@@ -633,9 +635,9 @@ All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views fo
 
 ---
 
-## 10. Consolidated Schema Reference (`0001`–`0006`), QR Check-in, and Academic Demo Kit
+## 10. Consolidated Schema Reference (`0001`–`0007`), QR Check-in, and Academic Demo Kit
 
-> **Single Canonical SQL File:** Fresh installations import only **`config/hbfitess.sql`** (Section 4, Step 3), which consolidates the base schema (`0001`) and all historical migrations (`0002`–`0006`) into one file (`38` tables, `54` FKs, `6` recorded migrations). The project leader's integrated workspace runs on `hbfitess_db` (`38` tables, `54` FKs, `6` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
+> **Single Canonical SQL File:** Fresh installations import only **`config/hbfitess.sql`** (Section 4, Step 3), which consolidates the base schema (`0001`) and all historical migrations (`0002`–`0007`) into one file (`39` tables, `55` FKs, `7` recorded migrations). Existing installations that already applied `0006` should apply `config/migrations/2026_12_27_0007_restore_passkey_credentials.sql` once using a database account with DDL privileges. The integrated workspace runs on `hbfitess_db` (`39` tables, `55` FKs, `7` registered migrations); teammates performing a fresh install use their own local database (e.g., `hbfitess_local_dev`) and `http://localhost/HBFitness-Clean/`.
 
 ### Migration `0002` — Phase 8 Advanced Features
 - **Version ID:** `2026_12_13_0002_phase8_advanced_features`
@@ -648,11 +650,12 @@ All Models/Repositories, Controllers, Frontoffice Views, and Backoffice Views fo
   - **Browser Camera & Image Scanner (`Views/assets/js/qr-scanner.js` + `Views/assets/js/vendor/jsQR.js`):** Performs 100% local in-browser decoding via bundled Apache-2.0 `jsQR` (see `Views/assets/js/vendor/jsQR.LICENSE.txt`; zero frames uploaded externally). Provides **Start Scanner** / **Stop Scanner**, rear-camera preference (`facingMode: environment`), camera selector, local QR image-file decoding, and manual/handheld barcode-wedge fallback. Camera access requires a secure context (`https://` or `http://localhost`).
   - **Security Rules:** Opaque 256-bit random tokens stored as SHA-256 hashes (zero PII), strict 64-hex token parsing (never navigates to arbitrary URLs), scope/entity binding, expiry, immediate cancellation revocation, Admin/owning-Coach authorization, POST + CSRF enforcement, and transactional `FOR UPDATE` single-use idempotency.
 
-### Migrations `0004`–`0006` — Marketplace Images/Stock, Email Queue & Obsolete Passkey Cleanup
-- **Version IDs:** `2026_12_23_0004_marketplace_images_stock`, `2026_12_23_0005_email_queue`, and `2026_12_27_0006_drop_obsolete_passkey_table` (final unified schema: `38` tables, `54` FKs, `6` recorded migrations). See Section 8 for full feature details.
+### Migrations `0004`–`0007` — Marketplace Images/Stock, Email Queue, Passkey Cleanup & Restoration
+- **Version IDs:** `2026_12_23_0004_marketplace_images_stock`, `2026_12_23_0005_email_queue`, `2026_12_27_0006_drop_obsolete_passkey_table`, and `2026_12_27_0007_restore_passkey_credentials` (final unified schema: `39` tables, `55` FKs, `7` recorded migrations).
+- Migration `0007` restores WebAuthn passkey storage, login, and enrollment after `0006` removed the obsolete table. New accounts are offered passkey enrollment after their first password login; passkeys can also be managed from the profile page.
 
 ### Optional Academic Demo Kit Seeder (Local/Disposable Databases Only)
 Use the same `$targetDir` and `HBFITESS_DB_*` variables established in Section 4, Step 5 (`Controllers/Commands/seed_academic_demo.php`):
 - Automatically copies the tracked original wrap photo (`Views/assets/images/demo/recipe_08_step_33_wrap.jpg`) into `Views/assets/uploads/recipes/recipe_08_step_33_wrap.jpg` and attaches it to the seeded `Turkey & Avocado Whole-Grain Wrap` recipe, plus seeds all 24 Marketplace demonstration listings with their tracked product-specific primary images, so teammates reproduce the full visual dataset on fresh installations without tracking ignored user uploads.
 
-> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning and LAN smartphone Sponsor QR scanning require local physical hardware. All database access uses the single canonical PDO Singleton (`config/Database.php`) with single-file schema installation via `config/hbfitess.sql` (consolidating `0001`–`0006`: `38` tables, `54` FKs, `6` recorded migrations).
+> **Deferred Items & Known Limitations:** Real local Ollama inference requires installing Ollama and pulling `qwen2.5:3b` (~1.9 GB) locally under the non-commercial Qwen Research License Agreement; when Ollama is not running, the deterministic local catalog fallback operates automatically with zero external API calls. Both `script-src` and `style-src` / `style-src-elem` / `style-src-attr 'none'` are strictly enforced with zero `'unsafe-inline'`. Branded circular Sponsor QR PNG/SVG generation requires PHP's `gd` extension (`extension=gd` in `php.ini`). Email Queue provides at-least-once delivery semantics (crash after SMTP acceptance prior to DB commit may resend on lease recovery). Physical webcam QR scanning and LAN smartphone Sponsor QR scanning require local physical hardware. Passkey enrollment and sign-in require a WebAuthn-capable browser on `localhost` or a secure HTTPS origin. All database access uses the single canonical PDO Singleton (`config/Database.php`) with single-file schema installation via `config/hbfitess.sql` (consolidating `0001`–`0007`: `39` tables, `55` FKs, `7` recorded migrations).

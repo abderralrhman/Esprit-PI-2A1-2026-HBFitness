@@ -35,6 +35,8 @@ ob_start();
             </a>
         </div>
 
+        <?php require __DIR__ . '/../../includes/passkey-management.php'; ?>
+
         <div class="row g-3">
             <div class="col-md-6">
                 <div class="p-3 rounded-3 hb-surface-dark">

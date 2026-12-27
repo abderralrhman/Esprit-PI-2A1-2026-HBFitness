@@ -2,6 +2,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const config = document.querySelector('[data-site-tour]');
     if (!config) return;
 
+    const passkeyPrompt = document.querySelector('[data-passkey-onboarding]');
+    if (passkeyPrompt && window.bootstrap?.Modal) {
+        const waitForPasskeyPrompt = () => {
+            passkeyPrompt.addEventListener('hidden.bs.modal', () => initializeSiteTour(config), { once: true });
+        };
+
+        if (passkeyPrompt.classList.contains('show')) {
+            waitForPasskeyPrompt();
+        } else {
+            passkeyPrompt.addEventListener('show.bs.modal', waitForPasskeyPrompt, { once: true });
+        }
+        return;
+    }
+
     initializeSiteTour(config);
 });
 
