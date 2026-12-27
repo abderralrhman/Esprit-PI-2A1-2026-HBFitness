@@ -13,7 +13,7 @@
 
 ## 1. Project Overview
 
-**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (`config/schema/hbfitess.sql` base schema: 31 tables, 43 foreign keys; with all four forward migrations `0002`–`0005`: **39 tables, 55 foreign keys, and 5 recorded migrations**), a single shared PDO Singleton (`config/Database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
+**HB FITNESS** is a unified web platform promoting active living, healthy nutrition, structured coaching, community events, and circular-economy sports equipment reuse. All seven functional modules run on a single unified relational database (base schema: 31 tables, 43 foreign keys; with forward migrations `0002`–`0006`: **38 tables, 54 foreign keys, and 6 recorded migrations**, removing the obsolete `passkey_credentials` table), a single shared PDO Singleton (`config/Database.php`), and a unified authentication and role-based authorization system (`users`, `roles`, `user_statuses`).
 
 ---
 
@@ -218,7 +218,8 @@ FLUSH PRIVILEGES;
       "$targetDir\config\migrations\2026_12_13_0002_phase8_advanced_features.sql",
       "$targetDir\config\migrations\2026_12_13_0003_qr_checkin.sql",
       "$targetDir\config\migrations\2026_12_23_0004_marketplace_images_stock.sql",
-      "$targetDir\config\migrations\2026_12_23_0005_email_queue.sql"
+      "$targetDir\config\migrations\2026_12_23_0005_email_queue.sql",
+    "$targetDir\config\migrations\2026_12_27_0006_drop_obsolete_passkey_table.sql"
     )
     foreach ($sqlFile in $sqlFiles) {
         if (-not (Test-Path -LiteralPath $sqlFile)) { throw "Missing required SQL file: $sqlFile" }
