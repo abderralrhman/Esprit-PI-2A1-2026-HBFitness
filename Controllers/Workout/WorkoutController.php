@@ -38,7 +38,8 @@ final class WorkoutController
 
         $level = $this->queryFilter('level', self::LEVELS);
         $goal = $this->queryFilter('goal', self::GOALS);
-        $plans = $this->listPlans($level, $goal);
+        $search = $this->querySearch('q');
+        $plans = $this->listPlans($level, $goal, $search);
 
         $planId = filter_var($_GET['plan_id'] ?? null, FILTER_VALIDATE_INT);
         $selectedPlan = $planId !== false && $planId !== null && $planId > 0
@@ -81,9 +82,9 @@ final class WorkoutController
         require __DIR__ . '/../../Views/layout_admin.php';
     }
 
-    public function listPlans(?string $level = null, ?string $goal = null): array
+    public function listPlans(?string $level = null, ?string $goal = null, string $search = ''): array
     {
-        return $this->repo->listPlans($level, $goal, self::LEVELS, self::GOALS);
+        return $this->repo->listPlans($level, $goal, self::LEVELS, self::GOALS, $search);
     }
 
     public function getPlan(int $id): ?array
@@ -273,6 +274,12 @@ final class WorkoutController
     {
         $value = $_GET[$key] ?? '';
         return is_string($value) && in_array($value, $allowed, true) ? $value : null;
+    }
+
+    private function querySearch(string $key): string
+    {
+        $value = $_GET[$key] ?? '';
+        return is_string($value) ? mb_substr(trim($value), 0, 100) : '';
     }
 
     private function postString(string $key): string

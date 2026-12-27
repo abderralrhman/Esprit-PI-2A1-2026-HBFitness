@@ -14,7 +14,7 @@ final class WorkoutRepository
     {
     }
 
-    public function listPlans(?string $level = null, ?string $goal = null, array $allowedLevels = [], array $allowedGoals = []): array
+    public function listPlans(?string $level = null, ?string $goal = null, array $allowedLevels = [], array $allowedGoals = [], string $search = ''): array
     {
         $conditions = [];
         $parameters = [];
@@ -25,6 +25,25 @@ final class WorkoutRepository
         if ($goal !== null && ($allowedGoals === [] || in_array($goal, $allowedGoals, true))) {
             $conditions[] = 'p.goal = :goal';
             $parameters['goal'] = $goal;
+        }
+        if ($search !== '') {
+            $conditions[] = '(
+                p.title LIKE :search_title
+                OR p.goal LIKE :search_goal
+                OR p.`level` LIKE :search_level
+                OR EXISTS (
+                    SELECT 1
+                    FROM exercises search_e
+                    WHERE search_e.plan_id = p.id
+                      AND (search_e.name LIKE :search_exercise OR search_e.muscle_group LIKE :search_muscle)
+                )
+            )';
+            $term = '%' . $search . '%';
+            $parameters['search_title'] = $term;
+            $parameters['search_goal'] = $term;
+            $parameters['search_level'] = $term;
+            $parameters['search_exercise'] = $term;
+            $parameters['search_muscle'] = $term;
         }
 
         $sql = '
