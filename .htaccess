@@ -8,6 +8,9 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Backward-compatible internal rewrite for legacy Marketplace API endpoint
+    RewriteRule ^api\.php$ index.php?action=market_api [QSA,L]
+
     # Backward-compatible internal rewrite for existing canonical DB media paths
     # stored as uploads/{marketplace,recipes,sponsors}/...
     RewriteRule ^uploads/(marketplace|recipes|sponsors)/(.+)$ Views/assets/uploads/$1/$2 [L]

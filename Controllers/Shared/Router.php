@@ -48,6 +48,15 @@ final class Router
 
         set_exception_handler(static function (Throwable $e): void {
             error_log(sprintf('[HB FITNESS] Uncaught %s: %s in %s:%d', get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+            if (trim((string)($_GET['action'] ?? '')) === 'market_api') {
+                if (!headers_sent()) {
+                    http_response_code(500);
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: no-store');
+                }
+                echo json_encode(['error' => 'Service temporarily unavailable.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
             if (!headers_sent()) {
                 http_response_code(500);
                 header('Content-Type: text/html; charset=utf-8');
@@ -120,6 +129,7 @@ final class Router
         require_once $root . '/Controllers/Events/EventController.php';
         require_once $root . '/Controllers/Events/SponsorController.php';
         require_once $root . '/Controllers/Marketplace/PageController.php';
+        require_once $root . '/Controllers/Marketplace/ApiController.php';
         require_once __DIR__ . '/AdvancedFeaturesController.php';
         require_once __DIR__ . '/QrCheckinController.php';
         require_once __DIR__ . '/EmailQueueController.php';
@@ -159,7 +169,9 @@ final class Router
             }
         }
 
-        [$flashMessage, $flashType] = AuthController::pullFlash();
+        [$flashMessage, $flashType] = ($action === 'market_api')
+            ? [null, 'info']
+            : AuthController::pullFlash();
 
         // =====================================================================
         // 4. MODULE ROUTE DISPATCH
@@ -217,7 +229,21 @@ final class Router
             exit;
         }
 
-        // 4.4 Marketplace (Storefront & Admin)
+        // 4.4 Marketplace (Storefront, Admin & JSON API)
+        if ($action === 'market_api') {
+            try {
+                (new ApiController(new MarketplaceRepository($pdo), $authController))->handle();
+            } catch (Throwable $error) {
+                error_log(sprintf('[Atelier Market API] %s: %s', get_class($error), $error->getMessage()));
+                if (!headers_sent()) {
+                    header('Content-Type: application/json; charset=utf-8');
+                    header('Cache-Control: no-store');
+                    http_response_code(500);
+                }
+                echo json_encode(['error' => 'Service temporarily unavailable.'], JSON_UNESCAPED_UNICODE);
+            }
+            exit;
+        }
         if ($action === 'fo_cancel_order') {
             (new PageController(new MarketplaceRepository($pdo), $authController))->cancelBuyerOrder();
             exit;
