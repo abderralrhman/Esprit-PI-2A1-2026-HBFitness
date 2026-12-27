@@ -68,10 +68,17 @@ final class EventModuleRequest
 
     public static function validLogo(string $value): bool
     {
-        return (bool) preg_match(
+        $assetLogo = (bool) preg_match(
             '~\AViews/assets/images/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp|gif|svg)\z~i',
             $value
         ) && is_file(__DIR__ . '/../' . $value);
+
+        $uploadedLogo = (bool) preg_match(
+            '~\Auploads/sponsors/[a-f0-9]{32}\.(?:png|jpg|webp)\z~i',
+            $value
+        ) && is_file(__DIR__ . '/../' . $value);
+
+        return $assetLogo || $uploadedLogo;
     }
 
     public static function redirect(string $action, ?int $id = null): never

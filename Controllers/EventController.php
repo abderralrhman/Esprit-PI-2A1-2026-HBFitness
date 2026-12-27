@@ -32,6 +32,7 @@ final class EventController
             switch ($action) {
                 case 'events':
                     $events = $this->events->listWithDetails();
+                    $sponsors = $this->sponsors->listWithEventCounts();
                     require __DIR__ . '/../Views/Frontoffice/events/index.php';
                     return;
 
