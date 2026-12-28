@@ -200,6 +200,11 @@ ob_start();
                 </div>
             </div>
         <?php endif; ?>
+        <?php
+            $relatedHeading = tr('Pair This Recipe With Your Training');
+            $relatedSubtitle = tr('Linked Fitness Blog articles, matching workout plans, and upcoming coaching sessions.');
+            require __DIR__ . '/../../includes/cross_module_panel.php';
+        ?>
     </div>
 </div>
 <?php

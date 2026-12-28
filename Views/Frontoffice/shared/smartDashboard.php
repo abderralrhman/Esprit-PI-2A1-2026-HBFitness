@@ -6,9 +6,11 @@
 declare(strict_types=1);
 
 $e = static fn(mixed $v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$weekly = $data['weekly'] ?? ['bookings_7d' => 0, 'events_7d' => 0, 'likes_7d' => 0, 'bookmarks_7d' => 0];
-$maxWeekly = max(1, (int)$weekly['bookings_7d'], (int)$weekly['events_7d'], (int)$weekly['likes_7d'], (int)$weekly['bookmarks_7d']);
+$weekly = $data['weekly'] ?? ['bookings_7d' => 0, 'events_7d' => 0, 'likes_7d' => 0, 'bookmarks_7d' => 0, 'orders_7d' => 0, 'journey_7d' => 0];
+$maxWeekly = max(1, (int)($weekly['bookings_7d'] ?? 0), (int)($weekly['events_7d'] ?? 0), (int)($weekly['likes_7d'] ?? 0), (int)($weekly['bookmarks_7d'] ?? 0), (int)($weekly['orders_7d'] ?? 0), (int)($weekly['journey_7d'] ?? 0));
 $green = $data['green_impact'] ?? ['personal' => ['total_reused' => 0], 'community_reused_items' => 0];
+$recs = $data['recommendations'] ?? ['workouts' => [], 'recipes' => [], 'listings' => [], 'rule_explanation' => ''];
+$activeGoals = is_array($data['active_goals'] ?? null) ? $data['active_goals'] : [];
 
 ob_start();
 ?>
@@ -66,15 +68,17 @@ ob_start();
         <div class="row g-3">
             <?php
             $bars = [
-                ['label' => tr('Session Bookings'), 'val' => (int)$weekly['bookings_7d']],
-                ['label' => tr('Event Registrations'), 'val' => (int)$weekly['events_7d']],
-                ['label' => tr('Articles Liked'), 'val' => (int)$weekly['likes_7d']],
-                ['label' => tr('Articles Saved'), 'val' => (int)$weekly['bookmarks_7d']],
+                ['label' => tr('Session Bookings'), 'val' => (int)($weekly['bookings_7d'] ?? 0)],
+                ['label' => tr('Event Registrations'), 'val' => (int)($weekly['events_7d'] ?? 0)],
+                ['label' => tr('Marketplace Orders'), 'val' => (int)($weekly['orders_7d'] ?? 0)],
+                ['label' => tr('Articles Liked'), 'val' => (int)($weekly['likes_7d'] ?? 0)],
+                ['label' => tr('Articles Saved'), 'val' => (int)($weekly['bookmarks_7d'] ?? 0)],
+                ['label' => tr('Journey Check-ins'), 'val' => (int)($weekly['journey_7d'] ?? 0)],
             ];
             foreach ($bars as $b):
                 $pct = (int)round(($b['val'] / $maxWeekly) * 100);
             ?>
-                <div class="col-md-3">
+                <div class="col-6 col-md-4 col-lg-2">
                     <div class="d-flex justify-content-between small mb-1">
                         <span class="text-silver"><?= $e($b['label']) ?></span>
                         <strong class="text-white"><?= $b['val'] ?></strong>
@@ -175,6 +179,78 @@ ob_start();
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Personal Goals & Goal-Matched Cross-Module Recommendations -->
+    <div class="row g-4 mt-1">
+        <div class="col-lg-5">
+            <div class="hb-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-bullseye text-coral me-2"></i><?= tr('Active Fitness Goals') ?></h2>
+                    <a href="index.php?action=transformation_journey" class="small text-coral text-decoration-none"><?= tr('My Journey') ?></a>
+                </div>
+                <?php if (empty($activeGoals)): ?>
+                    <p class="text-silver small mb-2"><?= tr('No active fitness goals yet. Create a goal to personalize your workout and nutrition recommendations.') ?></p>
+                    <a href="index.php?action=transformation_journey" class="btn btn-hb-outline btn-sm"><?= tr('Create a Goal') ?></a>
+                <?php else: ?>
+                    <?php foreach (array_slice($activeGoals, 0, 3) as $g):
+                        $gPct = ($g['target_value'] && $g['latest_value'] !== null && (float)$g['target_value'] > 0)
+                            ? min(100, (int)round(((float)$g['latest_value'] / (float)$g['target_value']) * 100))
+                            : 0;
+                    ?>
+                        <div class="mb-3 pb-2 border-bottom border-secondary">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <strong class="text-white"><?= $e(tr_content((string)$g['title'])) ?></strong>
+                                <span class="hb-badge hb-badge-user"><?= $e(tr((string)$g['category'])) ?></span>
+                            </div>
+                            <?php if ($g['target_value'] !== null): ?>
+                                <div class="small text-silver mb-1"><?= $e($g['latest_value'] ?? 0) ?> / <?= $e($g['target_value']) ?> <?= $e(tr_content((string)($g['unit'] ?? ''), false)) ?> (<?= $gPct ?>%)</div>
+                                <div class="progress hb-progress-6"><div class="progress-bar hb-fill-coral" data-hb-width="<?= $gPct ?>"></div></div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="hb-card h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h5 text-uppercase mb-0"><i class="fa-solid fa-compass text-coral me-2"></i><?= tr('Recommended For You') ?></h2>
+                    <a href="index.php?action=hb_life" class="small text-coral text-decoration-none"><?= tr('HB LIFE') ?></a>
+                </div>
+                <p class="small text-silver mb-3"><?= $e(tr((string)($recs['rule_explanation'] ?? ''))) ?></p>
+                <div class="row g-3 small">
+                    <div class="col-md-4">
+                        <strong class="text-coral text-uppercase d-block mb-2"><i class="fa-solid fa-dumbbell me-1"></i><?= tr('Workouts') ?></strong>
+                        <?php foreach (array_slice($recs['workouts'] ?? [], 0, 2) as $w): ?>
+                            <div class="mb-2">
+                                <a href="index.php?action=workouts&amp;plan_id=<?= (int)$w['id'] ?>" class="text-white fw-semibold text-decoration-none d-block"><?= $e(tr_content((string)$w['title'])) ?></a>
+                                <span class="text-silver"><?= $e(tr((string)$w['goal'])) ?> &middot; <?= (int)$w['duration_weeks'] ?>w</span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="col-md-4">
+                        <strong class="text-coral text-uppercase d-block mb-2"><i class="fa-solid fa-utensils me-1"></i><?= tr('Recipes') ?></strong>
+                        <?php foreach (array_slice($recs['recipes'] ?? [], 0, 2) as $r): ?>
+                            <div class="mb-2">
+                                <a href="index.php?action=recipe_details&amp;id=<?= (int)$r['id'] ?>" class="text-white fw-semibold text-decoration-none d-block"><?= $e(tr_content((string)$r['title'])) ?></a>
+                                <span class="text-silver"><?= (int)$r['calories'] ?> kcal &middot; <?= (int)$r['protein_g'] ?>g P</span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="col-md-4">
+                        <strong class="text-coral text-uppercase d-block mb-2"><i class="fa-solid fa-bag-shopping me-1"></i><?= tr('Equipment') ?></strong>
+                        <?php foreach (array_slice($recs['listings'] ?? [], 0, 2) as $l): ?>
+                            <div class="mb-2">
+                                <a href="index.php?page=store&amp;listing=<?= (int)$l['id'] ?>" class="text-white fw-semibold text-decoration-none d-block"><?= $e(tr_content((string)$l['title'])) ?></a>
+                                <span class="text-silver">€<?= number_format((float)$l['price'], 2) ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

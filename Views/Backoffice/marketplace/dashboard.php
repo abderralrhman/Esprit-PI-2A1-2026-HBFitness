@@ -135,18 +135,18 @@ ob_start();
                 </div>
                 <div class="chart" role="img" aria-label="<?= htmlspecialchars(tr('Sales chart for the last seven days'), ENT_QUOTES, 'UTF-8') ?>">
                     <div class="chart-y-labels">
-                        <span>1 000 €</span><span>750 €</span><span>500 €</span><span>250 €</span><span>0 €</span>
+                        <span>—</span><span>—</span><span>—</span><span>—</span><span>0 €</span>
                     </div>
                     <div class="chart-content">
                         <div class="chart-gridlines"><i></i><i></i><i></i><i></i><i></i></div>
                         <div class="bars">
-                            <div class="bar-item"><div class="bar hb-mkt-bar-38"></div><span><?= tr('Mon') ?></span></div>
-                            <div class="bar-item"><div class="bar hb-mkt-bar-57"></div><span><?= tr('Tue') ?></span></div>
-                            <div class="bar-item"><div class="bar hb-mkt-bar-46"></div><span><?= tr('Wed') ?></span></div>
-                            <div class="bar-item"><div class="bar hb-mkt-bar-77"></div><span><?= tr('Thu') ?></span></div>
-                            <div class="bar-item"><div class="bar hb-mkt-bar-61"></div><span><?= tr('Fri') ?></span></div>
-                            <div class="bar-item"><div class="bar hb-mkt-bar-90"></div><span><?= tr('Sat') ?></span></div>
-                            <div class="bar-item"><div class="bar bar-today hb-mkt-bar-68"></div><span><?= tr('Sun') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Mon') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Tue') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Wed') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Thu') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Fri') ?></span></div>
+                            <div class="bar-item"><div class="bar"></div><span><?= tr('Sat') ?></span></div>
+                            <div class="bar-item"><div class="bar bar-today"></div><span><?= tr('Sun') ?></span></div>
                         </div>
                     </div>
                 </div>

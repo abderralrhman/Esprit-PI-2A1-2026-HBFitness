@@ -67,7 +67,11 @@ final class SessionController
             ? $sessionRepository->coaches()
             : [];
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
-        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
+        $advRepo = new AdvancedFeaturesRepository($pdo);
+        $verifiedCoachIds = $advRepo->getVerifiedActiveCoachIdSet();
+        $coachIds = array_map(static fn(array $row): int => (int)($row['coach_id'] ?? 0), $upcoming);
+        $relatedResources = $advRepo->getModuleRelatedResources('coaching', ['coach_ids' => $coachIds]);
+        $coachArticleCounts = $relatedResources['coach_article_counts'] ?? [];
         $csrfToken = $authController->getCsrfToken();
         $currentPage = 'sessions';
         require __DIR__ . '/../../Views/Frontoffice/coaching/sessions.php';
@@ -173,6 +177,10 @@ final class SessionController
                 $advRepo = new AdvancedFeaturesRepository($pdo);
                 $advRepo->awardPoints($currentUser->getId(), 'session_booking', 'training_session', $bookedSessionId, $currentUser->getId());
                 $advRepo->notify($currentUser->getId(), 'booking', 'Booking Confirmed', 'Your coaching session booking is confirmed.', 'index.php?action=my_bookings', 'bk_' . $currentUser->getId() . '_' . $bookedSessionId);
+                $bookedSession = $sessionRepository->find($bookedSessionId);
+                if ($bookedSession && $bookedSession->getCoachId() !== $currentUser->getId()) {
+                    $advRepo->notify($bookedSession->getCoachId(), 'booking', 'New Session Booking', $currentUser->getFullName() . ' booked your session: ' . $bookedSession->getTitle(), 'index.php?action=sessions', 'bk_coach_' . $currentUser->getId() . '_' . $bookedSessionId);
+                }
                 AuthController::flash('Your place has been booked successfully.');
             } catch (DomainException $error) {
                 AuthController::flash($error->getMessage(), 'error');
@@ -198,6 +206,10 @@ final class SessionController
                 $advRepo = new AdvancedFeaturesRepository($pdo);
                 $advRepo->reversePoints($currentUser->getId(), 'session_booking', 'training_session', $cancelledSessionId, $currentUser->getId());
                 $advRepo->notify($currentUser->getId(), 'booking', 'Booking Cancelled', 'Your coaching session booking has been cancelled.', 'index.php?action=my_bookings', 'bk_can_' . $currentUser->getId() . '_' . $cancelledSessionId);
+                $cancelledSession = $sessionRepository->find($cancelledSessionId);
+                if ($cancelledSession && $cancelledSession->getCoachId() !== $currentUser->getId()) {
+                    $advRepo->notify($cancelledSession->getCoachId(), 'booking', 'Session Booking Cancelled', $currentUser->getFullName() . ' cancelled their booking for: ' . $cancelledSession->getTitle(), 'index.php?action=sessions', 'bk_coach_can_' . $currentUser->getId() . '_' . $cancelledSessionId);
+                }
                 require_once __DIR__ . '/../../Models/Shared/QrCheckinRepository.php';
                 (new QrCheckinRepository($pdo))->revokeToken('session', $cancelledSessionId, $currentUser->getId());
             }

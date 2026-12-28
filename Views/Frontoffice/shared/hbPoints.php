@@ -40,7 +40,8 @@ ob_start();
                                 <td class="small text-silver"><?= $e(substr((string)$h['created_at'], 0, 16)) ?></td>
                                 <td><?= $e(tr_content((string)$h['description'])) ?></td>
                                 <td class="small text-silver"><?= $e(tr((string)$h['source_type'])) ?> #<?= (int)$h['source_id'] ?></td>
-                                <td class="text-end fw-bold text-success">+<?= (int)$h['points_delta'] ?></td>
+                                <?php $delta = (int)$h['points_delta']; ?>
+                                <td class="text-end fw-bold <?= $delta >= 0 ? 'text-success' : 'text-danger' ?>"><?= $delta >= 0 ? ('+' . $delta) : $delta ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>

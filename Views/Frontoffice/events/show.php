@@ -256,6 +256,11 @@ ob_start();
                 <?php endif; ?>
             </aside>
         </div>
+        <?php
+            $relatedHeading = tr('Prepare For This Event');
+            $relatedSubtitle = tr('Training plans, fuel recipes, available gear, and guides from across HB FITNESS.');
+            require __DIR__ . '/../../includes/cross_module_panel.php';
+        ?>
     </div>
 </div>
 <?php

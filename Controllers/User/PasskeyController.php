@@ -78,15 +78,46 @@ final class PasskeyController
         }
     }
 
+    /**
+     * Checks whether passkeys can safely operate in the current runtime environment:
+     * requires passkey_credentials table, lbuchs/webauthn dependency, and a valid WebAuthn origin (HTTPS or localhost).
+     */
+    public function isAvailable(): bool
+    {
+        if (!$this->repo->isTableAvailable()) {
+            return false;
+        }
+        $autoloadPath = __DIR__ . '/../../config/vendor/autoload.php';
+        if (!is_file($autoloadPath)) {
+            return false;
+        }
+        require_once $autoloadPath;
+        if (!class_exists(WebAuthn::class)) {
+            return false;
+        }
+        try {
+            $this->configureRelyingParty();
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** @return array<string, mixed> */
     public function listForUser(int $userId): array
     {
+        if (!$this->repo->isTableAvailable()) {
+            return [];
+        }
         $this->ensureCredentialTable();
         return $this->repo->listForUser($userId);
     }
 
     public function hasPasskeys(int $userId): bool
     {
+        if (!$this->isAvailable()) {
+            return false;
+        }
         $this->ensureCredentialTable();
         return $this->repo->hasPasskeys($userId);
     }
@@ -446,7 +477,12 @@ final class PasskeyController
 
     private function ensureCredentialTable(): void
     {
-        // Canonical schema installed via hbfitess.sql; no per-request DDL.
+        if (!$this->repo->isTableAvailable()) {
+            throw new PasskeyRequestException(
+                'Passkeys require the optional passkey_credentials migration and a secure HTTPS/localhost origin. Password login remains fully available.',
+                503
+            );
+        }
     }
 
     private function base64UrlEncode(string $value): string

@@ -191,6 +191,17 @@ final class QrCheckinController
                     if ($res['status'] === 'already_checked_in') {
                         AuthController::flash($res['participant_name'] . ' was already checked in at ' . $res['checked_in_at'] . '.', 'error');
                     } else {
+                        if (!empty($res['user_id'])) {
+                            require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+                            (new AdvancedFeaturesRepository(Database::getConnexion()))->notify(
+                                (int)$res['user_id'],
+                                $fixedScope === 'event' ? 'event' : 'booking',
+                                'QR Check-in Confirmed',
+                                'Your attendance was verified via QR check-in.',
+                                $fixedScope === 'event' ? ('index.php?action=event&id=' . $entityId) : 'index.php?action=my_bookings',
+                                'qr_ci_' . $fixedScope . '_' . $entityId . '_' . (int)$res['user_id']
+                            );
+                        }
                         AuthController::flash('Checked in ' . $res['participant_name'] . ' successfully.');
                     }
                 } catch (DomainException $e) {

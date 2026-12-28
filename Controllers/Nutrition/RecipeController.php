@@ -435,6 +435,13 @@ final class RecipeController
             header('Location: index.php?action=recipes');
             exit;
         }
+        require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+        $relatedResources = (new AdvancedFeaturesRepository($pdo))->getModuleRelatedResources('nutrition', [
+            'recipe_id' => (int)$recipe['id'],
+            'category'  => (string)($recipe['category'] ?? ''),
+            'calories'  => (int)($recipe['calories'] ?? 0),
+            'protein_g' => (float)($recipe['protein_g'] ?? 0),
+        ]);
         $canManage   = $currentUser && $recipeController->canManage($currentUser, $recipe);
         $csrfToken   = $authController->getCsrfToken();
         $currentPage = 'recipes';

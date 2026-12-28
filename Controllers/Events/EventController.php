@@ -49,6 +49,11 @@ final class EventController
                     $website = $details['sponsorWebsite'];
                     $sponsorLogo = $logo !== null && EventModuleRequest::validLogo($logo) ? $logo : null;
                     $sponsorWebsite = $website !== null && EventModuleRequest::validWebsite($website) ? $website : null;
+                    require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+                    $relatedResources = (new AdvancedFeaturesRepository(Database::getConnexion()))->getModuleRelatedResources('event', [
+                        'title' => $event->getTitle(),
+                        'description' => $event->getDescription(),
+                    ]);
                     require __DIR__ . '/../../Views/Frontoffice/events/show.php';
                     return;
 
@@ -75,8 +80,12 @@ final class EventController
                 case 'fo_delete_event':
                     EventModuleRequest::allow('POST');
                     EventModuleRequest::requireCsrf($this->auth, $currentUser);
-                    $this->events->delete(EventModuleRequest::id());
-                    AuthController::flash('Event deleted.');
+                    try {
+                        $this->events->delete(EventModuleRequest::id());
+                        AuthController::flash('Event deleted.');
+                    } catch (DomainException $error) {
+                        AuthController::flash($error->getMessage(), 'error');
+                    }
                     EventModuleRequest::redirect('events');
                     return;
 
@@ -232,6 +241,6 @@ final class EventController
         } catch (DomainException $error) {
             AuthController::flash($error->getMessage(), 'error');
         }
-        EventModuleRequest::redirect($redirectAction);
+        EventModuleRequest::redirect('admin_events');
     }
 }

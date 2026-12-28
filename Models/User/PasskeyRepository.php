@@ -10,15 +10,35 @@ require_once __DIR__ . '/../../config/Database.php';
 final class PasskeyRepository
 {
     private PDO $db;
+    private ?bool $tableAvailable = null;
 
     public function __construct(?PDO $db = null)
     {
         $this->db = $db ?? Database::getConnexion();
     }
 
+    public function isTableAvailable(): bool
+    {
+        if ($this->tableAvailable !== null) {
+            return $this->tableAvailable;
+        }
+        try {
+            $stmt = $this->db->query(
+                "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'passkey_credentials' LIMIT 1"
+            );
+            $this->tableAvailable = ($stmt !== false && $stmt->fetchColumn() !== false);
+        } catch (Throwable) {
+            $this->tableAvailable = false;
+        }
+        return $this->tableAvailable;
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function listForUser(int $userId): array
     {
+        if (!$this->isTableAvailable()) {
+            return [];
+        }
         $statement = $this->db->prepare(
             'SELECT id, device_name, created_at, last_used_at
              FROM passkey_credentials WHERE user_id = :user_id ORDER BY created_at DESC'
@@ -29,6 +49,9 @@ final class PasskeyRepository
 
     public function hasPasskeys(int $userId): bool
     {
+        if (!$this->isTableAvailable()) {
+            return false;
+        }
         $statement = $this->db->prepare(
             'SELECT 1 FROM passkey_credentials WHERE user_id = :user_id LIMIT 1'
         );
@@ -71,6 +94,9 @@ final class PasskeyRepository
 
     public function countAll(): int
     {
+        if (!$this->isTableAvailable()) {
+            return 0;
+        }
         return (int)$this->db->query('SELECT COUNT(*) FROM passkey_credentials')->fetchColumn();
     }
 

@@ -240,8 +240,14 @@ class ArticleController
             ? (new RecipeRepository($pdo))->find($article->getRecipeId())
             : null;
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
-        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
-        $csrfToken       = $blogAuth->getCsrfToken();
+        $advRepo          = new AdvancedFeaturesRepository($pdo);
+        $verifiedCoachIds = $advRepo->getVerifiedActiveCoachIdSet();
+        $relatedResources = $advRepo->getModuleRelatedResources('blog', [
+            'category_name' => (string)$article->getCategoryName(),
+            'recipe_id'     => $article->getRecipeId(),
+            'title'         => $article->getTitle(),
+        ]);
+        $csrfToken        = $blogAuth->getCsrfToken();
         $currentPage     = 'articles';
         require __DIR__ . '/../../Views/Frontoffice/blog/articleDetails.php';
         break;
@@ -751,8 +757,14 @@ class ArticleController
             ? (new RecipeRepository($pdo))->find($article->getRecipeId())
             : null;
         require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
-        $verifiedCoachIds = (new AdvancedFeaturesRepository($pdo))->getVerifiedActiveCoachIdSet();
-        $csrfToken       = $blogAuth->getCsrfToken();
+        $advRepo          = new AdvancedFeaturesRepository($pdo);
+        $verifiedCoachIds = $advRepo->getVerifiedActiveCoachIdSet();
+        $relatedResources = $advRepo->getModuleRelatedResources('blog', [
+            'category_name' => (string)$article->getCategoryName(),
+            'recipe_id'     => $article->getRecipeId(),
+            'title'         => $article->getTitle(),
+        ]);
+        $csrfToken        = $blogAuth->getCsrfToken();
         $currentPage     = $isPreviewMode ? 'admin_article_preview' : 'admin_article_details';
         $pageHeading     = $isPreviewMode ? 'Article Preview (Backoffice)' : 'Article Details (Backoffice)';
         require __DIR__ . '/../../Views/Backoffice/blog/articleDetails.php';

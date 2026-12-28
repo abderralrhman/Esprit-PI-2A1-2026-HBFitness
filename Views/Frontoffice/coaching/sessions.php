@@ -83,6 +83,11 @@ ob_start();
                         <?php if (!empty($verifiedCoachIds[$session->getCoachId()])): ?>
                             <span class="hb-badge hb-badge-active ms-1 hb-fs-65"><i class="fa-solid fa-circle-check me-1"></i><?= tr('Verified Coach') ?></span>
                         <?php endif; ?>
+                        <?php if (!empty($coachArticleCounts[$session->getCoachId()])): ?>
+                            <a href="index.php?action=articles&amp;author_id=<?= $session->getCoachId() ?>" class="small text-coral text-decoration-none ms-2">
+                                <i class="fa-solid fa-newspaper me-1"></i><?= (int)$coachArticleCounts[$session->getCoachId()] ?> <?= tr('articles') ?>
+                            </a>
+                        <?php endif; ?>
                     </p>
                     <p class="text-silver mb-4"><i class="fa-solid fa-map-pin me-2 text-coral"></i><?= htmlspecialchars(tr_content($session->getLocation(), false), ENT_QUOTES, 'UTF-8') ?></p>
                     <div class="mt-auto">
@@ -143,6 +148,11 @@ ob_start();
             <div class="col-12"><div class="hb-card text-center text-silver py-5"><?= tr('No upcoming sessions are scheduled.') ?></div></div>
         <?php endif; ?>
     </div>
+    <?php
+        $relatedHeading = tr('Prepare Between Coaching Sessions');
+        $relatedSubtitle = tr('Structured workout plans and high-protein nutrition recipes to complement your coaching.');
+        require __DIR__ . '/../../includes/cross_module_panel.php';
+    ?>
 </div>
 <?php
 $content = (string)ob_get_clean();

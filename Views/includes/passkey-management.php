@@ -1,10 +1,18 @@
 <?php
 $passkeys = $passkeys ?? [];
+$passkeysAvailable = $passkeysAvailable ?? true;
 ?>
 <section class="mt-4 pt-4 hb-border-t"
          data-passkey-management data-csrf-token="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <div class="eyebrow mb-1"><?= tr('Windows Hello and Passkeys') ?></div>
     <h2 class="h4 mb-2"><?= tr('Passkey sign-in') ?></h2>
+    <?php if (!$passkeysAvailable): ?>
+        <p class="small text-silver mb-0">
+            <i class="fa-solid fa-circle-info text-coral me-1"></i>
+            <?= tr('Passkey enrollment requires a secure HTTPS or localhost origin, the WebAuthn Composer package, and the passkey_credentials table. Standard password authentication remains fully active.') ?>
+        </p>
+    </section>
+    <?php return; endif; ?>
     <p class="small text-silver mb-3"><?= tr('Add a passkey on this device to sign in without entering your password. Your password remains available.') ?></p>
 
     <?php if (!empty($passkeys)): ?>

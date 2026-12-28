@@ -24,7 +24,7 @@ ob_start();
             <div class="hb-card h-100">
                 <small class="text-silver d-block"><?= tr('Community Reused Items') ?></small>
                 <div class="h2 text-success mb-1"><?= (int)$data['community_reused_items'] ?></div>
-                <small class="text-silver"><?= tr('Unique listings with completed orders') ?></small>
+                <small class="text-silver"><?= (int)($data['community_unique_listings'] ?? 0) ?> <?= tr('unique listings across completed orders') ?></small>
             </div>
         </div>
         <div class="col-md-4">
@@ -90,7 +90,7 @@ ob_start();
 
     <div class="hb-card small text-silver">
         <strong class="text-white"><?= tr('Methodology Note:') ?></strong>
-        <?= tr('HB Green Impact counts only Marketplace orders with status "Completed" and deduplicates by listing ID. Pending, shipped, and cancelled reservations are excluded. No speculative CO2 or water estimates are fabricated.') ?>
+        <?= tr('HB Green Impact counts only Marketplace orders with status "Completed", summing verified equipment units reused and tracking distinct listings. Pending, shipped, and cancelled reservations are excluded. No speculative CO2 or water estimates are fabricated.') ?>
     </div>
 </div>
 <?php

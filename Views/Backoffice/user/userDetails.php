@@ -65,10 +65,12 @@ ob_start();
         <div class="hb-card h-100">
             <h2 class="h5 mb-3"><i class="fa-solid fa-chart-simple text-coral me-2"></i><?= tr('Cross-Module Activity') ?></h2>
             <div class="row g-3">
-                <div class="col-6"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Articles') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['articles'] ?? 0) ?></strong></div></div>
-                <div class="col-6"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Recipes') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['recipes'] ?? 0) ?></strong></div></div>
-                <div class="col-6"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Bookings') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['bookings'] ?? 0) ?></strong></div></div>
-                <div class="col-6"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Event Registrations') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['event_registrations'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Articles') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['articles'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Recipes') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['recipes'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Bookings') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['bookings'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Event Registrations') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['event_registrations'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('Marketplace Orders') ?></small><strong class="h4 mb-0"><?= (int)($userSummary['market_orders'] ?? 0) ?></strong></div></div>
+                <div class="col-6 col-md-4"><div class="p-3 rounded border border-secondary text-center"><small class="text-silver d-block"><?= tr('HB Points') ?></small><strong class="h4 text-warning mb-0"><?= (int)($userSummary['hb_points'] ?? 0) ?></strong></div></div>
             </div>
         </div>
     </div>

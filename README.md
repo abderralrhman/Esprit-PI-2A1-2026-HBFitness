@@ -25,13 +25,20 @@
 3. **Nutrition & Healthy Recipes**
    - Recipes with calories and macronutrients, server-side and client-side **macro-calorie consistency validation** (`4 × protein + 4 × carbs + 9 × fat` checked against declared calories within `max(20 kcal, 15%)` tolerance, selectively integrated from teammate commit `89af38eb`), ordered preparation step media (`Views/assets/uploads/recipes/`), category filtering and search, Admin/Coach ownership management, transactional persistence, and safe server-side media cleanup.
 4. **Workout Programs**
-   - Structured workout plans (`workout_plans`) and exercises (`exercises`) with goal/level filtering, Backoffice plan and exercise CRUD, and shared author attribution.
+   - Structured workout plans (`workout_plans`) and exercises (`exercises`) with keyword search (`?q=`), goal/level filtering, Backoffice plan and exercise CRUD, shared author attribution, and cross-module recommendations linking plans to matching Nutrition recipes, available Marketplace equipment, Coaching sessions, and Fitness Blog guides.
 5. **Marketplace (Atelier Market)**
    - Second-hand sports equipment storefront (`equipment_category`, `listing`, `listing_image`, `market_order`, `listing_review`), multi-image galleries (up to 5 images per listing), quantity-based stock management (`1..min(stock, 10)`), authenticated and guest reservation checkout with historical buyer and price snapshots, transactional `FOR UPDATE` double-order protection, authenticated user reviews, and Admin Backoffice CRUD via `index.php?action=market_api` (with legacy `api.php` compatibility via `.htaccess` internal rewrite).
 6. **Coaching & Training Sessions**
    - In-person and online coaching sessions (`training_session`), coach assignment, capacity-enforced member bookings (`booking`) with transactional locking, cancellation, and Coach/Admin Backoffice management.
 7. **Events & Sponsors**
-   - Fitness events (`events`), sponsors (`sponsors`), capacity-enforced member registrations (`event_registrations`) with transactional locking, branded circular Sponsor QR posters, and Admin Backoffice CRUD.
+   - Fitness events (`events`), sponsors (`sponsors`), capacity-enforced member registrations (`event_registrations`) with transactional locking, branded circular Sponsor QR posters, single-use QR check-in, and Admin Backoffice CRUD.
+
+### Cross-Module Integration & Shared Services (v1.3.0)
+- **Connected Module Panels (`Views/includes/cross_module_panel.php` + `AdvancedFeaturesRepository::getModuleRelatedResources()`):** Every business module detail view connects to real records in other modules using direct foreign keys (`articles.recipe_id`, `articles.author_id = training_session.coach_id`, `listing.category_id`) and deterministic parameterized SQL queries.
+- **HB Smart Dashboard & My Journey:** Aggregates real upcoming sessions, events, saved articles, Marketplace orders, active transformation goals, 6-metric 7-day activity, and goal-matched cross-module recommendations.
+- **HB Points, Notifications & Green Impact:** Idempotent point awards/reversals, buyer/seller/coach/attendee notifications, and circular reuse metrics (`SUM(quantity)` + unique listings) derived strictly from completed Marketplace orders.
+- **AI Fitness Assistant:** Parameterized read-only catalog keyword search across all six modules with local Ollama inference and automatic offline fallback.
+- **Passkey Runtime Compatibility:** WebAuthn passkeys activate automatically on secure origins (`https://` or `http://localhost`) when `lbuchs/webauthn` and the `passkey_credentials` table (migration `0007`) are installed; on non-HTTPS LAN/hotspot origins or unmigrated 38-table databases, passkey prompts degrade gracefully while password authentication remains fully active.
 
 ---
 
