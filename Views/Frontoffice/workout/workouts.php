@@ -273,6 +273,11 @@ $workoutQuery = http_build_query(array_filter(
                         <div class="col-md-2"><button class="btn btn-hb-primary btn-sm w-100" type="submit"><i class="fa-solid fa-plus me-1"></i> <?= tr('Add exercise') ?></button></div>
                     </form>
                 <?php endif; ?>
+                <?php
+                    $relatedHeading = tr('Complete Your Training');
+                    $relatedSubtitle = tr('Recommended nutrition, available equipment, coaching sessions, and guides aligned with this workout plan.');
+                    require __DIR__ . '/../../includes/cross_module_panel.php';
+                ?>
             </section>
         <?php endif; ?>
 

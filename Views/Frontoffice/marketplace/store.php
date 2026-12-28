@@ -455,6 +455,22 @@ ob_start();
             </ol>
           <?php endif; ?>
         </section>
+
+        <div class="hb-card mt-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <div class="eyebrow mb-1"><?= tr('HB Green Impact & Rewards') ?></div>
+            <p class="small text-silver mb-0"><?= tr('Completing a second-hand equipment order contributes to community equipment reuse and awards +25 HB Points to the buyer and +30 HB Points to the seller.') ?></p>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="index.php?action=green_impact" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-leaf text-success me-1"></i><?= tr('HB Green Impact') ?></a>
+            <a href="index.php?action=hb_points" class="btn btn-hb-outline btn-sm"><i class="fa-solid fa-award text-warning me-1"></i><?= tr('HB Points') ?></a>
+          </div>
+        </div>
+        <?php
+          $relatedHeading = tr('Put This Equipment To Work');
+          $relatedSubtitle = tr('Workout plans, training guides, and coaching sessions aligned with this equipment category.');
+          require __DIR__ . '/../../includes/cross_module_panel.php';
+        ?>
       </section>
     <?php else: ?>
       <section class="store-hero">

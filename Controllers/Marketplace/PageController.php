@@ -182,12 +182,11 @@ final class PageController
                             require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
                             $adv = new AdvancedFeaturesRepository(Database::getConnexion());
                             foreach ($createdIds as $oid) {
-                                $adv->awardPoints($currentUserId, 'marketplace_purchase', 'market_order', (int) $oid, $currentUserId);
                                 $adv->notify(
                                     $currentUserId,
                                     'order',
                                     'Marketplace reservation confirmed',
-                                    'Your basket reservation #' . (int) $oid . ' has been placed.',
+                                    'Your basket reservation #' . (int) $oid . ' has been placed. Complete the order to earn +25 HB Points.',
                                     'index.php?action=profile',
                                     'mkt_ord_' . (int) $oid
                                 );
@@ -312,7 +311,31 @@ final class PageController
                     $flashMessage = ['type' => 'error', 'text' => 'Order quantity must be a whole number between 1 and 10.'];
                 } else {
                     try {
-                        $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
+                        $orderId = $this->marketplace->createOrder($listingId, $buyerName, $buyerEmail, $currentUserId, $quantity, $checkoutToken);
+                        if ($currentUserId !== null) {
+                            require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+                            $adv = new AdvancedFeaturesRepository(Database::getConnexion());
+                            $adv->notify(
+                                $currentUserId,
+                                'order',
+                                'Marketplace reservation confirmed',
+                                'Your equipment reservation #' . (int) $orderId . ' has been placed. Complete the order to earn +25 HB Points.',
+                                'index.php?action=profile',
+                                'mkt_buy_' . (int) $orderId
+                            );
+                            $orderedListing = $this->marketplace->listing((int) $listingId);
+                            $sellerId = (int) ($orderedListing['sellerId'] ?? $orderedListing['seller_id'] ?? 0);
+                            if ($sellerId > 0 && $sellerId !== $currentUserId) {
+                                $adv->notify(
+                                    $sellerId,
+                                    'order',
+                                    'New equipment reservation',
+                                    $buyerName . ' reserved your listing: ' . (string) ($orderedListing['title'] ?? ('#' . $listingId)),
+                                    'index.php?page=store&listing=' . (int) $listingId,
+                                    'mkt_sell_' . (int) $orderId
+                                );
+                            }
+                        }
                         $flashMessage = ['type' => 'success', 'text' => 'Your reservation request has been submitted.'];
                     } catch (DomainException $error) {
                         $flashMessage = ['type' => 'error', 'text' => $error->getMessage()];
@@ -590,6 +613,14 @@ final class PageController
             }
         }
         $_SESSION['marketplace_basket'] = $cleanBasketMap;
+        $relatedResources = [];
+        if ($selectedListing !== null) {
+            require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+            $relatedResources = (new AdvancedFeaturesRepository(Database::getConnexion()))->getModuleRelatedResources('marketplace', [
+                'category_name' => (string) ($selectedListing['categoryName'] ?? $selectedListing['category'] ?? ''),
+                'title'         => (string) ($selectedListing['title'] ?? ''),
+            ]);
+        }
         $csrfToken = $_SESSION['csrf_token'];
         $checkoutToken = bin2hex(random_bytes(16));
 

@@ -41,7 +41,7 @@ ob_start();
                                 <div class="fw-semibold text-white"><?= $e(tr_content($w['title'])) ?></div>
                                 <small class="text-silver"><?= $e(tr((string)$w['level'])) ?> &middot; <?= $e(tr((string)$w['goal'])) ?> &middot; <?= (int)$w['duration_weeks'] ?> <?= tr('Weeks') ?></small>
                             </div>
-                            <a href="index.php?action=workouts" class="btn btn-hb-outline btn-sm"><?= tr('Open') ?></a>
+                            <a href="index.php?action=workouts&amp;plan_id=<?= (int)$w['id'] ?>" class="btn btn-hb-outline btn-sm"><?= tr('Open') ?></a>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -72,6 +72,7 @@ final class AdvancedFeaturesRepository
         $comm = $this->pdo->query("
             SELECT
                 {$itemsExpr} AS completed_reused_items,
+                COUNT(DISTINCT o.listing_id) AS unique_reused_listings,
                 COUNT(o.id) AS completed_orders,
                 {$valueExpr} AS total_reused_value
             FROM market_order o
@@ -109,6 +110,7 @@ final class AdvancedFeaturesRepository
 
         return [
             'community_reused_items' => (int)($comm['completed_reused_items'] ?? 0),
+            'community_unique_listings' => (int)($comm['unique_reused_listings'] ?? 0),
             'community_completed_orders' => (int)($comm['completed_orders'] ?? 0),
             'community_reused_value' => (float)($comm['total_reused_value'] ?? 0),
             'by_category' => $byCategory,
@@ -168,14 +170,24 @@ final class AdvancedFeaturesRepository
         ");
         $orders->execute(['uid' => $userId]);
 
+        $hasEntries = $this->hasTable('transformation_entries');
+        $journeySubquery = $hasEntries
+            ? "(SELECT COUNT(*) FROM transformation_entries WHERE user_id = :u6 AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))"
+            : "0";
         $weeklyStats = $this->pdo->prepare("
             SELECT
                 (SELECT COUNT(*) FROM booking WHERE user_id = :u1 AND status = 'confirmed' AND booked_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS bookings_7d,
                 (SELECT COUNT(*) FROM event_registrations WHERE user_id = :u2 AND registered_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS events_7d,
                 (SELECT COUNT(*) FROM article_likes WHERE user_id = :u3 AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS likes_7d,
-                (SELECT COUNT(*) FROM article_bookmarks WHERE user_id = :u4 AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS bookmarks_7d
+                (SELECT COUNT(*) FROM article_bookmarks WHERE user_id = :u4 AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS bookmarks_7d,
+                (SELECT COUNT(*) FROM market_order WHERE buyer_id = :u5 AND status <> 'cancelled' AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS orders_7d,
+                {$journeySubquery} AS journey_7d
         ");
-        $weeklyStats->execute(['u1' => $userId, 'u2' => $userId, 'u3' => $userId, 'u4' => $userId]);
+        $weeklyParams = ['u1' => $userId, 'u2' => $userId, 'u3' => $userId, 'u4' => $userId, 'u5' => $userId];
+        if ($hasEntries) {
+            $weeklyParams['u6'] = $userId;
+        }
+        $weeklyStats->execute($weeklyParams);
 
         return [
             'upcoming_sessions' => $upcomingSessions->fetchAll(PDO::FETCH_ASSOC),
@@ -233,35 +245,349 @@ final class AdvancedFeaturesRepository
 
     public function getContextualRecommendations(?int $userId = null): array
     {
-        $workouts = $this->pdo->query("
-            SELECT id, title, goal, level, duration_weeks
-            FROM workout_plans
-            ORDER BY created_at DESC, id DESC
-            LIMIT 4
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $recipes = $this->pdo->query("
-            SELECT id, title, category, calories, protein_g, prep_minutes
-            FROM recipes
-            ORDER BY created_at DESC, id DESC
-            LIMIT 4
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        $reason = 'Latest published workout plans and nutrition recipes from the HB FITNESS catalog.';
+        $gCat = null;
         if ($userId !== null && $userId > 0 && $this->hasTable('transformation_goals')) {
             $gStmt = $this->pdo->prepare("SELECT category FROM transformation_goals WHERE user_id = :u AND status = 'active' ORDER BY updated_at DESC LIMIT 1");
             $gStmt->execute(['u' => $userId]);
-            $gCat = $gStmt->fetchColumn();
-            if ($gCat !== false) {
-                $reason = 'Matched alongside your active personal fitness goal category (' . (string)$gCat . ').';
+            $fetched = $gStmt->fetchColumn();
+            if ($fetched !== false && trim((string)$fetched) !== '') {
+                $gCat = strtolower(trim((string)$fetched));
             }
         }
+
+        // Deterministic goal-to-catalog mapping (prioritizes matching items, falls back to newest)
+        $workoutGoalMap = [
+            'strength'    => ['Strength', 'Muscle Gain'],
+            'muscle'      => ['Muscle Gain', 'Strength'],
+            'weight_loss' => ['Weight Loss', 'Endurance'],
+            'fat_loss'    => ['Weight Loss', 'Endurance'],
+            'endurance'   => ['Endurance', 'General Fitness'],
+            'cardio'      => ['Endurance', 'Weight Loss'],
+            'flexibility' => ['General Fitness', 'Endurance'],
+            'mobility'    => ['General Fitness', 'Endurance'],
+            'nutrition'   => ['General Fitness', 'Muscle Gain'],
+        ];
+        $recipeCatMap = [
+            'strength'    => ['High Protein', 'Dinner'],
+            'muscle'      => ['High Protein', 'Lunch'],
+            'weight_loss' => ['Smoothies', 'Breakfast', 'Snacks'],
+            'fat_loss'    => ['Smoothies', 'Breakfast', 'Snacks'],
+            'endurance'   => ['Smoothies', 'Lunch', 'Breakfast'],
+            'cardio'      => ['Smoothies', 'Breakfast'],
+            'flexibility' => ['Smoothies', 'Snacks'],
+            'mobility'    => ['Smoothies', 'Snacks'],
+            'nutrition'   => ['High Protein', 'Breakfast', 'Lunch'],
+        ];
+
+        $wTargets = $gCat !== null ? ($workoutGoalMap[$gCat] ?? ['General Fitness']) : [];
+        if ($wTargets !== []) {
+            $wPlaceholders = implode(',', array_fill(0, count($wTargets), '?'));
+            $wStmt = $this->pdo->prepare("
+                SELECT id, title, goal, level, duration_weeks
+                FROM workout_plans
+                ORDER BY CASE WHEN goal IN ({$wPlaceholders}) THEN 0 ELSE 1 END, created_at DESC, id DESC
+                LIMIT 4
+            ");
+            $wStmt->execute($wTargets);
+            $workouts = $wStmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $workouts = $this->pdo->query("
+                SELECT id, title, goal, level, duration_weeks
+                FROM workout_plans
+                ORDER BY created_at DESC, id DESC
+                LIMIT 4
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        $rTargets = $gCat !== null ? ($recipeCatMap[$gCat] ?? []) : [];
+        if ($rTargets !== []) {
+            $rPlaceholders = implode(',', array_fill(0, count($rTargets), '?'));
+            $rStmt = $this->pdo->prepare("
+                SELECT id, title, category, calories, protein_g, prep_minutes
+                FROM recipes
+                ORDER BY CASE WHEN category IN ({$rPlaceholders}) THEN 0 ELSE 1 END, created_at DESC, id DESC
+                LIMIT 4
+            ");
+            $rStmt->execute($rTargets);
+            $recipes = $rStmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $recipes = $this->pdo->query("
+                SELECT id, title, category, calories, protein_g, prep_minutes
+                FROM recipes
+                ORDER BY created_at DESC, id DESC
+                LIMIT 4
+            ")->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        $stockClause = $this->hasColumn('listing', 'stock_quantity') ? ' AND l.stock_quantity > 0' : '';
+        $listings = $this->pdo->query("
+            SELECT l.id, l.title, l.price, c.name AS category_name
+            FROM listing l
+            INNER JOIN equipment_category c ON c.id = l.category_id
+            WHERE l.status = 'available'{$stockClause}
+            ORDER BY l.created_at DESC, l.id DESC
+            LIMIT 2
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $reason = $gCat !== null
+            ? 'Prioritized for your active personal fitness goal category (' . $gCat . ') using real HB FITNESS catalog records.'
+            : 'Latest published workout plans, nutrition recipes, and available equipment from the HB FITNESS catalog.';
 
         return [
             'workouts' => $workouts,
             'recipes'  => $recipes,
+            'listings' => $listings,
+            'goal_category' => $gCat,
             'rule_explanation' => $reason,
         ];
+    }
+
+    /**
+     * Cross-module related resources hub for all 6 business module detail views.
+     * Uses existing foreign keys (articles.recipe_id, articles.author_id, listing.category_id)
+     * and deterministic parameterized SQL criteria. Never returns unavailable listings or expired events.
+     */
+    public function getModuleRelatedResources(string $sourceModule, array $context = []): array
+    {
+        $stockClause = $this->hasColumn('listing', 'stock_quantity') ? ' AND l.stock_quantity > 0' : '';
+        $result = [];
+
+        switch ($sourceModule) {
+            case 'workout':
+                $goal = (string)($context['goal'] ?? '');
+                $recipeCats = match ($goal) {
+                    'Strength', 'Muscle Gain' => ['High Protein', 'Dinner', 'Lunch'],
+                    'Weight Loss' => ['Smoothies', 'Breakfast', 'Snacks'],
+                    'Endurance' => ['Smoothies', 'Breakfast', 'Lunch'],
+                    default => ['High Protein', 'Breakfast', 'Lunch'],
+                };
+                $rPh = implode(',', array_fill(0, count($recipeCats), '?'));
+                $rStmt = $this->pdo->prepare("
+                    SELECT id, title, category, calories, protein_g, prep_minutes
+                    FROM recipes
+                    ORDER BY CASE WHEN category IN ({$rPh}) THEN 0 ELSE 1 END, protein_g DESC, id DESC
+                    LIMIT 3
+                ");
+                $rStmt->execute($recipeCats);
+                $result['recipes'] = $rStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $equipHint = match ($goal) {
+                    'Strength', 'Muscle Gain' => ['Strength Training', 'Free Weights', 'Benches & Racks'],
+                    'Endurance', 'Weight Loss' => ['Cardio', 'Accessories', 'Functional'],
+                    default => ['Strength Training', 'Accessories', 'Cardio'],
+                };
+                $ePh = implode(',', array_fill(0, count($equipHint), '?'));
+                $lStmt = $this->pdo->prepare("
+                    SELECT l.id, l.title, l.price, c.name AS category_name
+                    FROM listing l
+                    INNER JOIN equipment_category c ON c.id = l.category_id
+                    WHERE l.status = 'available'{$stockClause}
+                    ORDER BY CASE WHEN c.name IN ({$ePh}) THEN 0 ELSE 1 END, l.created_at DESC, l.id DESC
+                    LIMIT 3
+                ");
+                $lStmt->execute($equipHint);
+                $result['listings'] = $lStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['sessions'] = $this->pdo->query("
+                    SELECT ts.id, ts.title, ts.mode, ts.start_at, u.full_name AS coach_name
+                    FROM training_session ts
+                    INNER JOIN users u ON u.id = ts.coach_id
+                    WHERE ts.start_at > NOW()
+                    ORDER BY ts.start_at ASC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['articles'] = $this->pdo->query("
+                    SELECT a.id, a.title, a.reading_time_min, bc.name AS category_name
+                    FROM articles a
+                    LEFT JOIN blog_categories bc ON bc.id = a.category_id
+                    WHERE a.status = 'published' AND a.deleted_at IS NULL
+                    ORDER BY CASE WHEN bc.name LIKE '%Train%' OR bc.name LIKE '%Strength%' OR bc.name LIKE '%Workout%' THEN 0 ELSE 1 END, a.published_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+
+            case 'nutrition':
+                $recipeId = (int)($context['recipe_id'] ?? 0);
+                $category = (string)($context['category'] ?? '');
+                // Direct FK articles.recipe_id first, then Nutrition-category published articles
+                $aStmt = $this->pdo->prepare("
+                    SELECT a.id, a.title, a.reading_time_min, a.recipe_id, bc.name AS category_name
+                    FROM articles a
+                    LEFT JOIN blog_categories bc ON bc.id = a.category_id
+                    WHERE a.status = 'published' AND a.deleted_at IS NULL
+                      AND (a.recipe_id = :rid OR bc.name LIKE '%Nutri%' OR bc.name LIKE '%Diet%' OR bc.name LIKE '%Fuel%')
+                    ORDER BY CASE WHEN a.recipe_id = :rid2 THEN 0 ELSE 1 END, a.published_at DESC
+                    LIMIT 3
+                ");
+                $aStmt->execute(['rid' => $recipeId, 'rid2' => $recipeId]);
+                $result['articles'] = $aStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $workoutGoals = match ($category) {
+                    'High Protein', 'Dinner' => ['Strength', 'Muscle Gain'],
+                    'Smoothies', 'Snacks' => ['Weight Loss', 'Endurance'],
+                    default => ['General Fitness', 'Muscle Gain'],
+                };
+                $wPh = implode(',', array_fill(0, count($workoutGoals), '?'));
+                $wStmt = $this->pdo->prepare("
+                    SELECT id, title, goal, level, duration_weeks
+                    FROM workout_plans
+                    ORDER BY CASE WHEN goal IN ({$wPh}) THEN 0 ELSE 1 END, created_at DESC
+                    LIMIT 3
+                ");
+                $wStmt->execute($workoutGoals);
+                $result['workouts'] = $wStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['sessions'] = $this->pdo->query("
+                    SELECT ts.id, ts.title, ts.mode, ts.start_at, u.full_name AS coach_name
+                    FROM training_session ts
+                    INNER JOIN users u ON u.id = ts.coach_id
+                    WHERE ts.start_at > NOW()
+                    ORDER BY ts.start_at ASC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+
+            case 'marketplace':
+                $catName = strtolower((string)($context['category_name'] ?? ''));
+                $goals = str_contains($catName, 'cardio')
+                    ? ['Endurance', 'Weight Loss']
+                    : (str_contains($catName, 'yoga') || str_contains($catName, 'mobility')
+                        ? ['General Fitness', 'Endurance']
+                        : ['Strength', 'Muscle Gain']);
+                $wPh = implode(',', array_fill(0, count($goals), '?'));
+                $wStmt = $this->pdo->prepare("
+                    SELECT id, title, goal, level, duration_weeks
+                    FROM workout_plans
+                    ORDER BY CASE WHEN goal IN ({$wPh}) THEN 0 ELSE 1 END, created_at DESC
+                    LIMIT 3
+                ");
+                $wStmt->execute($goals);
+                $result['workouts'] = $wStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['articles'] = $this->pdo->query("
+                    SELECT a.id, a.title, a.reading_time_min, bc.name AS category_name
+                    FROM articles a
+                    LEFT JOIN blog_categories bc ON bc.id = a.category_id
+                    WHERE a.status = 'published' AND a.deleted_at IS NULL
+                    ORDER BY CASE WHEN bc.name LIKE '%Sustain%' OR bc.name LIKE '%Gear%' OR bc.name LIKE '%Train%' THEN 0 ELSE 1 END, a.published_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['sessions'] = $this->pdo->query("
+                    SELECT ts.id, ts.title, ts.mode, ts.start_at, u.full_name AS coach_name
+                    FROM training_session ts
+                    INNER JOIN users u ON u.id = ts.coach_id
+                    WHERE ts.start_at > NOW()
+                    ORDER BY ts.start_at ASC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+
+            case 'coaching':
+                $coachIds = array_values(array_unique(array_filter(array_map('intval', $context['coach_ids'] ?? []))));
+                $coachArticleCounts = [];
+                if ($coachIds !== []) {
+                    $cPh = implode(',', array_fill(0, count($coachIds), '?'));
+                    $cStmt = $this->pdo->prepare("
+                        SELECT author_id, COUNT(*) AS cnt
+                        FROM articles
+                        WHERE status = 'published' AND deleted_at IS NULL AND author_id IN ({$cPh})
+                        GROUP BY author_id
+                    ");
+                    $cStmt->execute($coachIds);
+                    foreach ($cStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                        $coachArticleCounts[(int)$row['author_id']] = (int)$row['cnt'];
+                    }
+                }
+                $result['coach_article_counts'] = $coachArticleCounts;
+                $result['workouts'] = $this->pdo->query("
+                    SELECT id, title, goal, level, duration_weeks
+                    FROM workout_plans
+                    ORDER BY created_at DESC
+                    LIMIT 3
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                $result['recipes'] = $this->pdo->query("
+                    SELECT id, title, category, calories, protein_g
+                    FROM recipes
+                    ORDER BY protein_g DESC, id DESC
+                    LIMIT 3
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+
+            case 'event':
+                $result['workouts'] = $this->pdo->query("
+                    SELECT id, title, goal, level, duration_weeks
+                    FROM workout_plans
+                    ORDER BY CASE WHEN goal IN ('Endurance', 'General Fitness') THEN 0 ELSE 1 END, created_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                $result['recipes'] = $this->pdo->query("
+                    SELECT id, title, category, calories, protein_g
+                    FROM recipes
+                    ORDER BY CASE WHEN category IN ('High Protein', 'Smoothies') THEN 0 ELSE 1 END, id DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                $result['listings'] = $this->pdo->query("
+                    SELECT l.id, l.title, l.price, c.name AS category_name
+                    FROM listing l
+                    INNER JOIN equipment_category c ON c.id = l.category_id
+                    WHERE l.status = 'available'{$stockClause}
+                    ORDER BY l.created_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                $result['articles'] = $this->pdo->query("
+                    SELECT a.id, a.title, a.reading_time_min
+                    FROM articles a
+                    WHERE a.status = 'published' AND a.deleted_at IS NULL
+                    ORDER BY a.published_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+
+            case 'blog':
+                $catName = strtolower((string)($context['category_name'] ?? ''));
+                $wGoal = str_contains($catName, 'endur') || str_contains($catName, 'cardio')
+                    ? 'Endurance'
+                    : (str_contains($catName, 'weight') ? 'Weight Loss' : 'Strength');
+                $wStmt = $this->pdo->prepare("
+                    SELECT id, title, goal, level, duration_weeks
+                    FROM workout_plans
+                    ORDER BY CASE WHEN goal = :g THEN 0 ELSE 1 END, created_at DESC
+                    LIMIT 2
+                ");
+                $wStmt->execute(['g' => $wGoal]);
+                $result['workouts'] = $wStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['listings'] = $this->pdo->query("
+                    SELECT l.id, l.title, l.price, c.name AS category_name
+                    FROM listing l
+                    INNER JOIN equipment_category c ON c.id = l.category_id
+                    WHERE l.status = 'available'{$stockClause}
+                    ORDER BY l.created_at DESC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['sessions'] = $this->pdo->query("
+                    SELECT ts.id, ts.title, ts.mode, ts.start_at, u.full_name AS coach_name
+                    FROM training_session ts
+                    INNER JOIN users u ON u.id = ts.coach_id
+                    WHERE ts.start_at > NOW()
+                    ORDER BY ts.start_at ASC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+
+                $result['events'] = $this->pdo->query("
+                    SELECT id, title, event_date, location
+                    FROM events
+                    WHERE event_date > NOW()
+                    ORDER BY event_date ASC
+                    LIMIT 2
+                ")->fetchAll(PDO::FETCH_ASSOC);
+                break;
+        }
+
+        return $result;
     }
 
     // =========================================================================
@@ -747,46 +1073,88 @@ final class AdvancedFeaturesRepository
     }
 
     /**
-     * Returns up to 3 verified catalog links matching a user's fitness assistant query.
+     * Returns up to 5 verified catalog links matching a user's fitness assistant query
+     * using parameterized keyword search across all 6 modules with newest-item fallback.
      */
     public function findVerifiedCatalogSuggestions(string $message): array
     {
         $suggestions = [];
         $lower = mb_strtolower($message);
-        if (preg_match('/workout|train|strength|plan|muscle|exercise|تمرين|خطة|قوة/u', $lower)) {
-            $rows = $this->pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+        preg_match_all('/[\p{L}\p{N}]{3,}/u', $lower, $m);
+        $stopWords = ['the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'can', 'you', 'want', 'need', 'best', 'good', 'some', 'give', 'show', 'help', 'please'];
+        $tokens = array_values(array_filter(array_unique($m[0] ?? []), static fn(string $t): bool => !in_array($t, $stopWords, true)));
+        $searchLike = isset($tokens[0]) ? '%' . $tokens[0] . '%' : null;
+
+        if (preg_match('/workout|train|strength|plan|muscle|exercise|beginner|cardio|endurance|تمرين|خطة|قوة/u', $lower)) {
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare('SELECT id, title FROM workout_plans ORDER BY CASE WHEN LOWER(title) LIKE :q1 OR LOWER(goal) LIKE :q2 OR LOWER(level) LIKE :q3 THEN 0 ELSE 1 END, id DESC LIMIT 2');
+                $stmt->execute(['q1' => $searchLike, 'q2' => $searchLike, 'q3' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query('SELECT id, title FROM workout_plans ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'workout', 'title' => (string)$r['title'], 'url' => 'index.php?action=workouts&plan_id=' . (int)$r['id']];
             }
         }
-        if (preg_match('/recipe|meal|protein|eat|nutrition|diet|wrap|وصفة|تغذية|وجبة/u', $lower)) {
-            $rows = $this->pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+        if (preg_match('/recipe|meal|protein|eat|nutrition|diet|wrap|smoothie|breakfast|lunch|dinner|وصفة|تغذية|وجبة/u', $lower)) {
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare('SELECT id, title FROM recipes ORDER BY CASE WHEN LOWER(title) LIKE :q1 OR LOWER(category) LIKE :q2 THEN 0 ELSE 1 END, protein_g DESC, id DESC LIMIT 2');
+                $stmt->execute(['q1' => $searchLike, 'q2' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query('SELECT id, title FROM recipes ORDER BY id DESC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'recipe', 'title' => (string)$r['title'], 'url' => 'index.php?action=recipe_details&id=' . (int)$r['id']];
             }
         }
         if (preg_match('/coach|session|book|workshop|class|تدريب|حصة|مدرب|حجز/u', $lower)) {
-            $rows = $this->pdo->query('SELECT id, title FROM training_session WHERE start_at > NOW() ORDER BY start_at ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare('SELECT id, title FROM training_session WHERE start_at > NOW() ORDER BY CASE WHEN LOWER(title) LIKE :q1 THEN 0 ELSE 1 END, start_at ASC LIMIT 2');
+                $stmt->execute(['q1' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query('SELECT id, title FROM training_session WHERE start_at > NOW() ORDER BY start_at ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'coaching', 'title' => (string)$r['title'], 'url' => 'index.php?action=sessions'];
             }
         }
         if (preg_match('/event|race|marathon|run|community|sponsor|فعالية|حدث|سباق/u', $lower)) {
-            $rows = $this->pdo->query('SELECT id, title FROM events WHERE event_date > NOW() ORDER BY event_date ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare('SELECT id, title FROM events WHERE event_date > NOW() ORDER BY CASE WHEN LOWER(title) LIKE :q1 OR LOWER(location) LIKE :q2 THEN 0 ELSE 1 END, event_date ASC LIMIT 2');
+                $stmt->execute(['q1' => $searchLike, 'q2' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query('SELECT id, title FROM events WHERE event_date > NOW() ORDER BY event_date ASC LIMIT 2')->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'event', 'title' => (string)$r['title'], 'url' => 'index.php?action=event&id=' . (int)$r['id']];
             }
         }
-        if (preg_match('/equipment|gear|buy|store|market|kettlebell|dumbbell|mat|band|shop|معدات|سوق|شراء/u', $lower)) {
+        if (preg_match('/equipment|gear|buy|store|market|kettlebell|dumbbell|mat|band|bench|shop|معدات|سوق|شراء/u', $lower)) {
             $stockClause = $this->hasColumn('listing', 'stock_quantity') ? ' AND stock_quantity > 0' : '';
-            $rows = $this->pdo->query("SELECT id, title, price FROM listing WHERE status = 'available'{$stockClause} ORDER BY id DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare("SELECT id, title, price FROM listing WHERE status = 'available'{$stockClause} ORDER BY CASE WHEN LOWER(title) LIKE :q1 OR LOWER(description) LIKE :q2 THEN 0 ELSE 1 END, id DESC LIMIT 2");
+                $stmt->execute(['q1' => $searchLike, 'q2' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query("SELECT id, title, price FROM listing WHERE status = 'available'{$stockClause} ORDER BY id DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $priceLabel = number_format((float)$r['price'], 2, '.', '');
                 $suggestions[] = ['type' => 'listing', 'title' => (string)$r['title'] . " (€{$priceLabel})", 'url' => 'index.php?page=store&listing=' . (int)$r['id']];
             }
         }
         if (count($suggestions) < 3) {
-            $rows = $this->pdo->query("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            if ($searchLike !== null) {
+                $stmt = $this->pdo->prepare("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY CASE WHEN LOWER(title) LIKE :q1 THEN 0 ELSE 1 END, published_at DESC LIMIT 2");
+                $stmt->execute(['q1' => $searchLike]);
+                $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $rows = $this->pdo->query("SELECT id, title FROM articles WHERE status = 'published' AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 2")->fetchAll(PDO::FETCH_ASSOC);
+            }
             foreach ($rows as $r) {
                 $suggestions[] = ['type' => 'article', 'title' => (string)$r['title'], 'url' => 'index.php?action=article_details&id=' . (int)$r['id']];
             }

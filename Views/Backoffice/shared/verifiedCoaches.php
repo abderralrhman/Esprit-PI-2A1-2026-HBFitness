@@ -105,7 +105,8 @@ ob_start();
                             <td class="small text-silver"><?= $e(substr((string)$p['created_at'], 0, 16)) ?></td>
                             <td><strong><?= $e($p['user_name']) ?></strong></td>
                             <td><?= $e(tr((string)$p['description'])) ?></td>
-                            <td class="text-end fw-bold text-success">+<?= (int)$p['points_delta'] ?></td>
+                            <?php $delta = (int)$p['points_delta']; ?>
+                            <td class="text-end fw-bold <?= $delta >= 0 ? 'text-success' : 'text-danger' ?>"><?= $delta >= 0 ? ('+' . $delta) : $delta ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

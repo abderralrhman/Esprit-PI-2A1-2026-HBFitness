@@ -413,7 +413,8 @@ final class UserRepository
                 (SELECT COUNT(*) FROM recipes WHERE author_id = :u2) AS recipes,
                 (SELECT COUNT(*) FROM booking WHERE user_id = :u3 AND status = "confirmed") AS bookings,
                 (SELECT COUNT(*) FROM event_registrations WHERE user_id = :u4) AS event_registrations,
-                (SELECT COUNT(*) FROM market_order WHERE buyer_id = :u5) AS market_orders
+                (SELECT COUNT(*) FROM market_order WHERE buyer_id = :u5) AS market_orders,
+                (SELECT COALESCE(SUM(points_delta), 0) FROM hb_points_ledger WHERE user_id = :u6) AS hb_points
         ');
         $stmt->execute([
             'u1' => $userId,
@@ -421,6 +422,7 @@ final class UserRepository
             'u3' => $userId,
             'u4' => $userId,
             'u5' => $userId,
+            'u6' => $userId,
         ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
         return [
@@ -429,6 +431,7 @@ final class UserRepository
             'bookings'            => (int)($row['bookings'] ?? 0),
             'event_registrations' => (int)($row['event_registrations'] ?? 0),
             'market_orders'       => (int)($row['market_orders'] ?? 0),
+            'hb_points'           => (int)($row['hb_points'] ?? 0),
         ];
     }
 

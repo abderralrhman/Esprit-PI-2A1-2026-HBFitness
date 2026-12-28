@@ -262,6 +262,13 @@ ob_start();
         </section>
     <?php endif; ?>
 
+    <?php
+        $relatedHeading = tr('Take Action Across HB FITNESS');
+        $relatedSubtitle = tr('Turn what you read into action with real workout plans, equipment, coaching, and upcoming events.');
+        require __DIR__ . '/../../includes/cross_module_panel.php';
+    ?>
+    <div class="mb-4"></div>
+
     <!-- Advanced Threaded Comments Section (Feature 04 — Hidden in Preview Mode) -->
     <?php if (!$isPreviewMode): ?>
     <div id="comments-section" class="reveal">

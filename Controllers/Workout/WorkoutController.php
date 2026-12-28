@@ -49,6 +49,15 @@ final class WorkoutController
         $planSummary = $selectedPlan
             ? $this->repo->summarizeExercises($exercises, (int)$selectedPlan['id'])
             : ['exercise_count' => 0, 'total_sets' => 0, 'estimated_minutes' => 0, 'muscle_groups' => []];
+        $relatedResources = [];
+        if ($selectedPlan !== null) {
+            require_once __DIR__ . '/../../Models/Shared/AdvancedFeaturesRepository.php';
+            $relatedResources = (new AdvancedFeaturesRepository($this->db))->getModuleRelatedResources('workout', [
+                'goal'  => (string)($selectedPlan['goal'] ?? ''),
+                'level' => (string)($selectedPlan['level'] ?? ''),
+                'title' => (string)($selectedPlan['title'] ?? ''),
+            ]);
+        }
         $currentPage = 'workouts';
 
         ob_start();

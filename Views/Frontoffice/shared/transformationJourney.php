@@ -229,6 +229,19 @@ ob_start();
                 </div>
             </div>
         </div>
+
+        <?php if (!empty($recs['workouts']) || !empty($recs['recipes'])): ?>
+            <?php
+                $relatedResources = [
+                    'workouts' => array_slice($recs['workouts'] ?? [], 0, 3),
+                    'recipes'  => array_slice($recs['recipes'] ?? [], 0, 3),
+                    'listings' => array_slice($recs['listings'] ?? [], 0, 2),
+                ];
+                $relatedHeading = tr('Recommended For Your Active Goals');
+                $relatedSubtitle = tr((string)($recs['rule_explanation'] ?? ''));
+                require __DIR__ . '/../../includes/cross_module_panel.php';
+            ?>
+        <?php endif; ?>
     <?php endif; ?>
 </div>
 <?php
